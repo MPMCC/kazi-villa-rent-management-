@@ -1,0 +1,460 @@
+package com.example
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.Apartment
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.ReceiptLong
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.Apartment
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.ReceiptLong
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import androidx.credentials.CredentialManager
+import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.example.data.LandlordProfile
+import com.example.data.RentRepository
+import com.example.data.RentalUnit
+import com.example.notifications.ReminderScheduler
+import com.example.ui.auth.AuthScreen
+import com.example.ui.auth.signOutUser
+import com.example.ui.components.EmptyStatePanel
+import com.example.ui.screens.BillsScreen
+import com.example.ui.screens.FinancesScreen
+import com.example.ui.screens.OverviewScreen
+import com.example.ui.screens.PropertySettingsSheet
+import com.example.ui.screens.RemindersScreen
+import com.example.ui.screens.UnitDetailScreen
+import com.example.ui.screens.UnitFormSheet
+import com.example.ui.screens.UnitsScreen
+import com.example.ui.theme.RentLedgerTheme
+import com.example.util.AppLanguage
+import com.example.util.AppStrings
+import com.example.util.BanglaStrings
+import com.example.util.EnglishStrings
+import com.example.util.LanguagePreferences
+import com.example.util.LocalAppLanguage
+import com.example.util.LocalAppStrings
+import com.example.util.LocalSetAppLanguage
+import com.example.util.appStrings
+import com.example.viewmodel.RentViewModel
+import com.example.viewmodel.UiState
+import com.google.firebase.Firebase
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.auth
+import com.google.firebase.firestore.FirebaseFirestore
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        ReminderScheduler.ensureChannel(this)
+        setContent {
+            var appLanguage by remember { mutableStateOf(LanguagePreferences.load(this)) }
+            val strings = if (appLanguage == AppLanguage.BANGLA) BanglaStrings else EnglishStrings
+            CompositionLocalProvider(
+                LocalAppLanguage provides appLanguage,
+                LocalAppStrings provides strings,
+                LocalSetAppLanguage provides { next ->
+                    appLanguage = next
+                    LanguagePreferences.save(this, next)
+                },
+            ) {
+                RentLedgerTheme {
+                    RentLedgerApp()
+                }
+            }
+        }
+    }
+}
+
+private enum class AppTab(
+    val selectedIcon: ImageVector,
+    val unselectedIcon: ImageVector,
+    val tag: String,
+) {
+    OVERVIEW(Icons.Rounded.Home, Icons.Outlined.Home, "nav_overview"),
+    UNITS(Icons.Rounded.Apartment, Icons.Outlined.Apartment, "nav_units"),
+    FINANCES(Icons.Rounded.AccountBalanceWallet, Icons.Outlined.AccountBalanceWallet, "nav_finances"),
+    BILLS(Icons.Rounded.ReceiptLong, Icons.Outlined.ReceiptLong, "nav_bills"),
+    REMINDERS(Icons.Rounded.NotificationsActive, Icons.Outlined.Notifications, "nav_reminders"),
+}
+
+private fun AppTab.label(s: AppStrings): String = when (this) {
+    AppTab.OVERVIEW -> s.navOverview
+    AppTab.UNITS -> s.navUnits
+    AppTab.FINANCES -> s.navFinances
+    AppTab.BILLS -> s.navBills
+    AppTab.REMINDERS -> s.navAlerts
+}
+
+@Composable
+private fun RentLedgerApp() {
+    var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
+    DisposableEffect(Unit) {
+        val listener = FirebaseAuth.AuthStateListener { auth ->
+            currentUser = auth.currentUser
+        }
+        Firebase.auth.addAuthStateListener(listener)
+        onDispose { Firebase.auth.removeAuthStateListener(listener) }
+    }
+
+    val user = currentUser
+    if (user == null) {
+        AuthScreen(onAuthSuccess = { currentUser = Firebase.auth.currentUser })
+    } else {
+        key(user.uid) {
+            AuthenticatedShell(
+                currentUserId = user.uid,
+                displayName = user.displayName,
+                email = user.email,
+                onSignedOut = { currentUser = null },
+            )
+        }
+    }
+}
+
+@Composable
+private fun AuthenticatedShell(
+    currentUserId: String,
+    displayName: String?,
+    email: String?,
+    onSignedOut: () -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val credentialManager = remember(context) { CredentialManager.create(context) }
+
+    val viewModel: RentViewModel = viewModel(
+        key = currentUserId,
+        factory = viewModelFactory {
+            initializer {
+                val app = checkNotNull(this[APPLICATION_KEY]) {
+                    "APPLICATION_KEY missing from CreationExtras"
+                }
+                val databaseId = app.getString(R.string.firestore_database_id)
+                val db = FirebaseFirestore.getInstance(databaseId)
+                RentViewModel(
+                    repository = RentRepository(db),
+                    currentUserId = currentUserId,
+                    displayName = displayName,
+                    email = email,
+                )
+            }
+        },
+    )
+
+    val profileUi by viewModel.profileState.collectAsStateWithLifecycle()
+    val unitsUi by viewModel.unitsState.collectAsStateWithLifecycle()
+    val billsUi by viewModel.billsState.collectAsStateWithLifecycle()
+    val txUi by viewModel.transactionsState.collectAsStateWithLifecycle()
+    val mntUi by viewModel.maintenanceState.collectAsStateWithLifecycle()
+    val remUi by viewModel.remindersState.collectAsStateWithLifecycle()
+    val summary by viewModel.summaryState.collectAsStateWithLifecycle()
+    val selectedMonth by viewModel.selectedMonth.collectAsStateWithLifecycle()
+
+    val snackbarHostState = remember { SnackbarHostState() }
+    LaunchedEffect(viewModel) {
+        viewModel.messages.collect { msg ->
+            snackbarHostState.showSnackbar(msg)
+        }
+    }
+
+    var activeTab by remember { mutableStateOf(AppTab.OVERVIEW) }
+    var selectedUnitId by remember { mutableStateOf<String?>(null) }
+    var showAddUnitSheet by remember { mutableStateOf(false) }
+    var showSettingsSheet by remember { mutableStateOf(false) }
+
+    val profile = (profileUi as? UiState.Success)?.data ?: LandlordProfile(userId = currentUserId)
+    val units = (unitsUi as? UiState.Success)?.data.orEmpty()
+    val bills = (billsUi as? UiState.Success)?.data.orEmpty()
+    val transactions = (txUi as? UiState.Success)?.data.orEmpty()
+    val maintenance = (mntUi as? UiState.Success)?.data.orEmpty()
+    val reminders = (remUi as? UiState.Success)?.data.orEmpty()
+
+    // Full-screen Unit Profile Detail overlay
+    val selectedUnit = selectedUnitId?.let { id -> units.firstOrNull { it.id == id } }
+    if (selectedUnit != null) {
+        UnitDetailScreen(
+            unit = selectedUnit,
+            profile = profile,
+            bills = bills,
+            maintenance = maintenance,
+            reminders = reminders,
+            selectedMonth = selectedMonth,
+            onBack = { selectedUnitId = null },
+            onSaveUnit = { updated, done -> viewModel.saveUnit(updated) { done() } },
+            onDeleteUnit = { unitId, done -> viewModel.deleteUnit(unitId, done) },
+            onSaveBill = { bill, done -> viewModel.saveBill(bill) { done() } },
+            onMarkBillPaid = { bill, amt, date, method, ledger, done ->
+                viewModel.markBillPaid(bill, amt, date, method, ledger, done)
+            },
+            onSaveMaintenance = { ticket, logExp, done ->
+                viewModel.saveMaintenance(ticket, logExp, done)
+            },
+            onDeleteMaintenance = { viewModel.deleteMaintenance(it) },
+            onLogReminder = { channel, type, body ->
+                viewModel.logReminderSent(
+                    unitId = selectedUnit.id,
+                    unitNumber = selectedUnit.unitNumber,
+                    tenantName = selectedUnit.tenantName.ifBlank { "Tenant" },
+                    tenantPhone = selectedUnit.tenantPhone,
+                    billingMonth = selectedMonth,
+                    channel = channel,
+                    type = type,
+                    messageBody = body,
+                )
+            },
+        )
+        return
+    }
+
+    val loadingInitial = profileUi is UiState.Loading && unitsUi is UiState.Loading
+    val fatalError = (unitsUi as? UiState.Error)?.message ?: (billsUi as? UiState.Error)?.message
+
+    val s = appStrings()
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val useRail = maxWidth >= 600.dp
+
+        Scaffold(
+            snackbarHost = { SnackbarHost(snackbarHostState) },
+            contentWindowInsets = WindowInsets.safeDrawing,
+            bottomBar = {
+                if (!useRail) {
+                    NavigationBar {
+                        AppTab.entries.forEach { tab ->
+                            val selected = activeTab == tab
+                            val label = tab.label(s)
+                            NavigationBarItem(
+                                selected = selected,
+                                onClick = { activeTab = tab },
+                                icon = {
+                                    Icon(
+                                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                        contentDescription = label,
+                                    )
+                                },
+                                label = { Text(label, maxLines = 1) },
+                                modifier = Modifier.testTag(tab.tag),
+                            )
+                        }
+                    }
+                }
+            },
+        ) { innerPadding ->
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+            ) {
+                if (useRail) {
+                    NavigationRail(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .statusBarsPadding(),
+                    ) {
+                        AppTab.entries.forEach { tab ->
+                            val selected = activeTab == tab
+                            val label = tab.label(s)
+                            NavigationRailItem(
+                                selected = selected,
+                                onClick = { activeTab = tab },
+                                icon = {
+                                    Icon(
+                                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                        contentDescription = label,
+                                    )
+                                },
+                                label = { Text(label, maxLines = 1) },
+                                modifier = Modifier.testTag(tab.tag),
+                            )
+                        }
+                    }
+                }
+
+                Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                    when {
+                        loadingInitial -> {
+                            CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+                        }
+
+                        fatalError != null -> {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(24.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                EmptyStatePanel(
+                                    icon = Icons.Rounded.NotificationsActive,
+                                    title = s.loadingErrorTitle,
+                                    message = fatalError,
+                                )
+                            }
+                        }
+
+                        else -> {
+                            when (activeTab) {
+                                AppTab.OVERVIEW -> OverviewScreen(
+                                    profile = profile,
+                                    summary = summary,
+                                    bills = bills,
+                                    maintenance = maintenance,
+                                    onPreviousMonth = { viewModel.shiftSelectedMonth(-1) },
+                                    onNextMonth = { viewModel.shiftSelectedMonth(1) },
+                                    onNavigateToUnits = { activeTab = AppTab.UNITS },
+                                    onNavigateToBills = { activeTab = AppTab.BILLS },
+                                    onNavigateToFinances = { activeTab = AppTab.FINANCES },
+                                    onNavigateToReminders = { activeTab = AppTab.REMINDERS },
+                                    onOpenUnitDetail = { id -> selectedUnitId = id },
+                                    onAddUnitClick = { showAddUnitSheet = true },
+                                    onOpenSettings = { showSettingsSheet = true },
+                                    onSignOut = {
+                                        signOutUser(credentialManager, scope, onSignedOut)
+                                    },
+                                )
+
+                                AppTab.UNITS -> UnitsScreen(
+                                    units = units,
+                                    profile = profile,
+                                    selectedMonth = selectedMonth,
+                                    onUnitClick = { id -> selectedUnitId = id },
+                                    onSaveUnit = { unit, done -> viewModel.saveUnit(unit) { done() } },
+                                    onLogReminder = { unit, channel, type, body ->
+                                        viewModel.logReminderSent(
+                                            unitId = unit.id,
+                                            unitNumber = unit.unitNumber,
+                                            tenantName = unit.tenantName.ifBlank { "Tenant" },
+                                            tenantPhone = unit.tenantPhone,
+                                            billingMonth = selectedMonth,
+                                            channel = channel,
+                                            type = type,
+                                            messageBody = body,
+                                        )
+                                    },
+                                )
+
+                                AppTab.FINANCES -> FinancesScreen(
+                                    profile = profile,
+                                    summary = summary,
+                                    transactions = transactions,
+                                    bills = bills,
+                                    units = units,
+                                    onPreviousMonth = { viewModel.shiftSelectedMonth(-1) },
+                                    onNextMonth = { viewModel.shiftSelectedMonth(1) },
+                                    onSaveTransaction = { tx, done -> viewModel.saveTransaction(tx, done) },
+                                    onDeleteTransaction = { viewModel.deleteTransaction(it) },
+                                )
+
+                                AppTab.BILLS -> BillsScreen(
+                                    monthKey = selectedMonth,
+                                    units = units,
+                                    bills = bills,
+                                    profile = profile,
+                                    onPreviousMonth = { viewModel.shiftSelectedMonth(-1) },
+                                    onNextMonth = { viewModel.shiftSelectedMonth(1) },
+                                    onGenerateMonthlyBills = {
+                                        viewModel.generateMonthlyBills(selectedMonth, units, bills)
+                                    },
+                                    onSaveBill = { bill, done -> viewModel.saveBill(bill) { done() } },
+                                    onMarkBillPaid = { bill, amt, date, method, ledger, done ->
+                                        viewModel.markBillPaid(bill, amt, date, method, ledger, done)
+                                    },
+                                    onDeleteBill = { viewModel.deleteBill(it) },
+                                    onLogReminder = { bill, channel, type, body ->
+                                        viewModel.logReminderSent(
+                                            unitId = bill.unitId,
+                                            unitNumber = bill.unitNumber,
+                                            tenantName = bill.tenantName,
+                                            tenantPhone = bill.tenantPhone,
+                                            billingMonth = bill.billingMonth,
+                                            channel = channel,
+                                            type = type,
+                                            messageBody = body,
+                                        )
+                                    },
+                                )
+
+                                AppTab.REMINDERS -> RemindersScreen(
+                                    profile = profile,
+                                    monthKey = selectedMonth,
+                                    units = units,
+                                    bills = bills,
+                                    reminders = reminders,
+                                    onSaveProfile = { updated, done -> viewModel.saveProfile(updated, done) },
+                                    onLogReminder = { uId, uNum, tName, tPhone, mKey, ch, type, body ->
+                                        viewModel.logReminderSent(uId, uNum, tName, tPhone, mKey, ch, type, body)
+                                    },
+                                    onDeleteLog = { viewModel.deleteReminderLog(it) },
+                                    onOpenSettings = { showSettingsSheet = true },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showAddUnitSheet) {
+        UnitFormSheet(
+            initialUnit = RentalUnit(buildingName = profile.propertyName),
+            onDismiss = { showAddUnitSheet = false },
+            onSave = { unit -> viewModel.saveUnit(unit) { showAddUnitSheet = false } },
+        )
+    }
+
+    if (showSettingsSheet) {
+        PropertySettingsSheet(
+            profile = profile,
+            onDismiss = { showSettingsSheet = false },
+            onSave = { updated -> viewModel.saveProfile(updated) { showSettingsSheet = false } },
+        )
+    }
+}

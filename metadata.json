@@ -1,0 +1,6 @@
+{
+  "name": "KAZI VILLA RENT MANAGEMENT",
+  "description": "Rental housing management with PDF rent bills, monthly income and expense tracking, unit profiles, and WhatsApp and Imo rent reminders.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,23 @@
+<resources>
+    <string name="app_name">KAZI VILLA RENT MANAGEMENT</string>
+    <string name="nav_overview">Overview</string>
+    <string name="nav_units">Units</string>
+    <string name="nav_finances">Finances</string>
+    <string name="nav_bills">Bills</string>
+    <string name="nav_reminders">Alerts</string>
+    <string name="auth_title">Manage every unit with calm precision</string>
+    <string name="auth_subtitle">Generate PDF rent bills, track income and expenses, log maintenance, and send monthly WhatsApp and Imo reminders.</string>
+    <string name="auth_sign_in_google">Sign in with Google</string>
+    <string name="auth_sign_out">Sign out</string>
+    <string name="notification_channel_name">Monthly Rent Reminders</string>
+    <string name="notification_channel_desc">Automated monthly reminders to send rent bills via WhatsApp and Imo</string>
+    <string name="default_rent_template">Hello {tenantName}, this is a friendly reminder that your rent for {unitNumber} ({propertyName}) for {month} is {amount}, due on {dueDate}. Please let us know once paid. Thank you!</string>
+    <string name="default_overdue_template">Hello {tenantName}, your rent payment of {amount} for {unitNumber} ({month}) is now past due ({dueDate}). Kindly settle the balance at your earliest convenience. Thank you.</string>
+    <string name="default_receipt_template">Hello {tenantName}, thank you! We have received your rent payment of {amount} for {unitNumber} ({month}). Your official receipt is ready.</string>
+    <string name="error_generic">Something went wrong. Please try again.</string>
+    <string name="action_retry">Retry</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_save">Save</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_close">Close</string>
+</resources>

@@ -1,0 +1,357 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOptString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isNonNegNumber(val) {
+      return (val is int || val is float) && val >= 0 && val <= 100000000;
+    }
+
+    function isValidTimestamp(val) {
+      return val is timestamp && val <= request.time;
+    }
+
+    // --- Validation Helpers ---
+    function isValidLandlordProfile(data, userId) {
+      return data.userId == userId
+        && data.propertyName is string && data.propertyName.size() >= 1 && data.propertyName.size() <= 100
+        && data.currencySymbol is string && data.currencySymbol.size() >= 1 && data.currencySymbol.size() <= 8
+        && data.reminderEnabled is bool
+        && data.reminderDayOfMonth is int && data.reminderDayOfMonth >= 1 && data.reminderDayOfMonth <= 28
+        && data.reminderHour is int && data.reminderHour >= 0 && data.reminderHour <= 23
+        && data.reminderMinute is int && data.reminderMinute >= 0 && data.reminderMinute <= 59
+        && data.defaultChannel in ['BOTH', 'WHATSAPP', 'IMO']
+        && isOptString(data, 'landlordName', 100)
+        && isOptString(data, 'landlordPhone', 40)
+        && isOptString(data, 'landlordEmail', 120)
+        && isOptString(data, 'propertyAddress', 250)
+        && isOptString(data, 'paymentInstructions', 400)
+        && isOptString(data, 'rentReminderTemplate', 800)
+        && isOptString(data, 'overdueTemplate', 800)
+        && isOptString(data, 'receiptTemplate', 800)
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidRentalUnit(data, userId) {
+      return data.userId == userId
+        && data.unitNumber is string && data.unitNumber.size() >= 1 && data.unitNumber.size() <= 40
+        && isNonNegNumber(data.monthlyRent)
+        && isNonNegNumber(data.serviceCharge)
+        && isNonNegNumber(data.securityDeposit)
+        && data.dueDay is int && data.dueDay >= 1 && data.dueDay <= 28
+        && data.status in ['OCCUPIED', 'VACANT']
+        && isOptString(data, 'buildingName', 100)
+        && isOptString(data, 'floor', 30)
+        && isOptString(data, 'unitType', 60)
+        && isOptString(data, 'tenantName', 100)
+        && isOptString(data, 'tenantPhone', 40)
+        && isOptString(data, 'tenantEmail', 120)
+        && isOptString(data, 'leaseStart', 20)
+        && isOptString(data, 'leaseEnd', 20)
+        && isOptString(data, 'emergencyContact', 120)
+        && isOptString(data, 'notes', 600)
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidRentBill(data, userId) {
+      return data.userId == userId
+        && isValidId(data.unitId)
+        && data.unitNumber is string && data.unitNumber.size() >= 1 && data.unitNumber.size() <= 40
+        && data.tenantName is string && data.tenantName.size() >= 1 && data.tenantName.size() <= 100
+        && data.billingMonth is string && data.billingMonth.matches('^[0-9]{4}-[0-9]{2}$')
+        && data.invoiceNumber is string && data.invoiceNumber.size() >= 1 && data.invoiceNumber.size() <= 40
+        && isNonNegNumber(data.baseRent)
+        && isNonNegNumber(data.utilityCharge)
+        && isNonNegNumber(data.serviceCharge)
+        && isNonNegNumber(data.otherCharges)
+        && isNonNegNumber(data.previousArrears)
+        && isNonNegNumber(data.discount)
+        && isNonNegNumber(data.totalAmount)
+        && isNonNegNumber(data.paidAmount)
+        && data.dueDate is string && data.dueDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.status in ['PENDING', 'PAID', 'PARTIAL', 'OVERDUE']
+        && isOptString(data, 'tenantPhone', 40)
+        && (!('paidDate' in data) || (data.paidDate is string && data.paidDate.size() <= 20))
+        && (!('paymentMethod' in data) || data.paymentMethod in ['CASH', 'BANK', 'MOBILE', 'CHECK'])
+        && isOptString(data, 'notes', 500)
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidLedgerTransaction(data, userId) {
+      return data.userId == userId
+        && data.type in ['INCOME', 'EXPENSE']
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 50
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && (data.amount is int || data.amount is float) && data.amount > 0 && data.amount <= 100000000
+        && data.date is string && data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.monthKey is string && data.monthKey.matches('^[0-9]{4}-[0-9]{2}$')
+        && data.paymentMethod in ['CASH', 'BANK', 'MOBILE', 'CHECK']
+        && isOptString(data, 'unitId', 128)
+        && isOptString(data, 'unitNumber', 40)
+        && isOptString(data, 'billId', 128)
+        && isOptString(data, 'maintenanceId', 128)
+        && isOptString(data, 'notes', 500)
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMaintenanceRecord(data, userId) {
+      return data.userId == userId
+        && isValidId(data.unitId)
+        && data.unitNumber is string && data.unitNumber.size() >= 1 && data.unitNumber.size() <= 40
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.priority in ['LOW', 'MEDIUM', 'HIGH', 'URGENT']
+        && data.status in ['OPEN', 'IN_PROGRESS', 'RESOLVED']
+        && isNonNegNumber(data.estimatedCost)
+        && isNonNegNumber(data.actualCost)
+        && data.reportedDate is string && data.reportedDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && isOptString(data, 'description', 800)
+        && isOptString(data, 'resolvedDate', 20)
+        && isOptString(data, 'vendorName', 100)
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidReminderLog(data, userId) {
+      return data.userId == userId
+        && isValidId(data.unitId)
+        && data.unitNumber is string && data.unitNumber.size() >= 1 && data.unitNumber.size() <= 40
+        && data.tenantName is string && data.tenantName.size() >= 1 && data.tenantName.size() <= 100
+        && data.billingMonth is string && data.billingMonth.matches('^[0-9]{4}-[0-9]{2}$')
+        && data.channel in ['WHATSAPP', 'IMO', 'SYSTEM']
+        && data.reminderType in ['MONTHLY_DUE', 'OVERDUE', 'RECEIPT', 'CUSTOM']
+        && data.messageBody is string && data.messageBody.size() >= 1 && data.messageBody.size() <= 1200
+        && data.status in ['SENT', 'SCHEDULED']
+        && isOptString(data, 'tenantPhone', 40)
+        && isValidTimestamp(data.createdAt);
+    }
+
+    // --- Collection Rules ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && incoming().keys().hasAll([
+          'userId', 'propertyName', 'currencySymbol', 'reminderEnabled',
+          'reminderDayOfMonth', 'reminderHour', 'reminderMinute',
+          'defaultChannel', 'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'userId', 'propertyName', 'landlordName', 'landlordPhone', 'landlordEmail',
+          'propertyAddress', 'currencySymbol', 'paymentInstructions',
+          'reminderEnabled', 'reminderDayOfMonth', 'reminderHour', 'reminderMinute',
+          'defaultChannel', 'rentReminderTemplate', 'overdueTemplate', 'receiptTemplate',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidLandlordProfile(incoming(), userId);
+
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidLandlordProfile(incoming(), userId)
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'propertyName', 'landlordName', 'landlordPhone', 'landlordEmail',
+          'propertyAddress', 'currencySymbol', 'paymentInstructions',
+          'reminderEnabled', 'reminderDayOfMonth', 'reminderHour', 'reminderMinute',
+          'defaultChannel', 'rentReminderTemplate', 'overdueTemplate', 'receiptTemplate',
+          'updatedAt'
+        ]);
+
+      allow delete: if false;
+
+      // Units subcollection
+      match /units/{unitId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(unitId);
+
+        allow create: if isOwner(userId)
+          && isValidId(unitId)
+          && incoming().keys().hasAll([
+            'userId', 'unitNumber', 'monthlyRent', 'serviceCharge',
+            'securityDeposit', 'dueDay', 'status', 'createdAt', 'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'userId', 'unitNumber', 'buildingName', 'floor', 'unitType',
+            'monthlyRent', 'serviceCharge', 'securityDeposit', 'dueDay', 'status',
+            'tenantName', 'tenantPhone', 'tenantEmail', 'leaseStart', 'leaseEnd',
+            'emergencyContact', 'notes', 'createdAt', 'updatedAt'
+          ])
+          && isValidRentalUnit(incoming(), userId);
+
+        allow update: if isOwner(userId)
+          && isValidId(unitId)
+          && isValidRentalUnit(incoming(), userId)
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'unitNumber', 'buildingName', 'floor', 'unitType',
+            'monthlyRent', 'serviceCharge', 'securityDeposit', 'dueDay', 'status',
+            'tenantName', 'tenantPhone', 'tenantEmail', 'leaseStart', 'leaseEnd',
+            'emergencyContact', 'notes', 'updatedAt'
+          ]);
+
+        allow delete: if isOwner(userId) && isValidId(unitId);
+      }
+
+      // Bills subcollection
+      match /bills/{billId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(billId);
+
+        allow create: if isOwner(userId)
+          && isValidId(billId)
+          && isValidRentBill(incoming(), userId)
+          && incoming().keys().hasAll([
+            'userId', 'unitId', 'unitNumber', 'tenantName', 'billingMonth',
+            'invoiceNumber', 'baseRent', 'utilityCharge', 'serviceCharge',
+            'otherCharges', 'previousArrears', 'discount', 'totalAmount',
+            'paidAmount', 'dueDate', 'status', 'createdAt', 'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'userId', 'unitId', 'unitNumber', 'tenantName', 'tenantPhone',
+            'billingMonth', 'invoiceNumber', 'baseRent', 'utilityCharge',
+            'serviceCharge', 'otherCharges', 'previousArrears', 'discount',
+            'totalAmount', 'paidAmount', 'dueDate', 'paidDate', 'paymentMethod',
+            'status', 'notes', 'createdAt', 'updatedAt'
+          ]);
+
+        allow update: if isOwner(userId)
+          && isValidId(billId)
+          && isValidRentBill(incoming(), userId)
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().unitId == existing().unitId
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'unitNumber', 'tenantName', 'tenantPhone', 'billingMonth',
+            'invoiceNumber', 'baseRent', 'utilityCharge', 'serviceCharge',
+            'otherCharges', 'previousArrears', 'discount', 'totalAmount',
+            'paidAmount', 'dueDate', 'paidDate', 'paymentMethod',
+            'status', 'notes', 'updatedAt'
+          ]);
+
+        allow delete: if isOwner(userId) && isValidId(billId);
+      }
+
+      // Financial ledger transactions subcollection
+      match /transactions/{transactionId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(transactionId);
+
+        allow create: if isOwner(userId)
+          && isValidId(transactionId)
+          && isValidLedgerTransaction(incoming(), userId)
+          && incoming().keys().hasAll([
+            'userId', 'type', 'category', 'title', 'amount',
+            'date', 'monthKey', 'paymentMethod', 'createdAt', 'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'userId', 'type', 'category', 'title', 'amount',
+            'date', 'monthKey', 'unitId', 'unitNumber', 'billId',
+            'maintenanceId', 'paymentMethod', 'notes', 'createdAt', 'updatedAt'
+          ]);
+
+        allow update: if isOwner(userId)
+          && isValidId(transactionId)
+          && isValidLedgerTransaction(incoming(), userId)
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'type', 'category', 'title', 'amount', 'date', 'monthKey',
+            'unitId', 'unitNumber', 'billId', 'maintenanceId',
+            'paymentMethod', 'notes', 'updatedAt'
+          ]);
+
+        allow delete: if isOwner(userId) && isValidId(transactionId);
+      }
+
+      // Maintenance records subcollection
+      match /maintenance/{ticketId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(ticketId);
+
+        allow create: if isOwner(userId)
+          && isValidId(ticketId)
+          && isValidMaintenanceRecord(incoming(), userId)
+          && incoming().keys().hasAll([
+            'userId', 'unitId', 'unitNumber', 'title', 'priority', 'status',
+            'estimatedCost', 'actualCost', 'reportedDate', 'createdAt', 'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'userId', 'unitId', 'unitNumber', 'title', 'description',
+            'priority', 'status', 'estimatedCost', 'actualCost',
+            'reportedDate', 'resolvedDate', 'vendorName', 'createdAt', 'updatedAt'
+          ]);
+
+        allow update: if isOwner(userId)
+          && isValidId(ticketId)
+          && isValidMaintenanceRecord(incoming(), userId)
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().unitId == existing().unitId
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'unitNumber', 'title', 'description', 'priority', 'status',
+            'estimatedCost', 'actualCost', 'reportedDate', 'resolvedDate',
+            'vendorName', 'updatedAt'
+          ]);
+
+        allow delete: if isOwner(userId) && isValidId(ticketId);
+      }
+
+      // Reminder notification logs subcollection (append-only audit log + delete)
+      match /reminders/{reminderId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(reminderId);
+
+        allow create: if isOwner(userId)
+          && isValidId(reminderId)
+          && isValidReminderLog(incoming(), userId)
+          && incoming().keys().hasAll([
+            'userId', 'unitId', 'unitNumber', 'tenantName', 'billingMonth',
+            'channel', 'reminderType', 'messageBody', 'status', 'createdAt'
+          ])
+          && incoming().keys().hasOnly([
+            'userId', 'unitId', 'unitNumber', 'tenantName', 'tenantPhone',
+            'billingMonth', 'channel', 'reminderType', 'messageBody', 'status', 'createdAt'
+          ]);
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(reminderId);
+      }
+    }
+  }
+}

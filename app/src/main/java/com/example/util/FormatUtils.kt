@@ -1,0 +1,142 @@
+package com.example.util
+
+import java.text.NumberFormat
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
+
+object FormatUtils {
+    fun currentMonthKey(): String {
+        val cal = Calendar.getInstance()
+        return String.format(Locale.US, "%04d-%02d", cal.get(Calendar.YEAR), cal.get(Calendar.MONTH) + 1)
+    }
+
+    fun todayIso(): String {
+        val cal = Calendar.getInstance()
+        return String.format(
+            Locale.US,
+            "%04d-%02d-%02d",
+            cal.get(Calendar.YEAR),
+            cal.get(Calendar.MONTH) + 1,
+            cal.get(Calendar.DAY_OF_MONTH),
+        )
+    }
+
+    fun shiftMonth(monthKey: String, deltaMonths: Int): String {
+        val parts = monthKey.split("-")
+        val year = parts.getOrNull(0)?.toIntOrNull() ?: Calendar.getInstance().get(Calendar.YEAR)
+        val month = (parts.getOrNull(1)?.toIntOrNull() ?: (Calendar.getInstance().get(Calendar.MONTH) + 1)) - 1
+        val cal = Calendar.getInstance().apply {
+            set(Calendar.YEAR, year)
+            set(Calendar.MONTH, month)
+            set(Calendar.DAY_OF_MONTH, 1)
+            add(Calendar.MONTH, deltaMonths)
+        }
+        return String.format(Locale.US, "%04d-%02d", cal.get(Calendar.YEAR), cal.get(Calendar.MONTH) + 1)
+    }
+
+    fun recentMonthKeys(anchorMonthKey: String, count: Int = 6): List<String> =
+        ((count - 1) downTo 0).map { offset -> shiftMonth(anchorMonthKey, -offset) }
+
+    fun monthLabel(monthKey: String): String {
+        val parser = SimpleDateFormat("yyyy-MM", Locale.US)
+        val fmt = SimpleDateFormat("MMMM yyyy", Locale.US)
+        return try {
+            parser.parse(monthKey)?.let { fmt.format(it) } ?: monthKey
+        } catch (_: Exception) {
+            monthKey
+        }
+    }
+
+    fun monthShortLabel(monthKey: String): String {
+        val parser = SimpleDateFormat("yyyy-MM", Locale.US)
+        val fmt = SimpleDateFormat("MMM", Locale.US)
+        return try {
+            parser.parse(monthKey)?.let { fmt.format(it) } ?: monthKey
+        } catch (_: Exception) {
+            monthKey
+        }
+    }
+
+    const val DEFAULT_DUE_DAY_NEXT_MONTH = 10
+    const val AUTO_BILL_MIN_DAY_OF_MONTH = 26 // Strictly after the 25th of the billing month
+
+    fun dueDateForMonth(monthKey: String, dueDay: Int): String {
+        val safeDay = dueDay.coerceIn(1, 28)
+        return String.format(Locale.US, "%s-%02d", monthKey, safeDay)
+    }
+
+    /** Post-paid monthly rent due date: e.g., 2026-12 -> 2027-01-10. */
+    fun nextMonthDueDate(billingMonthKey: String, dueDay: Int = DEFAULT_DUE_DAY_NEXT_MONTH): String {
+        val nextMonth = shiftMonth(billingMonthKey, 1)
+        return dueDateForMonth(nextMonth, dueDay)
+    }
+
+    /** Returns true if auto-generating bills for [billingMonthKey] is allowed (past month or after the 25th). */
+    fun canAutoGenerateForMonth(billingMonthKey: String, todayCal: Calendar = Calendar.getInstance()): Boolean {
+        val current = String.format(
+            Locale.US,
+            "%04d-%02d",
+            todayCal.get(Calendar.YEAR),
+            todayCal.get(Calendar.MONTH) + 1,
+        )
+        return when {
+            billingMonthKey < current -> true
+            billingMonthKey > current -> false
+            else -> todayCal.get(Calendar.DAY_OF_MONTH) >= AUTO_BILL_MIN_DAY_OF_MONTH
+        }
+    }
+
+    fun autoBillUnlockDate(billingMonthKey: String): String =
+        dueDateForMonth(billingMonthKey, AUTO_BILL_MIN_DAY_OF_MONTH)
+
+    fun invoiceNumber(monthKey: String, unitNumber: String): String {
+        val cleanMonth = monthKey.replace("-", "")
+        val cleanUnit = unitNumber.uppercase(Locale.US).replace(Regex("[^A-Z0-9]"), "").take(8)
+        return "INV-$cleanMonth-${cleanUnit.ifBlank { "UNIT" }}"
+    }
+
+    fun currency(amount: Double, symbol: String = "৳"): String {
+        val formatter = NumberFormat.getNumberInstance(Locale.US).apply {
+            minimumFractionDigits = if (amount % 1.0 == 0.0) 0 else 2
+            maximumFractionDigits = 2
+        }
+        return if (amount < 0) "-$symbol${formatter.format(-amount)}" else "$symbol${formatter.format(amount)}"
+    }
+
+    fun currencyExact(amount: Double, symbol: String = "৳"): String {
+        val formatter = NumberFormat.getNumberInstance(Locale.US).apply {
+            minimumFractionDigits = 2
+            maximumFractionDigits = 2
+        }
+        return if (amount < 0) "-$symbol${formatter.format(-amount)}" else "$symbol${formatter.format(amount)}"
+    }
+
+    fun renderTemplate(
+        template: String,
+        tenantName: String,
+        unitNumber: String,
+        propertyName: String,
+        monthKey: String,
+        amountFormatted: String,
+        dueDate: String,
+    ): String = template
+        .replace("{tenantName}", tenantName.ifBlank { "Tenant" })
+        .replace("{unitNumber}", unitNumber)
+        .replace("{propertyName}", propertyName.ifBlank { "your residence" })
+        .replace("{month}", monthLabel(monthKey))
+        .replace("{amount}", amountFormatted)
+        .replace("{dueDate}", dueDate)
+
+    fun formatTime12h(hour: Int, minute: Int): String {
+        val amPm = if (hour < 12) "AM" else "PM"
+        val h12 = when (val h = hour % 12) {
+            0 -> 12
+            else -> h
+        }
+        return String.format(Locale.US, "%d:%02d %s", h12, minute, amPm)
+    }
+
+    fun normalizePhoneDigits(phone: String): String =
+        phone.replace(Regex("[^0-9]"), "")
+}

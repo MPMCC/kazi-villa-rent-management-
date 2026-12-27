@@ -1,0 +1,177 @@
+{
+  "entities": {
+    "LandlordProfile": {
+      "title": "LandlordProfile",
+      "description": "Property header and automated monthly reminder settings owned by the authenticated landlord.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the landlord." },
+        "propertyName": { "type": "string", "description": "Building or portfolio display name used on PDF invoices." },
+        "landlordName": { "type": "string", "description": "Landlord or manager name." },
+        "landlordPhone": { "type": "string", "description": "Contact phone number printed on PDF invoices." },
+        "landlordEmail": { "type": "string", "description": "Contact email address." },
+        "propertyAddress": { "type": "string", "description": "Street address for invoices." },
+        "currencySymbol": { "type": "string", "description": "Display currency symbol (e.g. $, ৳, €)." },
+        "paymentInstructions": { "type": "string", "description": "Bank or mobile payment details printed on PDF bills." },
+        "reminderEnabled": { "type": "boolean", "description": "Whether automated monthly notifications are enabled." },
+        "reminderDayOfMonth": { "type": "integer", "description": "Day of month (1-28) for monthly rent reminders." },
+        "reminderHour": { "type": "integer", "description": "Hour of day (0-23) for reminder notification." },
+        "reminderMinute": { "type": "integer", "description": "Minute of hour (0-59) for reminder notification." },
+        "defaultChannel": { "type": "string", "enum": ["BOTH", "WHATSAPP", "IMO"], "description": "Preferred messaging channel for reminders." },
+        "rentReminderTemplate": { "type": "string", "description": "Monthly due reminder template with placeholders." },
+        "overdueTemplate": { "type": "string", "description": "Overdue rent follow-up template." },
+        "receiptTemplate": { "type": "string", "description": "Payment confirmation receipt template." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set on creation via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp updated via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "propertyName", "currencySymbol", "reminderEnabled", "reminderDayOfMonth", "reminderHour", "reminderMinute", "defaultChannel", "createdAt", "updatedAt"]
+    },
+    "RentalUnit": {
+      "title": "RentalUnit",
+      "description": "Comprehensive rental unit profile including embedded tenant details and lease terms.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "unitNumber": { "type": "string" },
+        "buildingName": { "type": "string" },
+        "floor": { "type": "string" },
+        "unitType": { "type": "string" },
+        "monthlyRent": { "type": "number" },
+        "serviceCharge": { "type": "number" },
+        "securityDeposit": { "type": "number" },
+        "dueDay": { "type": "integer" },
+        "status": { "type": "string", "enum": ["OCCUPIED", "VACANT"] },
+        "tenantName": { "type": "string" },
+        "tenantPhone": { "type": "string" },
+        "tenantEmail": { "type": "string" },
+        "leaseStart": { "type": "string" },
+        "leaseEnd": { "type": "string" },
+        "emergencyContact": { "type": "string" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "unitNumber", "monthlyRent", "serviceCharge", "securityDeposit", "dueDay", "status", "createdAt", "updatedAt"]
+    },
+    "RentBill": {
+      "title": "RentBill",
+      "description": "Monthly rent invoice generated for a rental unit and exportable to PDF.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "unitId": { "type": "string" },
+        "unitNumber": { "type": "string" },
+        "tenantName": { "type": "string" },
+        "tenantPhone": { "type": "string" },
+        "billingMonth": { "type": "string" },
+        "invoiceNumber": { "type": "string" },
+        "baseRent": { "type": "number" },
+        "utilityCharge": { "type": "number" },
+        "serviceCharge": { "type": "number" },
+        "otherCharges": { "type": "number" },
+        "previousArrears": { "type": "number" },
+        "discount": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "paidAmount": { "type": "number" },
+        "dueDate": { "type": "string" },
+        "paidDate": { "type": "string" },
+        "paymentMethod": { "type": "string", "enum": ["CASH", "BANK", "MOBILE", "CHECK"] },
+        "status": { "type": "string", "enum": ["PENDING", "PAID", "PARTIAL", "OVERDUE"] },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "unitId", "unitNumber", "tenantName", "billingMonth", "invoiceNumber", "baseRent", "utilityCharge", "serviceCharge", "otherCharges", "previousArrears", "discount", "totalAmount", "paidAmount", "dueDate", "status", "createdAt", "updatedAt"]
+    },
+    "LedgerTransaction": {
+      "title": "LedgerTransaction",
+      "description": "Monthly income or expense transaction for property management accounting.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "type": { "type": "string", "enum": ["INCOME", "EXPENSE"] },
+        "category": { "type": "string" },
+        "title": { "type": "string" },
+        "amount": { "type": "number" },
+        "date": { "type": "string" },
+        "monthKey": { "type": "string" },
+        "unitId": { "type": "string" },
+        "unitNumber": { "type": "string" },
+        "billId": { "type": "string" },
+        "maintenanceId": { "type": "string" },
+        "paymentMethod": { "type": "string", "enum": ["CASH", "BANK", "MOBILE", "CHECK"] },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "type", "category", "title", "amount", "date", "monthKey", "paymentMethod", "createdAt", "updatedAt"]
+    },
+    "MaintenanceRecord": {
+      "title": "MaintenanceRecord",
+      "description": "Repair and maintenance ticket tied to a specific rental unit.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "unitId": { "type": "string" },
+        "unitNumber": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "priority": { "type": "string", "enum": ["LOW", "MEDIUM", "HIGH", "URGENT"] },
+        "status": { "type": "string", "enum": ["OPEN", "IN_PROGRESS", "RESOLVED"] },
+        "estimatedCost": { "type": "number" },
+        "actualCost": { "type": "number" },
+        "reportedDate": { "type": "string" },
+        "resolvedDate": { "type": "string" },
+        "vendorName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "unitId", "unitNumber", "title", "priority", "status", "estimatedCost", "actualCost", "reportedDate", "createdAt", "updatedAt"]
+    },
+    "ReminderLog": {
+      "title": "ReminderLog",
+      "description": "Audit log of WhatsApp, Imo, and system rent reminders sent to tenants.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "unitId": { "type": "string" },
+        "unitNumber": { "type": "string" },
+        "tenantName": { "type": "string" },
+        "tenantPhone": { "type": "string" },
+        "billingMonth": { "type": "string" },
+        "channel": { "type": "string", "enum": ["WHATSAPP", "IMO", "SYSTEM"] },
+        "reminderType": { "type": "string", "enum": ["MONTHLY_DUE", "OVERDUE", "RECEIPT", "CUSTOM"] },
+        "messageBody": { "type": "string" },
+        "status": { "type": "string", "enum": ["SENT", "SCHEDULED"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "unitId", "unitNumber", "tenantName", "billingMonth", "channel", "reminderType", "messageBody", "status", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/LandlordProfile" },
+      "description": "Landlord settings, invoice header info, and automated monthly reminder preferences."
+    },
+    "/users/{userId}/units/{unitId}": {
+      "schema": { "$ref": "#/entities/RentalUnit" },
+      "description": "Rental units owned by the user with tenant details and lease terms."
+    },
+    "/users/{userId}/bills/{billId}": {
+      "schema": { "$ref": "#/entities/RentBill" },
+      "description": "Monthly rent bills and payment history for PDF billing."
+    },
+    "/users/{userId}/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/LedgerTransaction" },
+      "description": "Monthly income and expense financial ledger records."
+    },
+    "/users/{userId}/maintenance/{ticketId}": {
+      "schema": { "$ref": "#/entities/MaintenanceRecord" },
+      "description": "Maintenance and repair records linked to rental units."
+    },
+    "/users/{userId}/reminders/{reminderId}": {
+      "schema": { "$ref": "#/entities/ReminderLog" },
+      "description": "WhatsApp, Imo, and system notification history."
+    }
+  }
+}
