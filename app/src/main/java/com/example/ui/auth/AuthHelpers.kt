@@ -124,6 +124,16 @@ private fun getAppSigningSha1(context: Context): String? {
     }
 }
 
+private fun resolveWebClientId(context: Context): String? {
+    val resId = context.resources.getIdentifier("default_web_client_id", "string", context.packageName)
+    if (resId == 0) return null
+    return try {
+        context.getString(resId).takeIf { it.isNotBlank() }
+    } catch (_: Exception) {
+        null
+    }
+}
+
 fun attemptAutoSignIn(
     context: Context,
     credentialManager: CredentialManager,
@@ -139,9 +149,7 @@ fun attemptAutoSignIn(
         onUnauthenticated()
         return null
     }
-    val clientId = try {
-        context.getString(R.string.default_web_client_id)
-    } catch (_: Exception) {
+    val clientId = resolveWebClientId(context) ?: run {
         onUnauthenticated()
         return null
     }
@@ -221,10 +229,14 @@ fun onGoogleSignInClicked(
         onAuthError("Unable to launch Google Sign-In without an Activity context.")
         return
     }
-    val clientId = try {
-        context.getString(R.string.default_web_client_id)
-    } catch (_: Exception) {
-        onAuthError("Google Sign-In configuration missing.")
+    val clientId = resolveWebClientId(context) ?: run {
+        onAuthError(
+            if (isBangla) {
+                "Google Sign-In কনফিগারেশন (google-services.json) পাওয়া যায়নি।"
+            } else {
+                "Google Sign-In configuration (google-services.json) is missing."
+            }
+        )
         return
     }
     val signInOption = GetSignInWithGoogleOption.Builder(serverClientId = clientId).build()
