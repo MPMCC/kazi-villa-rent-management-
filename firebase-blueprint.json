@@ -146,6 +146,20 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["userId", "unitId", "unitNumber", "tenantName", "billingMonth", "channel", "reminderType", "messageBody", "status", "createdAt"]
+    },
+    "WorkspaceInvite": {
+      "title": "WorkspaceInvite",
+      "description": "Email-based shared access grant linking a collaborator's verified Google email to an owner's Kazi Villa workspace.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "ownerName": { "type": "string" },
+        "ownerEmail": { "type": "string" },
+        "memberEmail": { "type": "string" },
+        "role": { "type": "string", "enum": ["MANAGER"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "ownerName", "memberEmail", "role", "createdAt"]
     }
   },
   "firestore": {
@@ -172,6 +186,10 @@
     "/users/{userId}/reminders/{reminderId}": {
       "schema": { "$ref": "#/entities/ReminderLog" },
       "description": "WhatsApp, Imo, and system notification history."
+    },
+    "/workspace_invites/{inviteId}": {
+      "schema": { "$ref": "#/entities/WorkspaceInvite" },
+      "description": "Shared access grants keyed deterministically as {ownerId}_{memberEmail} for instant membership verification."
     }
   }
 }

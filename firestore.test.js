@@ -306,3 +306,107 @@ test("Bills, Ledger Transactions, Maintenance, and Reminders match Kotlin schema
     })
   );
 });
+
+test("Shared workspace invites allow verified collaborator access and enforce instant revocation", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID, {
+    email: "alice@example.com",
+    email_verified: true,
+  }).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID, {
+    email: "Bob@Example.com",
+    email_verified: true,
+  }).firestore();
+  const unverifiedBobDb = testEnv.authenticatedContext(BOB_UID, {
+    email: "bob@example.com",
+    email_verified: false,
+  }).firestore();
+  const eveDb = testEnv.authenticatedContext("eve_intruder", {
+    email: "eve@example.com",
+    email_verified: true,
+  }).firestore();
+
+  const created = pastDate(10000);
+  const inviteId = `${ALICE_UID}_bob@example.com`;
+
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).set({
+      userId: ALICE_UID,
+      propertyName: "Kazi Villa",
+      landlordName: "Alice",
+      currencySymbol: "৳",
+      reminderEnabled: true,
+      reminderDayOfMonth: 1,
+      reminderHour: 9,
+      reminderMinute: 0,
+      defaultChannel: "BOTH",
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
+  // Non-owner cannot forge an invite for Alice's workspace
+  await assertFails(
+    bobDb.collection("workspace_invites").doc(inviteId).set({
+      ownerId: ALICE_UID,
+      ownerName: "Kazi Villa",
+      memberEmail: "bob@example.com",
+      role: "MANAGER",
+      createdAt: created,
+    })
+  );
+
+  // Alice invites bob@example.com using deterministic ID
+  await assertSucceeds(
+    aliceDb.collection("workspace_invites").doc(inviteId).set({
+      ownerId: ALICE_UID,
+      ownerName: "Kazi Villa",
+      ownerEmail: "alice@example.com",
+      memberEmail: "bob@example.com",
+      role: "MANAGER",
+      createdAt: created,
+    })
+  );
+
+  // Unfiltered workspace_invites query is rejected; scoped queries succeed
+  await assertFails(bobDb.collection("workspace_invites").get());
+  await assertSucceeds(
+    bobDb.collection("workspace_invites").where("memberEmail", "==", "bob@example.com").get()
+  );
+  await assertSucceeds(
+    aliceDb.collection("workspace_invites").where("ownerId", "==", ALICE_UID).get()
+  );
+
+  // Verified Bob can read Alice's profile & create/edit units and bills inside Alice's workspace
+  await assertSucceeds(bobDb.collection("users").doc(ALICE_UID).get());
+  await assertSucceeds(
+    bobDb.collection("users").doc(ALICE_UID).collection("units").doc("flat_2a").set({
+      userId: ALICE_UID,
+      unitNumber: "Flat 2A",
+      monthlyRent: 18000,
+      serviceCharge: 1500,
+      securityDeposit: 36000,
+      dueDay: 10,
+      status: "OCCUPIED",
+      tenantName: "Karim Uddin",
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+  await assertSucceeds(
+    bobDb.collection("users").doc(ALICE_UID).collection("units").get()
+  );
+
+  // Unverified email & Eve are strictly denied
+  await assertFails(unverifiedBobDb.collection("users").doc(ALICE_UID).collection("units").get());
+  await assertFails(eveDb.collection("users").doc(ALICE_UID).collection("units").get());
+  await assertFails(
+    eveDb.collection("workspace_invites").where("memberEmail", "==", "bob@example.com").get()
+  );
+
+  // Alice revokes Bob's invite -> instant synchronous loss of access
+  await assertSucceeds(
+    aliceDb.collection("workspace_invites").doc(inviteId).delete()
+  );
+  await assertFails(bobDb.collection("users").doc(ALICE_UID).get());
+  await assertFails(bobDb.collection("users").doc(ALICE_UID).collection("units").get());
+});

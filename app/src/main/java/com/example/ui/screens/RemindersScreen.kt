@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Chat
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Send
@@ -543,6 +544,8 @@ fun PropertySettingsSheet(
     profile: LandlordProfile,
     onDismiss: () -> Unit,
     onSave: (LandlordProfile) -> Unit,
+    sharedMemberCount: Int = 0,
+    onOpenSharedAccess: (() -> Unit)? = null,
 ) {
     val s = appStrings()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -581,6 +584,52 @@ fun PropertySettingsSheet(
                 ) {
                     Text(s.languageLabel, style = MaterialTheme.typography.titleSmall)
                     LanguageTogglePill(onDark = false)
+                }
+            }
+
+            if (onOpenSharedAccess != null) {
+                Surface(
+                    onClick = onOpenSharedAccess,
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("settings_shared_access_button"),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Group,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                            Column {
+                                Text(s.sharedAccessTitle, style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    text = if (sharedMemberCount > 0) "$sharedMemberCount Gmail" else s.sharedAccessBtn,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        Text(
+                            text = s.switchWorkspaceBtn,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
                 }
             }
 

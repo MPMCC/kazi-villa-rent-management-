@@ -70,6 +70,7 @@ import com.example.ui.screens.FinancesScreen
 import com.example.ui.screens.OverviewScreen
 import com.example.ui.screens.PropertySettingsSheet
 import com.example.ui.screens.RemindersScreen
+import com.example.ui.screens.SharedAccessSheet
 import com.example.ui.screens.UnitDetailScreen
 import com.example.ui.screens.UnitFormSheet
 import com.example.ui.screens.UnitsScreen
@@ -82,6 +83,7 @@ import com.example.util.LanguagePreferences
 import com.example.util.LocalAppLanguage
 import com.example.util.LocalAppStrings
 import com.example.util.LocalSetAppLanguage
+import com.example.util.WorkspacePreferences
 import com.example.util.appStrings
 import com.example.viewmodel.RentViewModel
 import com.example.viewmodel.UiState
@@ -182,9 +184,11 @@ private fun AuthenticatedShell(
                 val db = FirebaseFirestore.getInstance(databaseId)
                 RentViewModel(
                     repository = RentRepository(db),
-                    currentUserId = currentUserId,
+                    signedInUserId = currentUserId,
                     displayName = displayName,
                     email = email,
+                    savedWorkspaceId = WorkspacePreferences.load(app, currentUserId),
+                    onWorkspacePersisted = { wsId -> WorkspacePreferences.save(app, currentUserId, wsId) },
                 )
             }
         },
@@ -198,6 +202,11 @@ private fun AuthenticatedShell(
     val remUi by viewModel.remindersState.collectAsStateWithLifecycle()
     val summary by viewModel.summaryState.collectAsStateWithLifecycle()
     val selectedMonth by viewModel.selectedMonth.collectAsStateWithLifecycle()
+    val activeWorkspaceId by viewModel.activeWorkspaceId.collectAsStateWithLifecycle()
+    val isViewingOwnWorkspace by viewModel.isViewingOwnWorkspace.collectAsStateWithLifecycle()
+    val ownedInvites by viewModel.ownedInvitesState.collectAsStateWithLifecycle()
+    val sharedWorkspaces by viewModel.sharedWorkspacesState.collectAsStateWithLifecycle()
+    val isBusy by viewModel.isBusy.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(viewModel) {
@@ -210,8 +219,9 @@ private fun AuthenticatedShell(
     var selectedUnitId by remember { mutableStateOf<String?>(null) }
     var showAddUnitSheet by remember { mutableStateOf(false) }
     var showSettingsSheet by remember { mutableStateOf(false) }
+    var showSharedAccessSheet by remember { mutableStateOf(false) }
 
-    val profile = (profileUi as? UiState.Success)?.data ?: LandlordProfile(userId = currentUserId)
+    val profile = (profileUi as? UiState.Success)?.data ?: LandlordProfile(userId = activeWorkspaceId)
     val units = (unitsUi as? UiState.Success)?.data.orEmpty()
     val bills = (billsUi as? UiState.Success)?.data.orEmpty()
     val transactions = (txUi as? UiState.Success)?.data.orEmpty()
@@ -358,6 +368,8 @@ private fun AuthenticatedShell(
                                     onSignOut = {
                                         signOutUser(credentialManager, scope, onSignedOut)
                                     },
+                                    isViewingOwnWorkspace = isViewingOwnWorkspace,
+                                    onOpenSharedAccess = { showSharedAccessSheet = true },
                                 )
 
                                 AppTab.UNITS -> UnitsScreen(
@@ -455,6 +467,33 @@ private fun AuthenticatedShell(
             profile = profile,
             onDismiss = { showSettingsSheet = false },
             onSave = { updated -> viewModel.saveProfile(updated) { showSettingsSheet = false } },
+            sharedMemberCount = ownedInvites.size,
+            onOpenSharedAccess = {
+                showSettingsSheet = false
+                showSharedAccessSheet = true
+            },
+        )
+    }
+
+    if (showSharedAccessSheet) {
+        SharedAccessSheet(
+            signedInUserId = currentUserId,
+            signedInEmail = email,
+            activeWorkspaceId = activeWorkspaceId,
+            propertyName = profile.propertyName.ifBlank { "Kazi Villa" },
+            ownedInvites = ownedInvites,
+            sharedWorkspaces = sharedWorkspaces,
+            isBusy = isBusy,
+            onDismiss = { showSharedAccessSheet = false },
+            onSelectWorkspace = { wsId -> viewModel.selectWorkspace(wsId) },
+            onGrantAccess = { memberEmail, onDone ->
+                viewModel.inviteSharedMember(
+                    memberEmail = memberEmail,
+                    ownerName = profile.propertyName.ifBlank { displayName ?: "Kazi Villa" },
+                    onSuccess = onDone,
+                )
+            },
+            onRevokeInvite = { invite -> viewModel.revokeSharedMember(invite) },
         )
     }
 }

@@ -16,10 +16,12 @@ import com.example.data.RentBill
 import com.example.data.RentRepository
 import com.example.data.RentalUnit
 import com.example.data.TransactionType
+import com.example.data.WorkspaceInvite
 import com.example.data.unwrapFirestoreMessage
 import com.example.util.FormatUtils
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,6 +32,8 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -71,12 +75,23 @@ data class DashboardSummary(
     val expenseBreakdown: List<CategoryTotal>,
 )
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class RentViewModel(
     private val repository: RentRepository,
-    val currentUserId: String,
-    displayName: String? = null,
-    email: String? = null,
+    val signedInUserId: String,
+    val displayName: String? = null,
+    val email: String? = null,
+    savedWorkspaceId: String? = null,
+    private val onWorkspacePersisted: (String) -> Unit = {},
 ) : ViewModel() {
+
+    private val hasExplicitWorkspace = !savedWorkspaceId.isNullOrBlank()
+    private val _activeWorkspaceId = MutableStateFlow(savedWorkspaceId?.takeIf { it.isNotBlank() } ?: signedInUserId)
+    val activeWorkspaceId: StateFlow<String> = _activeWorkspaceId.asStateFlow()
+
+    val isViewingOwnWorkspace: StateFlow<Boolean> = _activeWorkspaceId
+        .map { it == signedInUserId }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, _activeWorkspaceId.value == signedInUserId)
 
     private val _selectedMonth = MutableStateFlow(FormatUtils.currentMonthKey())
     val selectedMonth: StateFlow<String> = _selectedMonth.asStateFlow()
@@ -87,9 +102,40 @@ class RentViewModel(
     private val _isBusy = MutableStateFlow(false)
     val isBusy: StateFlow<Boolean> = _isBusy.asStateFlow()
 
+    val ownedInvitesState: StateFlow<List<WorkspaceInvite>> =
+        repository.observeOwnedInvites(signedInUserId)
+            .catch { emit(emptyList()) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
+
+    val sharedWorkspacesState: StateFlow<List<WorkspaceInvite>> =
+        repository.observeSharedWithMeInvites(email)
+            .catch { emit(emptyList()) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
+
     init {
         viewModelScope.launch {
-            repository.ensureProfileInitialized(currentUserId, displayName, email)
+            repository.ensureProfileInitialized(signedInUserId, displayName, email)
+        }
+        viewModelScope.launch {
+            var didAutoSelect = false
+            repository.observeSharedWithMeInvites(email)
+                .catch { emit(emptyList()) }
+                .collect { invites ->
+                    val currentWs = _activeWorkspaceId.value
+                    if (currentWs != signedInUserId && invites.none { it.ownerId == currentWs }) {
+                        _activeWorkspaceId.value = signedInUserId
+                        onWorkspacePersisted(signedInUserId)
+                    } else if (!hasExplicitWorkspace && !didAutoSelect && currentWs == signedInUserId && invites.isNotEmpty()) {
+                        didAutoSelect = true
+                        val ownUnits = runCatching { repository.observeUnits(signedInUserId).first() }.getOrDefault(emptyList())
+                        if (ownUnits.isEmpty()) {
+                            val first = invites.first()
+                            _activeWorkspaceId.value = first.ownerId
+                            onWorkspacePersisted(first.ownerId)
+                            _messages.tryEmit("শেয়ার্ড ওয়ার্কস্পেস খোলা হয়েছে: ${first.ownerName}")
+                        }
+                    }
+                }
         }
     }
 
@@ -111,29 +157,35 @@ class RentViewModel(
             )
 
     val profileState: StateFlow<UiState<LandlordProfile>> =
-        repository.observeProfile(currentUserId)
-            .map { it ?: LandlordProfile(userId = currentUserId) }
-            .toSafeUiState("profile", "Failed to load property profile.")
+        _activeWorkspaceId.flatMapLatest { wsId ->
+            repository.observeProfile(wsId)
+                .map { it ?: LandlordProfile(userId = wsId) }
+        }.toSafeUiState("profile", "Failed to load property profile.")
 
     val unitsState: StateFlow<UiState<List<RentalUnit>>> =
-        repository.observeUnits(currentUserId)
-            .toSafeUiState("units", "Failed to load rental units.")
+        _activeWorkspaceId.flatMapLatest { wsId ->
+            repository.observeUnits(wsId)
+        }.toSafeUiState("units", "Failed to load rental units.")
 
     val billsState: StateFlow<UiState<List<RentBill>>> =
-        repository.observeBills(currentUserId)
-            .toSafeUiState("bills", "Failed to load rent bills.")
+        _activeWorkspaceId.flatMapLatest { wsId ->
+            repository.observeBills(wsId)
+        }.toSafeUiState("bills", "Failed to load rent bills.")
 
     val transactionsState: StateFlow<UiState<List<LedgerTransaction>>> =
-        repository.observeTransactions(currentUserId)
-            .toSafeUiState("transactions", "Failed to load financial ledger.")
+        _activeWorkspaceId.flatMapLatest { wsId ->
+            repository.observeTransactions(wsId)
+        }.toSafeUiState("transactions", "Failed to load financial ledger.")
 
     val maintenanceState: StateFlow<UiState<List<MaintenanceRecord>>> =
-        repository.observeMaintenance(currentUserId)
-            .toSafeUiState("maintenance", "Failed to load maintenance records.")
+        _activeWorkspaceId.flatMapLatest { wsId ->
+            repository.observeMaintenance(wsId)
+        }.toSafeUiState("maintenance", "Failed to load maintenance records.")
 
     val remindersState: StateFlow<UiState<List<ReminderLog>>> =
-        repository.observeReminders(currentUserId)
-            .toSafeUiState("reminders", "Failed to load reminder logs.")
+        _activeWorkspaceId.flatMapLatest { wsId ->
+            repository.observeReminders(wsId)
+        }.toSafeUiState("reminders", "Failed to load reminder logs.")
 
     val summaryState: StateFlow<DashboardSummary> = combine(
         _selectedMonth,
@@ -240,10 +292,45 @@ class RentViewModel(
         _selectedMonth.value = monthKey
     }
 
+    fun selectWorkspace(workspaceId: String) {
+        val target = workspaceId.ifBlank { signedInUserId }
+        _activeWorkspaceId.value = target
+        onWorkspacePersisted(target)
+    }
+
+    fun inviteSharedMember(memberEmail: String, ownerName: String, onSuccess: () -> Unit = {}) {
+        viewModelScope.launch {
+            _isBusy.value = true
+            val result = repository.addSharedMember(signedInUserId, ownerName, email, memberEmail)
+            _isBusy.value = false
+            result.onSuccess {
+                _messages.tryEmit("${memberEmail.trim().lowercase()} কে এক্সেস দেওয়া হয়েছে।")
+                onSuccess()
+            }.onFailure { err ->
+                _messages.tryEmit(err.unwrapFirestoreMessage("Could not grant access."))
+            }
+        }
+    }
+
+    fun revokeSharedMember(invite: WorkspaceInvite) {
+        viewModelScope.launch {
+            val result = repository.removeSharedMember(invite.id)
+            result.onSuccess {
+                if (_activeWorkspaceId.value == invite.ownerId) {
+                    _activeWorkspaceId.value = signedInUserId
+                    onWorkspacePersisted(signedInUserId)
+                }
+                _messages.tryEmit("${invite.memberEmail} এর এক্সেস বাতিল করা হয়েছে।")
+            }.onFailure { err ->
+                _messages.tryEmit(err.unwrapFirestoreMessage("Could not remove access."))
+            }
+        }
+    }
+
     fun saveProfile(profile: LandlordProfile, onSuccess: () -> Unit = {}) {
         viewModelScope.launch {
             _isBusy.value = true
-            val result = repository.saveProfile(currentUserId, profile)
+            val result = repository.saveProfile(_activeWorkspaceId.value, profile)
             _isBusy.value = false
             result.onSuccess {
                 _messages.tryEmit("Settings saved.")
@@ -257,7 +344,7 @@ class RentViewModel(
     fun saveUnit(unit: RentalUnit, onSuccess: (String) -> Unit = {}) {
         viewModelScope.launch {
             _isBusy.value = true
-            val result = repository.saveUnit(currentUserId, unit)
+            val result = repository.saveUnit(_activeWorkspaceId.value, unit)
             _isBusy.value = false
             result.onSuccess { id ->
                 _messages.tryEmit(if (unit.id.isBlank()) "Unit ${unit.unitNumber} added." else "Unit updated.")
@@ -271,7 +358,7 @@ class RentViewModel(
     fun deleteUnit(unitId: String, onSuccess: () -> Unit = {}) {
         viewModelScope.launch {
             _isBusy.value = true
-            val result = repository.deleteUnit(currentUserId, unitId)
+            val result = repository.deleteUnit(_activeWorkspaceId.value, unitId)
             _isBusy.value = false
             result.onSuccess {
                 _messages.tryEmit("Unit removed.")
@@ -285,7 +372,7 @@ class RentViewModel(
     fun saveBill(bill: RentBill, onSuccess: (String) -> Unit = {}) {
         viewModelScope.launch {
             _isBusy.value = true
-            val result = repository.saveBill(currentUserId, bill)
+            val result = repository.saveBill(_activeWorkspaceId.value, bill)
             _isBusy.value = false
             result.onSuccess { id ->
                 _messages.tryEmit(if (bill.id.isBlank()) "Bill ${bill.invoiceNumber} created." else "Bill updated.")
@@ -345,7 +432,7 @@ class RentViewModel(
                     dueDate = dueDate,
                     status = BillStatus.PENDING.name,
                 )
-                if (repository.saveBill(currentUserId, bill).isSuccess) {
+                if (repository.saveBill(_activeWorkspaceId.value, bill).isSuccess) {
                     created++
                 }
             }
@@ -367,7 +454,7 @@ class RentViewModel(
     ) {
         viewModelScope.launch {
             _isBusy.value = true
-            val result = repository.markBillPaid(currentUserId, bill, amount, paidDate, method, recordInLedger)
+            val result = repository.markBillPaid(_activeWorkspaceId.value, bill, amount, paidDate, method, recordInLedger)
             _isBusy.value = false
             result.onSuccess {
                 _messages.tryEmit("Payment recorded for ${bill.unitNumber}.")
@@ -380,7 +467,7 @@ class RentViewModel(
 
     fun deleteBill(billId: String) {
         viewModelScope.launch {
-            val result = repository.deleteBill(currentUserId, billId)
+            val result = repository.deleteBill(_activeWorkspaceId.value, billId)
             result.onSuccess {
                 _messages.tryEmit("Bill deleted.")
             }.onFailure { err ->
@@ -392,7 +479,7 @@ class RentViewModel(
     fun saveTransaction(tx: LedgerTransaction, onSuccess: () -> Unit = {}) {
         viewModelScope.launch {
             _isBusy.value = true
-            val result = repository.saveTransaction(currentUserId, tx)
+            val result = repository.saveTransaction(_activeWorkspaceId.value, tx)
             _isBusy.value = false
             result.onSuccess {
                 _messages.tryEmit(if (tx.id.isBlank()) "Transaction recorded." else "Transaction updated.")
@@ -405,7 +492,7 @@ class RentViewModel(
 
     fun deleteTransaction(txId: String) {
         viewModelScope.launch {
-            val result = repository.deleteTransaction(currentUserId, txId)
+            val result = repository.deleteTransaction(_activeWorkspaceId.value, txId)
             result.onSuccess {
                 _messages.tryEmit("Transaction removed.")
             }.onFailure { err ->
@@ -421,7 +508,7 @@ class RentViewModel(
     ) {
         viewModelScope.launch {
             _isBusy.value = true
-            val result = repository.saveMaintenance(currentUserId, record, recordExpenseInLedger)
+            val result = repository.saveMaintenance(_activeWorkspaceId.value, record, recordExpenseInLedger)
             _isBusy.value = false
             result.onSuccess {
                 _messages.tryEmit(if (record.id.isBlank()) "Maintenance ticket logged." else "Ticket updated.")
@@ -434,7 +521,7 @@ class RentViewModel(
 
     fun deleteMaintenance(ticketId: String) {
         viewModelScope.launch {
-            val result = repository.deleteMaintenance(currentUserId, ticketId)
+            val result = repository.deleteMaintenance(_activeWorkspaceId.value, ticketId)
             result.onSuccess {
                 _messages.tryEmit("Maintenance ticket deleted.")
             }.onFailure { err ->
@@ -455,7 +542,7 @@ class RentViewModel(
     ) {
         viewModelScope.launch {
             repository.logReminder(
-                currentUserId,
+                _activeWorkspaceId.value,
                 ReminderLog(
                     unitId = unitId,
                     unitNumber = unitNumber,
@@ -473,7 +560,7 @@ class RentViewModel(
 
     fun deleteReminderLog(id: String) {
         viewModelScope.launch {
-            repository.deleteReminderLog(currentUserId, id)
+            repository.deleteReminderLog(_activeWorkspaceId.value, id)
         }
     }
 

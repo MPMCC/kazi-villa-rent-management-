@@ -460,7 +460,13 @@
       getFirestore,
       collection,
       doc,
-      onSnapshot
+      onSnapshot,
+      setDoc,
+      deleteDoc,
+      query,
+      where,
+      getDocs,
+      serverTimestamp
     } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
     // Connected to the exact same Firebase project and named Firestore database as the Android app.
@@ -544,7 +550,23 @@
         fullLedger: "আয় ও ব্যয়ের বিস্তারিত খতিয়ান",
         noBillsMonth: "এই মাসে কোনো ভাড়া বিল নেই।",
         noTxMonth: "এই মাসে কোনো আয় বা ব্যয়ের এন্ট্রি নেই।",
-        billCycleInfo: (mk, due) => `বিলের নিয়ম: ${mk} মাসের ভাড়া আগামী মাসের ১০ তারিখের মধ্যে (${due}) পরিশোধযোগ্য। প্রতি মাসের ২৫ তারিখের পর অটো-জেনারেট চালু হয়।`
+        billCycleInfo: (mk, due) => `বিলের নিয়ম: ${mk} মাসের ভাড়া আগামী মাসের ১০ তারিখের মধ্যে (${due}) পরিশোধযোগ্য। প্রতি মাসের ২৫ তারিখের পর অটো-জেনারেট চালু হয়।`,
+        sharedAccessBtn: "শেয়ার্ড এক্সেস",
+        sharedAccessTitle: "শেয়ার্ড এক্সেস ও ম্যানেজার",
+        sharedAccessHint: "পরিবারের সদস্য বা ম্যানেজারের Gmail যোগ করুন, যাতে তারা নিজের Google অ্যাকাউন্ট দিয়ে লগইন করেই কাজী ভিলার হিসাব দেখতে পারেন।",
+        sharedWorkspacesHeader: "আপনার সাথে শেয়ার করা হিসাব",
+        ownWorkspaceTitle: "আমার নিজের অ্যাকাউন্ট",
+        switchWorkspaceBtn: "খুলুন",
+        activeWorkspaceBadge: "চালু",
+        sharedMembersHeader: "যাদের এক্সেস দেওয়া আছে",
+        addMemberEmailLabel: "পরিবার / ম্যানেজারের Gmail",
+        addMemberBtn: "এক্সেস দিন",
+        noSharedMembersHint: "বর্তমানে শুধু আপনিই আপনার হিসাব দেখতে পারেন। শেয়ার করতে উপরে Gmail যোগ করুন।",
+        revokeAccessBtn: "বাতিল",
+        leaveWorkspaceBtn: "ছেড়ে দিন",
+        sharedBadge: "শেয়ার্ড হিসাব",
+        validEmailErr: "সঠিক Gmail ঠিকানা লিখুন।",
+        selfEmailErr: "নিজের ইমেইল যোগ করার প্রয়োজন নেই।"
       },
       en: {
         authTitle: "KAZI VILLA RENT MANAGEMENT",
@@ -612,7 +634,23 @@
         fullLedger: "Detailed Income & Expense Ledger",
         noBillsMonth: "No rent bills for this month.",
         noTxMonth: "No income or expense entries for this month.",
-        billCycleInfo: (mk, due) => `Billing Cycle: Rent for ${mk} is due by the 10th of next month (${due}). Auto-generate unlocks after the 25th of each month.`
+        billCycleInfo: (mk, due) => `Billing Cycle: Rent for ${mk} is due by the 10th of next month (${due}). Auto-generate unlocks after the 25th of each month.`,
+        sharedAccessBtn: "Shared Access",
+        sharedAccessTitle: "Shared Access & Team",
+        sharedAccessHint: "Invite family members or managers by their Gmail so they can sign in with their own Google account and view Kazi Villa together.",
+        sharedWorkspacesHeader: "Shared With You",
+        ownWorkspaceTitle: "My Own Account",
+        switchWorkspaceBtn: "Open",
+        activeWorkspaceBadge: "Active",
+        sharedMembersHeader: "People With Access to Your Data",
+        addMemberEmailLabel: "Family / Manager Gmail",
+        addMemberBtn: "Grant Access",
+        noSharedMembersHint: "Only you can access your data right now. Add a Gmail above to share.",
+        revokeAccessBtn: "Remove",
+        leaveWorkspaceBtn: "Leave",
+        sharedBadge: "Shared",
+        validEmailErr: "Enter a valid Gmail address.",
+        selfEmailErr: "You don't need to invite your own email."
       }
     };
 
@@ -662,7 +700,16 @@
       modalUnitId: null,
       modalBillId: null,
       modalStatement: false,
-      unsubs: []
+      modalShared: false,
+      activeWorkspaceId: null,
+      ownedInvites: [],
+      sharedWorkspaces: [],
+      didAutoSelectWs: false,
+      inviteEmail: "",
+      inviteBusy: false,
+      inviteError: "",
+      unsubs: [],
+      inviteUnsubs: []
     };
 
     function t(key) {
@@ -770,44 +817,153 @@
       state.unsubs = [];
     }
 
-    function startListeners(uid) {
+    function cleanupInviteListeners() {
+      state.inviteUnsubs.forEach(fn => { try { fn(); } catch (_) {} });
+      state.inviteUnsubs = [];
+    }
+
+    function startListeners(wsId) {
       cleanupListeners();
       state.syncError = "";
+      state.profile = { propertyName: "Kazi Villa", currencySymbol: "৳", reminderEnabled: true, reminderDayOfMonth: 1 };
+      state.units = []; state.bills = []; state.transactions = [];
+      state.maintenance = []; state.reminders = [];
       const onSnapErr = err => {
         state.syncError = `${err?.code || "firestore-error"}: ${err?.message || "Failed to load data"}`;
         render();
       };
       state.unsubs.push(
-        onSnapshot(doc(db, "users", uid), snap => {
+        onSnapshot(doc(db, "users", wsId), snap => {
           if (snap.exists()) state.profile = { ...state.profile, ...snap.data() };
           render();
         }, onSnapErr),
-        onSnapshot(collection(db, "users", uid, "units"), snap => {
+        onSnapshot(collection(db, "users", wsId, "units"), snap => {
           state.units = snap.docs.map(d => ({ id: d.id, ...d.data() }))
             .sort((a, b) => (a.unitNumber || "").localeCompare(b.unitNumber || ""));
           render();
         }, onSnapErr),
-        onSnapshot(collection(db, "users", uid, "bills"), snap => {
+        onSnapshot(collection(db, "users", wsId, "bills"), snap => {
           state.bills = snap.docs.map(d => ({ id: d.id, ...d.data() }))
             .sort((a, b) => (b.billingMonth || "").localeCompare(a.billingMonth || "") || (a.unitNumber || "").localeCompare(b.unitNumber || ""));
           render();
         }, onSnapErr),
-        onSnapshot(collection(db, "users", uid, "transactions"), snap => {
+        onSnapshot(collection(db, "users", wsId, "transactions"), snap => {
           state.transactions = snap.docs.map(d => ({ id: d.id, ...d.data() }))
             .sort((a, b) => (b.date || "").localeCompare(a.date || ""));
           render();
         }, onSnapErr),
-        onSnapshot(collection(db, "users", uid, "maintenance"), snap => {
+        onSnapshot(collection(db, "users", wsId, "maintenance"), snap => {
           state.maintenance = snap.docs.map(d => ({ id: d.id, ...d.data() }))
             .sort((a, b) => (b.reportedDate || "").localeCompare(a.reportedDate || ""));
           render();
         }, onSnapErr),
-        onSnapshot(collection(db, "users", uid, "reminders"), snap => {
+        onSnapshot(collection(db, "users", wsId, "reminders"), snap => {
           state.reminders = snap.docs.map(d => ({ id: d.id, ...d.data() }))
             .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
           render();
         }, onSnapErr)
       );
+    }
+
+    function selectWorkspace(wsId) {
+      if (!state.user) return;
+      const target = wsId || state.user.uid;
+      if (state.activeWorkspaceId === target) return;
+      state.activeWorkspaceId = target;
+      safeStorageSet(window.localStorage, `kv_ws_${state.user.uid}`, target);
+      startListeners(target);
+      render();
+    }
+
+    function startInviteListeners(user) {
+      cleanupInviteListeners();
+      state.ownedInvites = [];
+      state.sharedWorkspaces = [];
+      state.didAutoSelectWs = false;
+      const ownedQ = query(collection(db, "workspace_invites"), where("ownerId", "==", user.uid));
+      state.inviteUnsubs.push(
+        onSnapshot(ownedQ, snap => {
+          state.ownedInvites = snap.docs
+            .map(d => ({ id: d.id, ...d.data() }))
+            .sort((a, b) => (a.memberEmail || "").localeCompare(b.memberEmail || ""));
+          render();
+        }, () => {})
+      );
+      const emailLower = (user.email || "").trim().toLowerCase();
+      if (emailLower) {
+        const sharedQ = query(collection(db, "workspace_invites"), where("memberEmail", "==", emailLower));
+        state.inviteUnsubs.push(
+          onSnapshot(sharedQ, async snap => {
+            const invites = snap.docs
+              .map(d => ({ id: d.id, ...d.data() }))
+              .sort((a, b) => (a.ownerName || "").localeCompare(b.ownerName || ""));
+            state.sharedWorkspaces = invites;
+            if (state.activeWorkspaceId && state.activeWorkspaceId !== user.uid && !invites.some(i => i.ownerId === state.activeWorkspaceId)) {
+              selectWorkspace(user.uid);
+              return;
+            }
+            const hasSaved = Boolean(safeStorageGet(window.localStorage, `kv_ws_${user.uid}`));
+            if (!hasSaved && !state.didAutoSelectWs && state.activeWorkspaceId === user.uid && invites.length > 0) {
+              state.didAutoSelectWs = true;
+              try {
+                const ownSnap = await getDocs(collection(db, "users", user.uid, "units"));
+                if (ownSnap.empty) {
+                  selectWorkspace(invites[0].ownerId);
+                  return;
+                }
+              } catch (_) {}
+            }
+            render();
+          }, () => {})
+        );
+      }
+    }
+
+    async function grantSharedAccess() {
+      if (!state.user) return;
+      const cleanEmail = state.inviteEmail.trim().toLowerCase();
+      if (!cleanEmail.includes("@") || !cleanEmail.includes(".")) {
+        state.inviteError = t("validEmailErr");
+        render();
+        return;
+      }
+      if (state.user.email && cleanEmail === state.user.email.trim().toLowerCase()) {
+        state.inviteError = t("selfEmailErr");
+        render();
+        return;
+      }
+      state.inviteBusy = true;
+      state.inviteError = "";
+      render();
+      try {
+        const inviteId = `${state.user.uid}_${cleanEmail}`;
+        await setDoc(doc(db, "workspace_invites", inviteId), {
+          ownerId: state.user.uid,
+          ownerName: state.profile.propertyName || state.user.displayName || "Kazi Villa",
+          ownerEmail: (state.user.email || "").trim().toLowerCase(),
+          memberEmail: cleanEmail,
+          role: "MANAGER",
+          createdAt: serverTimestamp()
+        });
+        state.inviteEmail = "";
+      } catch (err) {
+        state.inviteError = err?.message || "Failed to grant access.";
+      } finally {
+        state.inviteBusy = false;
+        render();
+      }
+    }
+
+    async function removeSharedInvite(inviteId, ownerId) {
+      try {
+        await deleteDoc(doc(db, "workspace_invites", inviteId));
+        if (state.user && ownerId && state.activeWorkspaceId === ownerId && ownerId !== state.user.uid) {
+          selectWorkspace(state.user.uid);
+        }
+      } catch (err) {
+        state.inviteError = err?.message || "Failed to remove access.";
+        render();
+      }
     }
 
     onAuthStateChanged(auth, user => {
@@ -817,13 +973,20 @@
         state.authError = "";
         state.authErrorCode = "";
         state.authNotice = "";
-        startListeners(user.uid);
+        const savedWs = safeStorageGet(window.localStorage, `kv_ws_${user.uid}`) || user.uid;
+        state.activeWorkspaceId = savedWs;
+        startListeners(savedWs);
+        startInviteListeners(user);
       } else {
         cleanupListeners();
+        cleanupInviteListeners();
         state.syncError = "";
+        state.activeWorkspaceId = null;
+        state.ownedInvites = [];
+        state.sharedWorkspaces = [];
         state.units = []; state.bills = []; state.transactions = [];
         state.maintenance = []; state.reminders = [];
-        state.modalUnitId = null; state.modalBillId = null; state.modalStatement = false;
+        state.modalUnitId = null; state.modalBillId = null; state.modalStatement = false; state.modalShared = false;
       }
       render();
     });
@@ -1520,6 +1683,84 @@
       );
     }
 
+    function renderSharedModal() {
+      const uid = state.user?.uid;
+      const isOwnActive = state.activeWorkspaceId === uid;
+      return el("div", { class: "modal-backdrop", onClick: e => { if (e.target === e.currentTarget) { state.modalShared = false; render(); } } },
+        el("div", { class: "modal", style: { maxWidth: "560px" } },
+          el("div", { class: "row-between", style: { marginBottom: "10px" } },
+            el("h2", {}, t("sharedAccessTitle")),
+            el("button", { class: "btn btn-outline btn-sm", onClick: () => { state.modalShared = false; render(); } }, t("close"))
+          ),
+          el("p", { class: "kpi-sub", style: { marginBottom: "16px", fontSize: "13px" } }, t("sharedAccessHint")),
+          (state.sharedWorkspaces.length > 0 || !isOwnActive) ? el("div", { style: { marginBottom: "18px" } },
+            el("h3", { style: { fontSize: "14px", marginBottom: "10px" } }, t("sharedWorkspacesHeader")),
+            el("div", { class: "invoice-box", style: { marginBottom: "8px", borderColor: isOwnActive ? "var(--emerald-deep)" : "var(--border)" } },
+              el("div", { class: "row-between" },
+                el("div", {},
+                  el("strong", {}, t("ownWorkspaceTitle")),
+                  el("div", { class: "kpi-sub" }, state.user?.email || uid)
+                ),
+                isOwnActive
+                  ? badge(t("activeWorkspaceBadge"), "paid")
+                  : el("button", { class: "btn btn-outline btn-sm", onClick: () => { selectWorkspace(uid); state.modalShared = false; } }, t("switchWorkspaceBtn"))
+              )
+            ),
+            ...state.sharedWorkspaces.map(inv => {
+              const active = state.activeWorkspaceId === inv.ownerId;
+              return el("div", { class: "invoice-box", style: { marginBottom: "8px", borderColor: active ? "var(--emerald-deep)" : "var(--border)" } },
+                el("div", { class: "row-between" },
+                  el("div", {},
+                    el("strong", {}, inv.ownerName || "Kazi Villa"),
+                    el("div", { class: "kpi-sub" }, inv.ownerEmail || inv.ownerId)
+                  ),
+                  el("div", { style: { display: "flex", gap: "6px", alignItems: "center" } },
+                    active
+                      ? badge(t("activeWorkspaceBadge"), "paid")
+                      : el("button", { class: "btn btn-outline btn-sm", onClick: () => { selectWorkspace(inv.ownerId); state.modalShared = false; } }, t("switchWorkspaceBtn")),
+                    el("button", { class: "btn btn-outline btn-sm", style: { color: "var(--overdue-fg)" }, onClick: () => removeSharedInvite(inv.id, inv.ownerId) }, t("leaveWorkspaceBtn"))
+                  )
+                )
+              );
+            })
+          ) : null,
+          el("h3", { style: { fontSize: "14px", marginBottom: "8px" } }, t("sharedMembersHeader")),
+          el("div", { style: { display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "10px" } },
+            el("input", {
+              class: "search-input",
+              type: "email",
+              placeholder: t("addMemberEmailLabel"),
+              value: state.inviteEmail,
+              onInput: e => { state.inviteEmail = e.target.value; state.inviteError = ""; }
+            }),
+            el("button", {
+              class: "btn btn-primary",
+              disabled: state.inviteBusy,
+              onClick: () => grantSharedAccess()
+            }, t("addMemberBtn"))
+          ),
+          state.inviteError ? el("div", { class: "auth-error", style: { marginTop: 0, marginBottom: "10px" } }, state.inviteError) : null,
+          state.ownedInvites.length === 0
+            ? el("div", { class: "invoice-box", style: { fontSize: "13px", color: "var(--ink-secondary)" } }, t("noSharedMembersHint"))
+            : el("div", {}, state.ownedInvites.map(inv =>
+                el("div", { class: "invoice-box", style: { marginBottom: "8px" } },
+                  el("div", { class: "row-between" },
+                    el("div", {},
+                      el("strong", {}, inv.memberEmail),
+                      el("div", { class: "kpi-sub" }, inv.role || "MANAGER")
+                    ),
+                    el("button", {
+                      class: "btn btn-outline btn-sm",
+                      style: { color: "var(--overdue-fg)" },
+                      onClick: () => removeSharedInvite(inv.id, inv.ownerId)
+                    }, t("revokeAccessBtn"))
+                  )
+                )
+              ))
+        )
+      );
+    }
+
     function render() {
       const root = document.getElementById("root");
       root.replaceChildren();
@@ -1530,6 +1771,7 @@
       }
 
       const s = computeSummary();
+      const isSharedView = state.activeWorkspaceId && state.activeWorkspaceId !== state.user.uid;
       const navItems = [
         ["overview", t("navOverview")],
         ["units", t("navUnits")],
@@ -1563,6 +1805,11 @@
               el("div", { class: "user-email" }, state.user.email || state.user.displayName || "Signed in"),
               el("button", {
                 class: "btn btn-outline btn-sm",
+                style: { width: "100%", color: "#fff", borderColor: "rgba(255,255,255,0.28)", marginBottom: "8px" },
+                onClick: () => { state.modalShared = true; render(); }
+              }, `👥 ${t("sharedAccessBtn")}`),
+              el("button", {
+                class: "btn btn-outline btn-sm",
                 style: { width: "100%", color: "#fff", borderColor: "rgba(255,255,255,0.28)" },
                 onClick: () => signOut(auth)
               }, t("signOut"))
@@ -1576,6 +1823,10 @@
               ),
               el("div", { style: { display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" } },
                 langToggle(),
+                el("button", {
+                  class: "btn btn-outline btn-sm",
+                  onClick: () => { state.modalShared = true; render(); }
+                }, `👥 ${isSharedView ? t("sharedBadge") : t("sharedAccessBtn")}`),
                 el("span", { class: "live-pill" }, el("span", { class: "live-dot" }), t("live")),
                 monthSelector()
               )
@@ -1596,6 +1847,9 @@
       }
       if (state.modalStatement) {
         root.appendChild(renderStatementModal(s));
+      }
+      if (state.modalShared) {
+        root.appendChild(renderSharedModal());
       }
     }
 

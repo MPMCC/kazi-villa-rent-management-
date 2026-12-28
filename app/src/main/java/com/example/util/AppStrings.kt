@@ -27,6 +27,21 @@ object LanguagePreferences {
     }
 }
 
+object WorkspacePreferences {
+    private const val PREFS_NAME = "kazi_villa_prefs"
+
+    fun load(context: Context, signedInUid: String): String? =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString("workspace_$signedInUid", null)
+
+    fun save(context: Context, signedInUid: String, workspaceId: String) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString("workspace_$signedInUid", workspaceId)
+            .apply()
+    }
+}
+
 data class AppStrings(
     // Brand & Auth
     val appTitle: String,
@@ -276,6 +291,23 @@ data class AppStrings(
     val contactEmailLabel: String,
     val propertyAddressLabel: String,
     val paymentInstructionsLabel: String,
+
+    // Shared Access
+    val sharedAccessTitle: String,
+    val sharedAccessBtn: String,
+    val sharedAccessHint: String,
+    val sharedWorkspacesHeader: String,
+    val ownWorkspaceTitle: String,
+    val switchWorkspaceBtn: String,
+    val activeWorkspaceBadge: String,
+    val sharedMembersHeader: String,
+    val addMemberEmailLabel: String,
+    val addMemberBtn: String,
+    val noSharedMembersHint: String,
+    val revokeAccessBtn: String,
+    val leaveWorkspaceBtn: String,
+    val sharedModeBanner: (String) -> String,
+    val switchToMineBtn: String,
 )
 
 val EnglishStrings = AppStrings(
@@ -517,6 +549,22 @@ val EnglishStrings = AppStrings(
     contactEmailLabel = "Contact Email",
     propertyAddressLabel = "Property Address",
     paymentInstructionsLabel = "bKash / Nagad / Bank Payment Details (on PDF)",
+
+    sharedAccessTitle = "Shared Access & Team",
+    sharedAccessBtn = "Shared Access",
+    sharedAccessHint = "Invite family members or managers by their Gmail so they can sign in with their own Google account and manage Kazi Villa together.",
+    sharedWorkspacesHeader = "Shared With You",
+    ownWorkspaceTitle = "My Own Account",
+    switchWorkspaceBtn = "Open",
+    activeWorkspaceBadge = "Active",
+    sharedMembersHeader = "People With Access to Your Data",
+    addMemberEmailLabel = "Family / Manager Gmail",
+    addMemberBtn = "Grant Access",
+    noSharedMembersHint = "Only you can access your data right now. Add a Gmail above to share.",
+    revokeAccessBtn = "Remove",
+    leaveWorkspaceBtn = "Leave",
+    sharedModeBanner = { name -> "Shared workspace: $name" },
+    switchToMineBtn = "Switch",
 )
 
 val BanglaStrings = AppStrings(
@@ -758,6 +806,22 @@ val BanglaStrings = AppStrings(
     contactEmailLabel = "ইমেইল",
     propertyAddressLabel = "বাড়ির ঠিকানা",
     paymentInstructionsLabel = "বিকাশ / নগদ / ব্যাংক তথ্য (PDF বিলে দেখাবে)",
+
+    sharedAccessTitle = "শেয়ার্ড এক্সেস ও ম্যানেজার",
+    sharedAccessBtn = "শেয়ার্ড এক্সেস",
+    sharedAccessHint = "পরিবারের সদস্য বা ম্যানেজারের Gmail যোগ করুন, যাতে তারা নিজের Google অ্যাকাউন্ট দিয়ে লগইন করেই কাজী ভিলার হিসাব দেখতে ও পরিচালনা করতে পারেন।",
+    sharedWorkspacesHeader = "আপনার সাথে শেয়ার করা হিসাব",
+    ownWorkspaceTitle = "আমার নিজের অ্যাকাউন্ট",
+    switchWorkspaceBtn = "খুলুন",
+    activeWorkspaceBadge = "চালু",
+    sharedMembersHeader = "যাদের এক্সেস দেওয়া আছে",
+    addMemberEmailLabel = "পরিবার / ম্যানেজারের Gmail",
+    addMemberBtn = "এক্সেস দিন",
+    noSharedMembersHint = "বর্তমানে শুধু আপনিই আপনার হিসাব দেখতে পারেন। শেয়ার করতে উপরে Gmail যোগ করুন।",
+    revokeAccessBtn = "বাতিল",
+    leaveWorkspaceBtn = "ছেড়ে দিন",
+    sharedModeBanner = { name -> "শেয়ার্ড হিসাব: $name" },
+    switchToMineBtn = "বদলান",
 )
 
 val LocalAppLanguage = staticCompositionLocalOf { AppLanguage.BANGLA }

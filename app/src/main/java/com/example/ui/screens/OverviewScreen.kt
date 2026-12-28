@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.AddHome
 import androidx.compose.material.icons.rounded.Apartment
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.PendingActions
 import androidx.compose.material.icons.rounded.ReceiptLong
@@ -87,6 +88,8 @@ fun OverviewScreen(
     onAddUnitClick: () -> Unit,
     onOpenSettings: () -> Unit,
     onSignOut: () -> Unit,
+    isViewingOwnWorkspace: Boolean = true,
+    onOpenSharedAccess: () -> Unit = {},
 ) {
     val s = appStrings()
     val currency = profile.currencySymbol.ifBlank { "৳" }
@@ -166,6 +169,16 @@ fun OverviewScreen(
                         }
                         Row {
                             IconButton(
+                                onClick = onOpenSharedAccess,
+                                modifier = Modifier.testTag("overview_shared_access_button"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Group,
+                                    contentDescription = s.sharedAccessBtn,
+                                    tint = Color.White,
+                                )
+                            }
+                            IconButton(
                                 onClick = onOpenSettings,
                                 modifier = Modifier.testTag("overview_settings_button"),
                             ) {
@@ -223,6 +236,47 @@ fun OverviewScreen(
                             }
                         }
                         LanguageTogglePill(onDark = true)
+                    }
+                }
+            }
+        }
+
+        // Shared mode banner when viewing a family/owner's shared workspace
+        if (!isViewingOwnWorkspace) {
+            item {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 14.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Group,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            text = s.sharedModeBanner(profile.propertyName.ifBlank { "Kazi Villa" }),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.weight(1f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        TextButton(
+                            onClick = onOpenSharedAccess,
+                            modifier = Modifier.testTag("overview_switch_workspace_button"),
+                        ) {
+                            Text(s.switchToMineBtn)
+                        }
                     }
                 }
             }

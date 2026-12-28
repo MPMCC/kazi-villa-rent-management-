@@ -290,3 +290,15 @@ data class ReminderLog(
     val channelEnum: LogChannel get() = LogChannel.safeParse(channel)
     val typeEnum: ReminderType get() = ReminderType.safeParse(reminderType)
 }
+
+@Keep
+@IgnoreExtraProperties
+data class WorkspaceInvite(
+    @DocumentId val id: String = "",
+    val ownerId: String = "",
+    val ownerName: String = "",
+    val ownerEmail: String = "",
+    val memberEmail: String = "",
+    val role: String = "MANAGER",
+    @ServerTimestamp val createdAt: Timestamp? = null,
+)

@@ -16,6 +16,28 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
+    function hasVerifiedEmail() {
+      return isSignedIn()
+        && ('email' in request.auth.token)
+        && request.auth.token.email is string
+        && request.auth.token.email.size() >= 5
+        && ('email_verified' in request.auth.token)
+        && request.auth.token.email_verified == true;
+    }
+
+    function authEmailLower() {
+      return request.auth.token.email.lower();
+    }
+
+    function isSharedMember(ownerId) {
+      return hasVerifiedEmail()
+        && exists(/databases/$(database)/documents/workspace_invites/$(ownerId + '_' + authEmailLower()));
+    }
+
+    function canAccessWorkspace(ownerId) {
+      return isOwner(ownerId) || isSharedMember(ownerId);
+    }
+
     function incoming() {
       return request.resource.data;
     }
@@ -26,6 +48,10 @@ service cloud.firestore {
 
     function isValidId(id) {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidInviteId(id) {
+      return id is string && id.size() >= 7 && id.size() <= 260 && id.matches('^[a-zA-Z0-9_\\.\\-+@]+$');
     }
 
     function isOptString(data, field, maxLen) {
@@ -158,9 +184,49 @@ service cloud.firestore {
         && isValidTimestamp(data.createdAt);
     }
 
+    function isValidWorkspaceInvite(data) {
+      return isValidId(data.ownerId)
+        && data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 100
+        && data.memberEmail is string && data.memberEmail.size() >= 5 && data.memberEmail.size() <= 120
+        && data.memberEmail == data.memberEmail.lower()
+        && data.memberEmail.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')
+        && data.role in ['MANAGER']
+        && isOptString(data, 'ownerEmail', 120)
+        && isValidTimestamp(data.createdAt);
+    }
+
+    // --- Shared Access Invites ---
+    match /workspace_invites/{inviteId} {
+      allow get: if isSignedIn()
+        && isValidInviteId(inviteId)
+        && resource != null
+        && (resource.data.ownerId == request.auth.uid
+          || (hasVerifiedEmail() && resource.data.memberEmail == authEmailLower()));
+
+      allow list: if isSignedIn()
+        && (resource.data.ownerId == request.auth.uid
+          || (hasVerifiedEmail() && resource.data.memberEmail == authEmailLower()));
+
+      allow create: if isSignedIn()
+        && isValidInviteId(inviteId)
+        && isOwner(incoming().ownerId)
+        && inviteId == incoming().ownerId + '_' + incoming().memberEmail
+        && incoming().keys().hasAll(['ownerId', 'ownerName', 'memberEmail', 'role', 'createdAt'])
+        && incoming().keys().hasOnly(['ownerId', 'ownerName', 'ownerEmail', 'memberEmail', 'role', 'createdAt'])
+        && isValidWorkspaceInvite(incoming());
+
+      allow update: if false;
+
+      allow delete: if isSignedIn()
+        && isValidInviteId(inviteId)
+        && resource != null
+        && (isOwner(existing().ownerId)
+          || (hasVerifiedEmail() && existing().memberEmail == authEmailLower()));
+    }
+
     // --- Collection Rules ---
     match /users/{userId} {
-      allow get: if isOwner(userId) && isValidId(userId);
+      allow get: if canAccessWorkspace(userId) && isValidId(userId);
       allow list: if false;
 
       allow create: if isOwner(userId)
@@ -179,7 +245,7 @@ service cloud.firestore {
         ])
         && isValidLandlordProfile(incoming(), userId);
 
-      allow update: if isOwner(userId)
+      allow update: if canAccessWorkspace(userId)
         && isValidId(userId)
         && isValidLandlordProfile(incoming(), userId)
         && incoming().userId == existing().userId
@@ -196,10 +262,10 @@ service cloud.firestore {
 
       // Units subcollection
       match /units/{unitId} {
-        allow list: if isOwner(userId);
-        allow get: if isOwner(userId) && isValidId(unitId);
+        allow list: if canAccessWorkspace(userId);
+        allow get: if canAccessWorkspace(userId) && isValidId(unitId);
 
-        allow create: if isOwner(userId)
+        allow create: if canAccessWorkspace(userId)
           && isValidId(unitId)
           && incoming().keys().hasAll([
             'userId', 'unitNumber', 'monthlyRent', 'serviceCharge',
@@ -213,7 +279,7 @@ service cloud.firestore {
           ])
           && isValidRentalUnit(incoming(), userId);
 
-        allow update: if isOwner(userId)
+        allow update: if canAccessWorkspace(userId)
           && isValidId(unitId)
           && isValidRentalUnit(incoming(), userId)
           && incoming().userId == existing().userId
@@ -225,15 +291,15 @@ service cloud.firestore {
             'emergencyContact', 'notes', 'updatedAt'
           ]);
 
-        allow delete: if isOwner(userId) && isValidId(unitId);
+        allow delete: if canAccessWorkspace(userId) && isValidId(unitId);
       }
 
       // Bills subcollection
       match /bills/{billId} {
-        allow list: if isOwner(userId);
-        allow get: if isOwner(userId) && isValidId(billId);
+        allow list: if canAccessWorkspace(userId);
+        allow get: if canAccessWorkspace(userId) && isValidId(billId);
 
-        allow create: if isOwner(userId)
+        allow create: if canAccessWorkspace(userId)
           && isValidId(billId)
           && isValidRentBill(incoming(), userId)
           && incoming().keys().hasAll([
@@ -250,7 +316,7 @@ service cloud.firestore {
             'status', 'notes', 'createdAt', 'updatedAt'
           ]);
 
-        allow update: if isOwner(userId)
+        allow update: if canAccessWorkspace(userId)
           && isValidId(billId)
           && isValidRentBill(incoming(), userId)
           && incoming().userId == existing().userId
@@ -264,15 +330,15 @@ service cloud.firestore {
             'status', 'notes', 'updatedAt'
           ]);
 
-        allow delete: if isOwner(userId) && isValidId(billId);
+        allow delete: if canAccessWorkspace(userId) && isValidId(billId);
       }
 
       // Financial ledger transactions subcollection
       match /transactions/{transactionId} {
-        allow list: if isOwner(userId);
-        allow get: if isOwner(userId) && isValidId(transactionId);
+        allow list: if canAccessWorkspace(userId);
+        allow get: if canAccessWorkspace(userId) && isValidId(transactionId);
 
-        allow create: if isOwner(userId)
+        allow create: if canAccessWorkspace(userId)
           && isValidId(transactionId)
           && isValidLedgerTransaction(incoming(), userId)
           && incoming().keys().hasAll([
@@ -285,7 +351,7 @@ service cloud.firestore {
             'maintenanceId', 'paymentMethod', 'notes', 'createdAt', 'updatedAt'
           ]);
 
-        allow update: if isOwner(userId)
+        allow update: if canAccessWorkspace(userId)
           && isValidId(transactionId)
           && isValidLedgerTransaction(incoming(), userId)
           && incoming().userId == existing().userId
@@ -296,15 +362,15 @@ service cloud.firestore {
             'paymentMethod', 'notes', 'updatedAt'
           ]);
 
-        allow delete: if isOwner(userId) && isValidId(transactionId);
+        allow delete: if canAccessWorkspace(userId) && isValidId(transactionId);
       }
 
       // Maintenance records subcollection
       match /maintenance/{ticketId} {
-        allow list: if isOwner(userId);
-        allow get: if isOwner(userId) && isValidId(ticketId);
+        allow list: if canAccessWorkspace(userId);
+        allow get: if canAccessWorkspace(userId) && isValidId(ticketId);
 
-        allow create: if isOwner(userId)
+        allow create: if canAccessWorkspace(userId)
           && isValidId(ticketId)
           && isValidMaintenanceRecord(incoming(), userId)
           && incoming().keys().hasAll([
@@ -317,7 +383,7 @@ service cloud.firestore {
             'reportedDate', 'resolvedDate', 'vendorName', 'createdAt', 'updatedAt'
           ]);
 
-        allow update: if isOwner(userId)
+        allow update: if canAccessWorkspace(userId)
           && isValidId(ticketId)
           && isValidMaintenanceRecord(incoming(), userId)
           && incoming().userId == existing().userId
@@ -329,15 +395,15 @@ service cloud.firestore {
             'vendorName', 'updatedAt'
           ]);
 
-        allow delete: if isOwner(userId) && isValidId(ticketId);
+        allow delete: if canAccessWorkspace(userId) && isValidId(ticketId);
       }
 
       // Reminder notification logs subcollection (append-only audit log + delete)
       match /reminders/{reminderId} {
-        allow list: if isOwner(userId);
-        allow get: if isOwner(userId) && isValidId(reminderId);
+        allow list: if canAccessWorkspace(userId);
+        allow get: if canAccessWorkspace(userId) && isValidId(reminderId);
 
-        allow create: if isOwner(userId)
+        allow create: if canAccessWorkspace(userId)
           && isValidId(reminderId)
           && isValidReminderLog(incoming(), userId)
           && incoming().keys().hasAll([
@@ -350,7 +416,7 @@ service cloud.firestore {
           ]);
 
         allow update: if false;
-        allow delete: if isOwner(userId) && isValidId(reminderId);
+        allow delete: if canAccessWorkspace(userId) && isValidId(reminderId);
       }
     }
   }
