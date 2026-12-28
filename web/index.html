@@ -415,6 +415,115 @@
       margin-left: auto;
     }
 
+    /* Agreements, Form & Signature Pad */
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field.full { grid-column: 1 / -1; }
+    .field label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-secondary);
+    }
+    .field input, .field select, .field textarea {
+      width: 100%;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--ink);
+      border-radius: 11px;
+      padding: 9px 12px;
+      font-size: 13.5px;
+      font-family: inherit;
+    }
+    .field textarea { min-height: 76px; resize: vertical; }
+    .form-section-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--emerald-deep);
+      margin: 14px 0 8px;
+      padding-bottom: 5px;
+      border-bottom: 1px solid var(--border);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .nid-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .nid-box {
+      border: 1.5px dashed var(--border);
+      background: var(--bg);
+      border-radius: 14px;
+      padding: 12px;
+      text-align: center;
+    }
+    .nid-preview-img {
+      width: 100%;
+      max-height: 170px;
+      object-fit: contain;
+      border-radius: 10px;
+      background: #fff;
+      border: 1px solid var(--border);
+      margin: 8px 0;
+      display: block;
+    }
+    .sig-box {
+      border: 1px solid var(--border);
+      background: var(--bg);
+      border-radius: 14px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .sig-preview-img {
+      width: 100%;
+      height: 82px;
+      object-fit: contain;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    .sig-canvas-wrap {
+      border: 1.5px solid var(--emerald-deep);
+      border-radius: 14px;
+      background: #fff;
+      overflow: hidden;
+      margin: 12px 0;
+    }
+    .sig-canvas {
+      width: 100%;
+      height: 220px;
+      display: block;
+      touch-action: none;
+      cursor: crosshair;
+    }
+    .agr-clause {
+      font-size: 13.5px;
+      line-height: 1.65;
+      color: var(--ink);
+      margin-bottom: 10px;
+    }
+    .agr-party-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+    }
+    .agr-party-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--emerald-deep);
+      margin-bottom: 4px;
+    }
+
     @media (max-width: 820px) {
       .shell { flex-direction: column; }
       .sidebar {
@@ -435,6 +544,7 @@
       .shell, .no-print { display: none !important; }
       .modal-backdrop { position: static; background: none; padding: 0; display: block; }
       .modal { max-width: none; max-height: none; box-shadow: none; padding: 0; }
+      .page-break { page-break-before: always; break-before: page; padding-top: 12px; }
     }
   </style>
 </head>
@@ -462,6 +572,7 @@
       doc,
       onSnapshot,
       setDoc,
+      updateDoc,
       deleteDoc,
       query,
       where,
@@ -566,7 +677,74 @@
         leaveWorkspaceBtn: "ছেড়ে দিন",
         sharedBadge: "শেয়ার্ড হিসাব",
         validEmailErr: "সঠিক Gmail ঠিকানা লিখুন।",
-        selfEmailErr: "নিজের ইমেইল যোগ করার প্রয়োজন নেই।"
+        selfEmailErr: "নিজের ইমেইল যোগ করার প্রয়োজন নেই।",
+        navAgreements: "চুক্তিপত্র",
+        newAgreementBtn: "+ নতুন চুক্তি তৈরি করুন",
+        agrFilterSigned: "স্বাক্ষরিত",
+        agrFilterDraft: "খসড়া",
+        agrLangBn: "বাংলা",
+        agrLangEn: "ইংরেজি",
+        agrStatusSigned: "স্বাক্ষরিত",
+        agrStatusDraft: "খসড়া",
+        agrStatusExpired: "মেয়াদোত্তীর্ণ",
+        agrEmpty: "এখনো কোনো বাড়ি ভাড়ার চুক্তি তৈরি করা হয়নি। বাংলা বা ইংরেজিতে চুক্তি তৈরি করে ডিজিটাল স্বাক্ষর ও NID কার্ড সংযুক্ত করুন।",
+        agrFormTitleNew: "নতুন বাড়ি ভাড়ার চুক্তিপত্র",
+        agrFormTitleEdit: "চুক্তিপত্র সম্পাদনা",
+        agrLangLabel: "চুক্তির ভাষা",
+        agrUnitSelect: "ফ্ল্যাট নির্বাচন করুন (অটো-ফিল)",
+        agrManualUnit: "নিজে লিখুন (Manual)",
+        agrUnitNo: "ফ্ল্যাট / ইউনিট নং *",
+        agrFloor: "তলা (Floor)",
+        agrPropName: "বাড়ির নাম *",
+        agrPropAddr: "বাড়ির ঠিকানা",
+        agrDate: "চুক্তির তারিখ (YYYY-MM-DD)",
+        agrStartDate: "ভাড়া শুরুর তারিখ (YYYY-MM-DD)",
+        agrEndDate: "মেয়াদ শেষের তারিখ",
+        agrDuration: "চুক্তির মেয়াদ (মাস)",
+        agrNotice: "বাসা ছাড়ার নোটিশ (দিন)",
+        agrRent: "মাসিক ভাড়া (৳)",
+        agrService: "সার্ভিস চার্জ (৳)",
+        agrDeposit: "অগ্রিম / ডিপোজিট (৳)",
+        agrParty1Header: "১ম পক্ষ (বাড়িওয়ালা / মালিক)",
+        agrLandlordName: "বাড়িওয়ালার নাম *",
+        agrFather: "পিতা / স্বামীর নাম",
+        agrPhone: "মোবাইল নম্বর",
+        agrNid: "NID নম্বর",
+        agrParty2Header: "২য় পক্ষ (ভাড়াটিয়া)",
+        agrTenantName: "ভাড়াটিয়ার নাম *",
+        agrOcc: "পেশা / কর্মস্থল",
+        agrPermAddr: "স্থায়ী ঠিকানা",
+        agrEmg: "জরুরি যোগাযোগ (নাম ও ফোন)",
+        agrWitnessHeader: "সাক্ষী ও অতিরিক্ত শর্ত",
+        agrWitness1: "সাক্ষী ১ (নাম ও ফোন)",
+        agrWitness2: "সাক্ষী ২ (নাম ও ফোন)",
+        agrCustomTerms: "অতিরিক্ত / বিশেষ শর্ত (ঐচ্ছিক)",
+        agrNidHeader: "ভাড়াটিয়ার জাতীয় পরিচয়পত্র (NID কার্ড আপলোড)",
+        agrNidHint: "NID-এর সামনের ও পেছনের ছবি আপলোড করুন (স্বয়ংক্রিয়ভাবে কম্প্রেস করে সেভ হবে)।",
+        agrNidFront: "NID সামনের অংশ (Front)",
+        agrNidBack: "NID পেছনের অংশ (Back)",
+        agrNidUploadBtn: "ছবি আপলোড করুন",
+        agrNidChangeBtn: "পরিবর্তন করুন",
+        agrNidRemoveBtn: "মুছুন",
+        agrSigHeader: "ফর্মে সরাসরি স্বাক্ষর (ডিজিটাল সাইন)",
+        agrSignLandlord: "১ম পক্ষ (বাড়িওয়ালার স্বাক্ষর)",
+        agrSignTenant: "২য় পক্ষ (ভাড়াটিয়ার স্বাক্ষর)",
+        agrSignTap: "এখানে সাইন করুন",
+        agrSignDone: "স্বাক্ষরিত",
+        agrPendingLabel: "বাকি আছে",
+        agrNidAttached: "NID সংযুক্ত",
+        agrClear: "মুছে আবার লিখুন",
+        agrApplySign: "স্বাক্ষর সেভ করুন",
+        agrSigEmptyErr: "অনুগ্রহ করে বক্সের ভেতরে স্বাক্ষর আঁকুন।",
+        agrSaveBtn: "চুক্তি সেভ করুন",
+        agrSaving: "সেভ হচ্ছে...",
+        agrPreviewBtn: "চুক্তি ও PDF দেখুন",
+        agrEditBtn: "সম্পাদনা / সাইন",
+        agrDeleteBtn: "মুছুন",
+        agrDeleteConfirm: "এই চুক্তিপত্রটি স্থায়ীভাবে মুছে ফেলতে চান?",
+        agrValidationErr: "ফ্ল্যাট নং, বাড়ির নাম, বাড়িওয়ালার নাম ও ভাড়াটিয়ার নাম অবশ্যই লিখুন।",
+        agrImgErr: "ছবিটি প্রসেস করা যায়নি। অন্য একটি পরিষ্কার ছবি বেছে নিন।",
+        agrStatusLabel: "অবস্থা (Status)"
       },
       en: {
         authTitle: "KAZI VILLA RENT MANAGEMENT",
@@ -650,7 +828,74 @@
         leaveWorkspaceBtn: "Leave",
         sharedBadge: "Shared",
         validEmailErr: "Enter a valid Gmail address.",
-        selfEmailErr: "You don't need to invite your own email."
+        selfEmailErr: "You don't need to invite your own email.",
+        navAgreements: "Agreements",
+        newAgreementBtn: "+ New Agreement",
+        agrFilterSigned: "Signed",
+        agrFilterDraft: "Draft",
+        agrLangBn: "Bangla",
+        agrLangEn: "English",
+        agrStatusSigned: "Signed",
+        agrStatusDraft: "Draft",
+        agrStatusExpired: "Expired",
+        agrEmpty: "No house rent agreements yet. Create one in Bangla or English with digital signatures and NID upload.",
+        agrFormTitleNew: "New House Rent Agreement",
+        agrFormTitleEdit: "Edit Rent Agreement",
+        agrLangLabel: "Agreement Language",
+        agrUnitSelect: "Select Unit (Auto-fill)",
+        agrManualUnit: "Manual Entry",
+        agrUnitNo: "Unit / Flat No *",
+        agrFloor: "Floor",
+        agrPropName: "Property Name *",
+        agrPropAddr: "Property Address",
+        agrDate: "Agreement Date (YYYY-MM-DD)",
+        agrStartDate: "Lease Start Date (YYYY-MM-DD)",
+        agrEndDate: "Lease End Date",
+        agrDuration: "Duration (Months)",
+        agrNotice: "Notice Period (Days)",
+        agrRent: "Monthly Rent (৳)",
+        agrService: "Service Charge (৳)",
+        agrDeposit: "Security Deposit (৳)",
+        agrParty1Header: "1st Party (Landlord / Owner)",
+        agrLandlordName: "Landlord Name *",
+        agrFather: "Father / Spouse Name",
+        agrPhone: "Mobile Phone",
+        agrNid: "NID Number",
+        agrParty2Header: "2nd Party (Tenant)",
+        agrTenantName: "Tenant Name *",
+        agrOcc: "Occupation / Workplace",
+        agrPermAddr: "Permanent Address",
+        agrEmg: "Emergency Contact",
+        agrWitnessHeader: "Witnesses & Custom Clauses",
+        agrWitness1: "Witness 1 (Name & Phone)",
+        agrWitness2: "Witness 2 (Name & Phone)",
+        agrCustomTerms: "Additional / Custom Clauses (Optional)",
+        agrNidHeader: "Tenant National ID (NID Card Upload)",
+        agrNidHint: "Upload clear photos of both Front and Back sides of the NID card (auto-compressed).",
+        agrNidFront: "NID Front Side",
+        agrNidBack: "NID Back Side",
+        agrNidUploadBtn: "Upload Photo",
+        agrNidChangeBtn: "Replace",
+        agrNidRemoveBtn: "Remove",
+        agrSigHeader: "Sign Directly on Form (Digital Signature)",
+        agrSignLandlord: "1st Party (Landlord Signature)",
+        agrSignTenant: "2nd Party (Tenant Signature)",
+        agrSignTap: "Sign Here",
+        agrSignDone: "Signed",
+        agrPendingLabel: "Pending",
+        agrNidAttached: "NID Attached",
+        agrClear: "Clear & Retry",
+        agrApplySign: "Apply Signature",
+        agrSigEmptyErr: "Please draw a signature inside the box first.",
+        agrSaveBtn: "Save Agreement",
+        agrSaving: "Saving...",
+        agrPreviewBtn: "Preview & PDF",
+        agrEditBtn: "Edit / Sign",
+        agrDeleteBtn: "Delete",
+        agrDeleteConfirm: "Permanently delete this rent agreement?",
+        agrValidationErr: "Unit No, Property Name, Landlord Name, and Tenant Name are required.",
+        agrImgErr: "Could not process image. Please pick another clear image.",
+        agrStatusLabel: "Status"
       }
     };
 
@@ -697,10 +942,17 @@
       transactions: [],
       maintenance: [],
       reminders: [],
+      agreements: [],
+      agrFilter: "ALL",
       modalUnitId: null,
       modalBillId: null,
       modalStatement: false,
       modalShared: false,
+      modalAgreementPreviewId: null,
+      modalAgreementForm: null,
+      agrFormBusy: false,
+      agrFormError: "",
+      sigModal: null,
       activeWorkspaceId: null,
       ownedInvites: [],
       sharedWorkspaces: [],
@@ -827,7 +1079,7 @@
       state.syncError = "";
       state.profile = { propertyName: "Kazi Villa", currencySymbol: "৳", reminderEnabled: true, reminderDayOfMonth: 1 };
       state.units = []; state.bills = []; state.transactions = [];
-      state.maintenance = []; state.reminders = [];
+      state.maintenance = []; state.reminders = []; state.agreements = [];
       const onSnapErr = err => {
         state.syncError = `${err?.code || "firestore-error"}: ${err?.message || "Failed to load data"}`;
         render();
@@ -860,6 +1112,11 @@
         onSnapshot(collection(db, "users", wsId, "reminders"), snap => {
           state.reminders = snap.docs.map(d => ({ id: d.id, ...d.data() }))
             .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+          render();
+        }, onSnapErr),
+        onSnapshot(collection(db, "users", wsId, "agreements"), snap => {
+          state.agreements = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+            .sort((a, b) => (b.updatedAt?.seconds || 0) - (a.updatedAt?.seconds || 0) || (b.agreementDate || "").localeCompare(a.agreementDate || ""));
           render();
         }, onSnapErr)
       );
@@ -985,8 +1242,9 @@
         state.ownedInvites = [];
         state.sharedWorkspaces = [];
         state.units = []; state.bills = []; state.transactions = [];
-        state.maintenance = []; state.reminders = [];
+        state.maintenance = []; state.reminders = []; state.agreements = [];
         state.modalUnitId = null; state.modalBillId = null; state.modalStatement = false; state.modalShared = false;
+        state.modalAgreementPreviewId = null; state.modalAgreementForm = null; state.sigModal = null;
       }
       render();
     });
@@ -1761,6 +2019,824 @@
       );
     }
 
+    function addMonthsToIso(isoDate, months) {
+      try {
+        const parts = String(isoDate || todayIso()).split("-").map(Number);
+        if (parts.length !== 3 || parts.some(isNaN)) return "";
+        const d = new Date(parts[0], parts[1] - 1 + Number(months || 12), parts[2]);
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      } catch (_) {
+        return "";
+      }
+    }
+
+    function createBlankAgreement(existing = null) {
+      const today = todayIso();
+      if (existing) {
+        return {
+          id: existing.id || "",
+          unitId: existing.unitId || "",
+          unitNumber: existing.unitNumber || "",
+          floor: existing.floor || "",
+          propertyName: existing.propertyName || state.profile.propertyName || "Kazi Villa",
+          propertyAddress: existing.propertyAddress || state.profile.propertyAddress || "",
+          language: existing.language === "EN" ? "EN" : "BN",
+          agreementDate: existing.agreementDate || today,
+          startDate: existing.startDate || today,
+          endDate: existing.endDate || addMonthsToIso(existing.startDate || today, existing.durationMonths || 12),
+          durationMonths: Number(existing.durationMonths) || 12,
+          noticeDays: Number(existing.noticeDays ?? 30),
+          monthlyRent: Number(existing.monthlyRent) || 0,
+          serviceCharge: Number(existing.serviceCharge) || 0,
+          securityDeposit: Number(existing.securityDeposit) || 0,
+          landlordName: existing.landlordName || state.profile.landlordName || "",
+          landlordFather: existing.landlordFather || "",
+          landlordPhone: existing.landlordPhone || state.profile.landlordPhone || "",
+          landlordNid: existing.landlordNid || "",
+          tenantName: existing.tenantName || "",
+          tenantFather: existing.tenantFather || "",
+          tenantPhone: existing.tenantPhone || "",
+          tenantNid: existing.tenantNid || "",
+          tenantOccupation: existing.tenantOccupation || "",
+          tenantPermanentAddress: existing.tenantPermanentAddress || "",
+          emergencyContact: existing.emergencyContact || "",
+          witness1: existing.witness1 || "",
+          witness2: existing.witness2 || "",
+          customTerms: existing.customTerms || "",
+          landlordSignatureBase64: existing.landlordSignatureBase64 || "",
+          tenantSignatureBase64: existing.tenantSignatureBase64 || "",
+          landlordSignedAt: existing.landlordSignedAt || "",
+          tenantSignedAt: existing.tenantSignedAt || "",
+          tenantNidFrontBase64: existing.tenantNidFrontBase64 || "",
+          tenantNidBackBase64: existing.tenantNidBackBase64 || "",
+          status: existing.status || "DRAFT"
+        };
+      }
+      return {
+        id: "",
+        unitId: "",
+        unitNumber: "",
+        floor: "",
+        propertyName: state.profile.propertyName || "Kazi Villa",
+        propertyAddress: state.profile.propertyAddress || "",
+        language: state.lang === "en" ? "EN" : "BN",
+        agreementDate: today,
+        startDate: today,
+        endDate: addMonthsToIso(today, 12),
+        durationMonths: 12,
+        noticeDays: 30,
+        monthlyRent: 0,
+        serviceCharge: 0,
+        securityDeposit: 0,
+        landlordName: state.profile.landlordName || "",
+        landlordFather: "",
+        landlordPhone: state.profile.landlordPhone || "",
+        landlordNid: "",
+        tenantName: "",
+        tenantFather: "",
+        tenantPhone: "",
+        tenantNid: "",
+        tenantOccupation: "",
+        tenantPermanentAddress: "",
+        emergencyContact: "",
+        witness1: "",
+        witness2: "",
+        customTerms: "",
+        landlordSignatureBase64: "",
+        tenantSignatureBase64: "",
+        landlordSignedAt: "",
+        tenantSignedAt: "",
+        tenantNidFrontBase64: "",
+        tenantNidBackBase64: "",
+        status: "DRAFT"
+      };
+    }
+
+    function applyUnitToAgreementDraft(draft, unitId) {
+      draft.unitId = unitId;
+      const u = state.units.find(x => x.id === unitId);
+      if (!u) return;
+      draft.unitNumber = u.unitNumber || "";
+      draft.floor = u.floor || "";
+      if (u.buildingName) draft.propertyName = u.buildingName;
+      draft.monthlyRent = Number(u.monthlyRent) || 0;
+      draft.serviceCharge = Number(u.serviceCharge) || 0;
+      draft.securityDeposit = Number(u.securityDeposit) || 0;
+      if (u.tenantName) draft.tenantName = u.tenantName;
+      if (u.tenantPhone) draft.tenantPhone = u.tenantPhone;
+      if (u.emergencyContact) draft.emergencyContact = u.emergencyContact;
+      if (u.leaseStart && /^\d{4}-\d{2}-\d{2}$/.test(u.leaseStart)) {
+        draft.startDate = u.leaseStart;
+        draft.endDate = u.leaseEnd || addMonthsToIso(u.leaseStart, draft.durationMonths);
+      }
+    }
+
+    function buildAgreementDoc(agr) {
+      const sym = state.profile.currencySymbol || "৳";
+      const rent = fmtMoney(agr.monthlyRent, false);
+      const service = fmtMoney(agr.serviceCharge, false);
+      const deposit = fmtMoney(agr.securityDeposit, false);
+      const prop = (agr.propertyName || "").trim() || "Kazi Villa";
+      const floor = (agr.floor || "").trim() || "-";
+      const endTxt = (agr.endDate || "").trim() || "-";
+      const dur = Number(agr.durationMonths) || 12;
+      const notice = Number(agr.noticeDays ?? 30);
+
+      if (agr.language !== "EN") {
+        const p1 = [
+          (agr.landlordName || "").trim() || "-",
+          agr.landlordFather ? `পিতা/স্বামী: ${agr.landlordFather}` : "",
+          agr.landlordPhone ? `মোবাইল: ${agr.landlordPhone}` : "",
+          agr.landlordNid ? `NID নং: ${agr.landlordNid}` : "",
+          agr.propertyAddress ? `ঠিকানা: ${agr.propertyAddress}` : ""
+        ].filter(Boolean).join(", ") + "।";
+
+        const p2 = [
+          (agr.tenantName || "").trim() || "-",
+          agr.tenantFather ? `পিতা/স্বামী: ${agr.tenantFather}` : "",
+          agr.tenantPhone ? `মোবাইল: ${agr.tenantPhone}` : "",
+          agr.tenantNid ? `NID নং: ${agr.tenantNid}` : "",
+          agr.tenantOccupation ? `পেশা/কর্মস্থল: ${agr.tenantOccupation}` : "",
+          agr.tenantPermanentAddress ? `স্থায়ী ঠিকানা: ${agr.tenantPermanentAddress}` : "",
+          agr.emergencyContact ? `জরুরি যোগাযোগ: ${agr.emergencyContact}` : ""
+        ].filter(Boolean).join(", ") + "।";
+
+        const clauses = [
+          `১. ফ্ল্যাট ও মেয়াদ: ১ম পক্ষের মালিকানাধীন ${prop}-এর ${agr.unitNumber} নং ফ্ল্যাটটি (${floor} তলা) ২য় পক্ষকে কেবল বসবাসের জন্য ${agr.startDate} তারিখ থেকে ${dur} মাস মেয়াদে (${endTxt} পর্যন্ত) ভাড়া প্রদান করা হলো। উভয় পক্ষের সম্মতিতে মেয়াদ নবায়ন করা যাবে।`,
+          `২. মাসিক ভাড়া ও বিল: ফ্ল্যাটের মাসিক মূল ভাড়া ${rent} এবং সার্ভিস চার্জ ${service}। প্রতি মাসের ভাড়া ও সার্ভিস চার্জ মাস শেষে আগামী মাসের ১০ তারিখের মধ্যে পরিশোধ করতে হবে। বিদ্যুৎ, গ্যাস, পানি ও ইন্টারনেট বিল ব্যবহার অনুযায়ী ভাড়াটিয়া পৃথকভাবে পরিশোধ করবেন।`,
+          `৩. অগ্রিম (সিকিউরিটি ডিপোজিট): ভাড়াটিয়া চুক্তির সময় ${deposit} অগ্রিম জমা দিয়েছেন। ফ্ল্যাট ছাড়ার সময় বকেয়া ভাড়া, ইউটিলিটি বিল ও কোনো ক্ষয়ক্ষতি সমন্বয়ের পর অবশিষ্ট টাকা ফেরতযোগ্য হবে।`,
+          `৪. বাসা ছাড়ার নোটিশ: কোনো পক্ষ বাসা ছাড়তে বা খালি করতে চাইলে কমপক্ষে ${notice} দিন পূর্বে লিখিত বা সরাসরি নোটিশ প্রদান করতে হবে।`,
+          `৫. ফ্ল্যাট ব্যবহার ও শৃঙ্খলা: ফ্ল্যাটটি কেবল পারিবারিক বসবাসের উদ্দেশ্যে ব্যবহার করতে হবে। ১ম পক্ষের লিখিত অনুমতি ছাড়া অন্য কাউকে সাব-লেট (পুনঃভাড়া) দেওয়া যাবে না এবং ভবনের কোনো কাঠামোগত পরিবর্তন করা যাবে না। অবৈধ বা অসামাজিক কোনো কর্মকাণ্ড সম্পূর্ণ নিষিদ্ধ।`,
+          `৬. NID ও তথ্য যাচাই: ভাড়াটিয়ার জাতীয় পরিচয়পত্রের (NID) উভয় দিকের কপি এই চুক্তিপত্রের সাথে সংযুক্ত থাকবে এবং প্রয়োজনে বাড়িওয়ালা/পুলিশ ভেরিফিকেশনের জন্য তথ্য ব্যবহার করতে পারবেন।`,
+          `৭. চুক্তি বাতিল: পরপর ২ মাস ভাড়া পরিশোধ না করলে বা চুক্তির কোনো শর্ত ভঙ্গ করলে ১ম পক্ষ নোটিশ দিয়ে চুক্তি বাতিল করে ফ্ল্যাট বুঝে নিতে পারবেন।`
+        ];
+
+        const witnesses = [
+          agr.witness1 ? `১) ${agr.witness1}` : "",
+          agr.witness2 ? `২) ${agr.witness2}` : ""
+        ].filter(Boolean).join("   •   ") || "—";
+
+        return {
+          title: "বাড়ি ভাড়ার চুক্তিপত্র",
+          subtitle: `${prop} • চুক্তির তারিখ: ${agr.agreementDate}`,
+          firstPartyTitle: "১ম পক্ষ (বাড়িওয়ালা / মালিক)",
+          firstPartyText: p1,
+          secondPartyTitle: "২য় পক্ষ (ভাড়াটিয়া)",
+          secondPartyText: p2,
+          termsTitle: "চুক্তির শর্তাবলি",
+          clauses,
+          customTermsTitle: "অতিরিক্ত / বিশেষ শর্ত",
+          customTermsBody: agr.customTerms || "",
+          witnessesLabel: "সাক্ষীগণ",
+          witnessesText: witnesses,
+          landlordSignLabel: "১ম পক্ষ (বাড়িওয়ালার স্বাক্ষর)",
+          tenantSignLabel: "২য় পক্ষ (ভাড়াটিয়ার স্বাক্ষর)",
+          nidSectionTitle: "সংযুক্তি: ভাড়াটিয়ার জাতীয় পরিচয়পত্র (NID)",
+          nidFrontLabel: "NID সামনের অংশ (Front)",
+          nidBackLabel: "NID পেছনের অংশ (Back)"
+        };
+      }
+
+      const p1 = [
+        (agr.landlordName || "").trim() || "-",
+        agr.landlordFather ? `S/O or W/O: ${agr.landlordFather}` : "",
+        agr.landlordPhone ? `Phone: ${agr.landlordPhone}` : "",
+        agr.landlordNid ? `NID No: ${agr.landlordNid}` : "",
+        agr.propertyAddress ? `Address: ${agr.propertyAddress}` : ""
+      ].filter(Boolean).join(", ") + ".";
+
+      const p2 = [
+        (agr.tenantName || "").trim() || "-",
+        agr.tenantFather ? `S/O or W/O: ${agr.tenantFather}` : "",
+        agr.tenantPhone ? `Phone: ${agr.tenantPhone}` : "",
+        agr.tenantNid ? `NID No: ${agr.tenantNid}` : "",
+        agr.tenantOccupation ? `Occupation: ${agr.tenantOccupation}` : "",
+        agr.tenantPermanentAddress ? `Permanent Address: ${agr.tenantPermanentAddress}` : "",
+        agr.emergencyContact ? `Emergency Contact: ${agr.emergencyContact}` : ""
+      ].filter(Boolean).join(", ") + ".";
+
+      const clauses = [
+        `1. Premises & Term: The 1st Party agrees to let Flat/Unit ${agr.unitNumber} (Floor: ${floor}) at ${prop} to the 2nd Party strictly for residential use for a period of ${dur} months, starting from ${agr.startDate} to ${endTxt}, renewable by mutual consent.`,
+        `2. Monthly Rent & Utilities: Monthly rent is ${rent} plus Service Charge ${service}. Each month's rent is payable by the 10th of the following month. Electricity, gas, water, and internet charges shall be paid separately by the Tenant as per usage/bills.`,
+        `3. Security Deposit (Advance): The Tenant has paid ${deposit} as refundable security deposit, to be refunded upon vacating after deducting any unpaid rent, utility dues, or damages beyond normal wear and tear.`,
+        `4. Notice Period: Either party wishing to terminate or vacate must serve at least ${notice} days prior notice.`,
+        `5. Permitted Use & Conduct: The premises shall not be sub-let, structurally altered without written landlord permission, or used for any unlawful/anti-social activities.`,
+        `6. NID & Verification: Clear copies of the Tenant's National ID (Front & Back) are attached to this agreement for identity and lawful verification records.`,
+        `7. Default & Termination: Failure to pay rent for two consecutive months or violation of any clause entitles the Landlord to terminate this tenancy with notice.`
+      ];
+
+      const witnesses = [
+        agr.witness1 ? `1) ${agr.witness1}` : "",
+        agr.witness2 ? `2) ${agr.witness2}` : ""
+      ].filter(Boolean).join("   •   ") || "—";
+
+      return {
+        title: "HOUSE RENT AGREEMENT",
+        subtitle: `${prop} • Agreement Date: ${agr.agreementDate}`,
+        firstPartyTitle: "1st Party (Landlord / Owner)",
+        firstPartyText: p1,
+        secondPartyTitle: "2nd Party (Tenant)",
+        secondPartyText: p2,
+        termsTitle: "Terms & Conditions",
+        clauses,
+        customTermsTitle: "Additional / Custom Clauses",
+        customTermsBody: agr.customTerms || "",
+        witnessesLabel: "Witnesses",
+        witnessesText: witnesses,
+        landlordSignLabel: "1st Party (Landlord Signature)",
+        tenantSignLabel: "2nd Party (Tenant Signature)",
+        nidSectionTitle: "Attachment: Tenant National ID (NID)",
+        nidFrontLabel: "NID Front Side",
+        nidBackLabel: "NID Back Side"
+      };
+    }
+
+    function compressImageToDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error("read-failed"));
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error("decode-failed"));
+          img.onload = () => {
+            const maxDim = 860;
+            const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+            const w = Math.max(1, Math.round((img.width || 1) * scale));
+            const h = Math.max(1, Math.round((img.height || 1) * scale));
+            const canvas = document.createElement("canvas");
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext("2d");
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0, w, h);
+            const qualities = [0.78, 0.64, 0.50, 0.38, 0.28];
+            let best = "";
+            for (const q of qualities) {
+              best = canvas.toDataURL("image/jpeg", q);
+              if (best.length <= 220000) {
+                resolve(best);
+                return;
+              }
+            }
+            resolve(best.slice(0, 240000));
+          };
+          img.src = String(reader.result || "");
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function handleNidFilePick(e, field) {
+      const file = e.target.files?.[0];
+      if (!file || !state.modalAgreementForm) return;
+      state.agrFormError = "";
+      try {
+        const dataUrl = await compressImageToDataUrl(file);
+        if (dataUrl.length > 248000) {
+          state.agrFormError = t("agrImgErr");
+        } else {
+          state.modalAgreementForm[field] = dataUrl;
+        }
+      } catch (_) {
+        state.agrFormError = t("agrImgErr");
+      }
+      render();
+    }
+
+    async function saveAgreementFromWeb() {
+      const d = state.modalAgreementForm;
+      const wsId = state.activeWorkspaceId || state.user?.uid;
+      if (!d || !wsId) return;
+      const unitNumber = String(d.unitNumber || "").trim().slice(0, 40);
+      const propertyName = String(d.propertyName || "").trim().slice(0, 100);
+      const landlordName = String(d.landlordName || "").trim().slice(0, 100);
+      const tenantName = String(d.tenantName || "").trim().slice(0, 100);
+      if (!unitNumber || !propertyName || !landlordName || !tenantName) {
+        state.agrFormError = t("agrValidationErr");
+        render();
+        return;
+      }
+
+      const isoRx = /^\d{4}-\d{2}-\d{2}$/;
+      const agrDate = isoRx.test(String(d.agreementDate || "").trim()) ? String(d.agreementDate).trim() : todayIso();
+      const startDate = isoRx.test(String(d.startDate || "").trim()) ? String(d.startDate).trim() : todayIso();
+      const dur = Math.min(120, Math.max(1, Math.round(Number(d.durationMonths) || 12)));
+      const notice = Math.min(180, Math.max(0, Math.round(Number(d.noticeDays ?? 30))));
+      const bothSigned = Boolean(d.landlordSignatureBase64) && Boolean(d.tenantSignatureBase64);
+      const status = d.status === "EXPIRED" ? "EXPIRED" : (bothSigned ? "SIGNED" : (d.status === "SIGNED" ? "SIGNED" : "DRAFT"));
+
+      const mutablePayload = {
+        unitId: String(d.unitId || "").trim().slice(0, 128),
+        unitNumber,
+        floor: String(d.floor || "").trim().slice(0, 30),
+        propertyName,
+        propertyAddress: String(d.propertyAddress || "").trim().slice(0, 250),
+        language: d.language === "EN" ? "EN" : "BN",
+        agreementDate: agrDate,
+        startDate,
+        endDate: String(d.endDate || "").trim().slice(0, 20),
+        durationMonths: dur,
+        noticeDays: notice,
+        monthlyRent: Math.max(0, Number(d.monthlyRent) || 0),
+        serviceCharge: Math.max(0, Number(d.serviceCharge) || 0),
+        securityDeposit: Math.max(0, Number(d.securityDeposit) || 0),
+        landlordName,
+        landlordFather: String(d.landlordFather || "").trim().slice(0, 100),
+        landlordPhone: String(d.landlordPhone || "").trim().slice(0, 40),
+        landlordNid: String(d.landlordNid || "").trim().slice(0, 40),
+        tenantName,
+        tenantFather: String(d.tenantFather || "").trim().slice(0, 100),
+        tenantPhone: String(d.tenantPhone || "").trim().slice(0, 40),
+        tenantNid: String(d.tenantNid || "").trim().slice(0, 40),
+        tenantOccupation: String(d.tenantOccupation || "").trim().slice(0, 100),
+        tenantPermanentAddress: String(d.tenantPermanentAddress || "").trim().slice(0, 250),
+        emergencyContact: String(d.emergencyContact || "").trim().slice(0, 120),
+        witness1: String(d.witness1 || "").trim().slice(0, 160),
+        witness2: String(d.witness2 || "").trim().slice(0, 160),
+        customTerms: String(d.customTerms || "").trim().slice(0, 1200),
+        landlordSignatureBase64: String(d.landlordSignatureBase64 || "").slice(0, 120000),
+        tenantSignatureBase64: String(d.tenantSignatureBase64 || "").slice(0, 120000),
+        landlordSignedAt: String(d.landlordSignedAt || "").slice(0, 20),
+        tenantSignedAt: String(d.tenantSignedAt || "").slice(0, 20),
+        tenantNidFrontBase64: String(d.tenantNidFrontBase64 || "").slice(0, 250000),
+        tenantNidBackBase64: String(d.tenantNidBackBase64 || "").slice(0, 250000),
+        status,
+        updatedAt: serverTimestamp()
+      };
+
+      state.agrFormBusy = true;
+      state.agrFormError = "";
+      render();
+      try {
+        if (d.id) {
+          await updateDoc(doc(db, "users", wsId, "agreements", d.id), mutablePayload);
+        } else {
+          const newRef = doc(collection(db, "users", wsId, "agreements"));
+          await setDoc(newRef, {
+            ...mutablePayload,
+            userId: wsId,
+            createdAt: serverTimestamp()
+          });
+        }
+        state.modalAgreementForm = null;
+      } catch (err) {
+        state.agrFormError = err?.message || "Failed to save agreement.";
+      } finally {
+        state.agrFormBusy = false;
+        render();
+      }
+    }
+
+    async function deleteAgreementFromWeb(agreementId) {
+      const wsId = state.activeWorkspaceId || state.user?.uid;
+      if (!wsId || !agreementId) return;
+      if (!window.confirm(t("agrDeleteConfirm"))) return;
+      try {
+        await deleteDoc(doc(db, "users", wsId, "agreements", agreementId));
+        if (state.modalAgreementPreviewId === agreementId) {
+          state.modalAgreementPreviewId = null;
+        }
+        render();
+      } catch (err) {
+        state.syncError = err?.message || "Failed to delete agreement.";
+        render();
+      }
+    }
+
+    function renderAgreements() {
+      const list = state.agreements.filter(a => {
+        if (state.agrFilter === "SIGNED") return a.status === "SIGNED";
+        if (state.agrFilter === "DRAFT") return a.status === "DRAFT";
+        if (state.agrFilter === "BN") return a.language !== "EN";
+        if (state.agrFilter === "EN") return a.language === "EN";
+        return true;
+      });
+      const chips = [
+        ["ALL", t("all")],
+        ["SIGNED", t("agrFilterSigned")],
+        ["DRAFT", t("agrFilterDraft")],
+        ["BN", t("agrLangBn")],
+        ["EN", t("agrLangEn")]
+      ];
+      return el("div", {},
+        el("div", { class: "row-between", style: { flexWrap: "wrap", gap: "10px", marginBottom: "14px" } },
+          el("div", { class: "filter-row", style: { marginBottom: 0 } },
+            chips.map(([k, lbl]) =>
+              el("button", { class: `chip ${state.agrFilter === k ? "active" : ""}`, onClick: () => { state.agrFilter = k; render(); } }, lbl)
+            )
+          ),
+          el("button", {
+            class: "btn btn-primary",
+            onClick: () => { state.agrFormError = ""; state.modalAgreementForm = createBlankAgreement(null); render(); }
+          }, t("newAgreementBtn"))
+        ),
+        list.length === 0 ? el("div", { class: "card empty" }, t("agrEmpty")) :
+        el("div", { class: "unit-grid" }, list.map(a => {
+          const hasLandlordSign = Boolean(a.landlordSignatureBase64);
+          const hasTenantSign = Boolean(a.tenantSignatureBase64);
+          const hasNid = Boolean(a.tenantNidFrontBase64) || Boolean(a.tenantNidBackBase64);
+          const stLabel = a.status === "SIGNED" ? t("agrStatusSigned") : a.status === "EXPIRED" ? t("agrStatusExpired") : t("agrStatusDraft");
+          const stKind = a.status === "SIGNED" ? "paid" : a.status === "EXPIRED" ? "overdue" : "pending";
+          return el("div", { class: "card", style: { marginBottom: 0, display: "flex", flexDirection: "column", gap: "10px" } },
+            el("div", { class: "row-between" },
+              el("div", {},
+                el("h3", {}, `${a.unitNumber} • ${a.tenantName}`),
+                el("div", { class: "kpi-sub" }, `${a.propertyName || "Kazi Villa"} • ${a.agreementDate || ""}`)
+              ),
+              badge(stLabel, stKind)
+            ),
+            el("div", { style: { display: "flex", flexWrap: "wrap", gap: "6px" } },
+              badge(a.language === "EN" ? "English" : "বাংলা", "neutral"),
+              badge(`${fmtMoney(a.monthlyRent)} / mo`, "neutral"),
+              hasNid ? badge(`🪪 ${t("agrNidAttached")}`, "paid") : badge("NID ✗", "pending")
+            ),
+            el("div", { class: "kpi-sub", style: { display: "flex", gap: "10px", flexWrap: "wrap" } },
+              el("span", {}, `${t("agrSignLandlord").split(" ")[0]}: ${hasLandlordSign ? "✓ " + t("agrSignDone") : t("agrPendingLabel")}`),
+              el("span", {}, `•`),
+              el("span", {}, `${t("agrSignTenant").split(" ")[0]}: ${hasTenantSign ? "✓ " + t("agrSignDone") : t("agrPendingLabel")}`)
+            ),
+            el("div", { style: { display: "flex", gap: "8px", flexWrap: "wrap", marginTop: "auto", paddingTop: "6px" } },
+              el("button", { class: "btn btn-primary btn-sm", onClick: () => { state.modalAgreementPreviewId = a.id; render(); } }, t("agrPreviewBtn")),
+              el("button", { class: "btn btn-outline btn-sm", onClick: () => { state.agrFormError = ""; state.modalAgreementForm = createBlankAgreement(a); render(); } }, t("agrEditBtn")),
+              el("button", { class: "btn btn-outline btn-sm", style: { color: "var(--overdue-fg)" }, onClick: () => deleteAgreementFromWeb(a.id) }, t("agrDeleteBtn"))
+            )
+          );
+        }))
+      );
+    }
+
+    function renderAgreementPreviewModal(agr) {
+      const docData = buildAgreementDoc(agr);
+      const stLabel = agr.status === "SIGNED" ? t("agrStatusSigned") : agr.status === "EXPIRED" ? t("agrStatusExpired") : t("agrStatusDraft");
+      const stKind = agr.status === "SIGNED" ? "paid" : agr.status === "EXPIRED" ? "overdue" : "pending";
+      const hasNid = Boolean(agr.tenantNidFrontBase64) || Boolean(agr.tenantNidBackBase64);
+
+      return el("div", { class: "modal-backdrop", onClick: e => { if (e.target === e.currentTarget) { state.modalAgreementPreviewId = null; render(); } } },
+        el("div", { class: "modal", style: { maxWidth: "820px" } },
+          el("div", { class: "invoice-header" },
+            el("div", {},
+              el("h2", {}, docData.title),
+              el("div", { style: { opacity: 0.9, fontSize: "13px", marginTop: "4px" } }, docData.subtitle)
+            ),
+            el("div", { style: { textAlign: "right" } },
+              el("div", { style: { color: "var(--gold)", fontSize: "11px", fontWeight: 700, letterSpacing: "0.08em" } }, `UNIT ${agr.unitNumber}`),
+              el("div", { style: { marginTop: "6px" } }, badge(stLabel, stKind))
+            )
+          ),
+          el("div", { class: "agr-party-box" },
+            el("div", { class: "agr-party-title" }, docData.firstPartyTitle),
+            el("div", { style: { fontSize: "13.5px" } }, docData.firstPartyText)
+          ),
+          el("div", { class: "agr-party-box" },
+            el("div", { class: "agr-party-title" }, docData.secondPartyTitle),
+            el("div", { style: { fontSize: "13.5px" } }, docData.secondPartyText)
+          ),
+          el("h3", { style: { margin: "14px 0 8px", color: "var(--emerald-deep)", fontSize: "15px" } }, docData.termsTitle),
+          docData.clauses.map(c => el("p", { class: "agr-clause" }, c)),
+          docData.customTermsBody ? el("div", { class: "agr-party-box", style: { marginTop: "10px" } },
+            el("div", { class: "agr-party-title" }, docData.customTermsTitle),
+            el("div", { style: { fontSize: "13.5px", whiteSpace: "pre-wrap" } }, docData.customTermsBody)
+          ) : null,
+          el("div", { style: { fontSize: "13px", color: "var(--ink-secondary)", margin: "12px 0 18px" } },
+            el("strong", {}, `${docData.witnessesLabel}: `),
+            docData.witnessesText
+          ),
+          el("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: "18px", marginTop: "14px" } },
+            el("div", { class: "sig-box", style: { background: "#fff", textAlign: "center" } },
+              agr.landlordSignatureBase64
+                ? el("img", { class: "sig-preview-img", src: agr.landlordSignatureBase64, alt: docData.landlordSignLabel })
+                : el("div", { style: { height: "82px", display: "grid", placeItems: "center", color: "var(--ink-secondary)", fontSize: "12px", borderBottom: "1px dashed var(--border)" } }, t("agrPendingLabel")),
+              el("div", { style: { fontSize: "12.5px", fontWeight: 700 } }, docData.landlordSignLabel),
+              agr.landlordSignedAt ? el("div", { class: "kpi-sub" }, agr.landlordSignedAt) : null
+            ),
+            el("div", { class: "sig-box", style: { background: "#fff", textAlign: "center" } },
+              agr.tenantSignatureBase64
+                ? el("img", { class: "sig-preview-img", src: agr.tenantSignatureBase64, alt: docData.tenantSignLabel })
+                : el("div", { style: { height: "82px", display: "grid", placeItems: "center", color: "var(--ink-secondary)", fontSize: "12px", borderBottom: "1px dashed var(--border)" } }, t("agrPendingLabel")),
+              el("div", { style: { fontSize: "12.5px", fontWeight: 700 } }, docData.tenantSignLabel),
+              agr.tenantSignedAt ? el("div", { class: "kpi-sub" }, agr.tenantSignedAt) : null
+            )
+          ),
+          hasNid ? el("div", { class: "page-break", style: { marginTop: "22px", paddingTop: "16px", borderTop: "1px solid var(--border)" } },
+            el("h3", { style: { color: "var(--emerald-deep)", marginBottom: "10px", fontSize: "15px" } }, docData.nidSectionTitle),
+            el("div", { class: "nid-grid" },
+              agr.tenantNidFrontBase64 ? el("div", { class: "nid-box", style: { background: "#fff" } },
+                el("div", { class: "kpi-label" }, docData.nidFrontLabel),
+                el("img", { class: "nid-preview-img", style: { maxHeight: "240px" }, src: agr.tenantNidFrontBase64, alt: docData.nidFrontLabel })
+              ) : null,
+              agr.tenantNidBackBase64 ? el("div", { class: "nid-box", style: { background: "#fff" } },
+                el("div", { class: "kpi-label" }, docData.nidBackLabel),
+                el("img", { class: "nid-preview-img", style: { maxHeight: "240px" }, src: agr.tenantNidBackBase64, alt: docData.nidBackLabel })
+              ) : null
+            )
+          ) : null,
+          el("div", { class: "no-print", style: { display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "10px", marginTop: "20px" } },
+            el("div", { style: { display: "flex", gap: "8px" } },
+              el("button", { class: "btn btn-outline", onClick: () => { const target = agr; state.modalAgreementPreviewId = null; state.agrFormError = ""; state.modalAgreementForm = createBlankAgreement(target); render(); } }, t("agrEditBtn")),
+              el("button", { class: "btn btn-outline", style: { color: "var(--overdue-fg)" }, onClick: () => deleteAgreementFromWeb(agr.id) }, t("agrDeleteBtn"))
+            ),
+            el("div", { style: { display: "flex", gap: "8px" } },
+              el("button", { class: "btn btn-outline", onClick: () => { state.modalAgreementPreviewId = null; render(); } }, t("close")),
+              el("button", { class: "btn btn-primary", onClick: () => window.print() }, t("printPdf"))
+            )
+          )
+        )
+      );
+    }
+
+    function formInput(labelText, key, type = "text", full = false, extraOnChange = null) {
+      const d = state.modalAgreementForm;
+      return el("div", { class: `field ${full ? "full" : ""}` },
+        el("label", {}, labelText),
+        el("input", {
+          type,
+          value: d[key] ?? "",
+          onInput: e => {
+            d[key] = e.target.value;
+            if (extraOnChange) extraOnChange(e.target.value);
+          }
+        })
+      );
+    }
+
+    function renderAgreementFormModal() {
+      const d = state.modalAgreementForm;
+      return el("div", { class: "modal-backdrop", onClick: e => { if (e.target === e.currentTarget && !state.sigModal) { state.modalAgreementForm = null; render(); } } },
+        el("div", { class: "modal", style: { maxWidth: "780px" } },
+          el("div", { class: "row-between", style: { marginBottom: "14px" } },
+            el("h2", {}, d.id ? t("agrFormTitleEdit") : t("agrFormTitleNew")),
+            el("button", { class: "btn btn-outline btn-sm", onClick: () => { state.modalAgreementForm = null; render(); } }, t("close"))
+          ),
+          el("div", { class: "row-between", style: { flexWrap: "wrap", gap: "10px", marginBottom: "12px", background: "var(--bg)", padding: "10px 14px", borderRadius: "12px", border: "1px solid var(--border)" } },
+            el("strong", { style: { fontSize: "13px" } }, t("agrLangLabel")),
+            el("div", { class: "lang-pill" },
+              el("button", { type: "button", class: `lang-btn ${d.language !== "EN" ? "active" : ""}`, onClick: () => { d.language = "BN"; render(); } }, "বাংলা (Bangla)"),
+              el("button", { type: "button", class: `lang-btn ${d.language === "EN" ? "active" : ""}`, onClick: () => { d.language = "EN"; render(); } }, "English")
+            )
+          ),
+          el("div", { class: "form-grid" },
+            el("div", { class: "field full" },
+              el("label", {}, t("agrUnitSelect")),
+              el("select", {
+                onChange: e => {
+                  const uid = e.target.value;
+                  if (uid) applyUnitToAgreementDraft(d, uid);
+                  else d.unitId = "";
+                  render();
+                }
+              },
+                el("option", { value: "", selected: !d.unitId }, t("agrManualUnit")),
+                ...state.units.map(u =>
+                  el("option", { value: u.id, selected: d.unitId === u.id }, `${u.unitNumber}${u.tenantName ? " • " + u.tenantName : ""}`)
+                )
+              )
+            ),
+            formInput(t("agrUnitNo"), "unitNumber"),
+            formInput(t("agrFloor"), "floor"),
+            formInput(t("agrPropName"), "propertyName"),
+            formInput(t("agrPropAddr"), "propertyAddress"),
+            formInput(t("agrDate"), "agreementDate", "date"),
+            formInput(t("agrStartDate"), "startDate", "date", false, val => {
+              if (/^\d{4}-\d{2}-\d{2}$/.test(val)) {
+                d.endDate = addMonthsToIso(val, d.durationMonths);
+                const endEl = document.getElementById("agr_end_date_input");
+                if (endEl) endEl.value = d.endDate;
+              }
+            }),
+            el("div", { class: "field" },
+              el("label", {}, t("agrEndDate")),
+              el("input", {
+                id: "agr_end_date_input",
+                type: "date",
+                value: d.endDate ?? "",
+                onInput: e => { d.endDate = e.target.value; }
+              })
+            ),
+            formInput(t("agrDuration"), "durationMonths", "number", false, val => {
+              if (/^\d{4}-\d{2}-\d{2}$/.test(d.startDate || "")) {
+                d.endDate = addMonthsToIso(d.startDate, val);
+                const endEl = document.getElementById("agr_end_date_input");
+                if (endEl) endEl.value = d.endDate;
+              }
+            }),
+            formInput(t("agrNotice"), "noticeDays", "number"),
+            formInput(t("agrRent"), "monthlyRent", "number"),
+            formInput(t("agrService"), "serviceCharge", "number"),
+            formInput(t("agrDeposit"), "securityDeposit", "number"),
+            el("div", { class: "field" },
+              el("label", {}, t("agrStatusLabel")),
+              el("select", { onChange: e => { d.status = e.target.value; } },
+                el("option", { value: "DRAFT", selected: d.status === "DRAFT" }, t("agrStatusDraft")),
+                el("option", { value: "SIGNED", selected: d.status === "SIGNED" }, t("agrStatusSigned")),
+                el("option", { value: "EXPIRED", selected: d.status === "EXPIRED" }, t("agrStatusExpired"))
+              )
+            )
+          ),
+          el("div", { class: "form-section-title" }, t("agrParty1Header")),
+          el("div", { class: "form-grid" },
+            formInput(t("agrLandlordName"), "landlordName"),
+            formInput(t("agrFather"), "landlordFather"),
+            formInput(t("agrPhone"), "landlordPhone"),
+            formInput(t("agrNid"), "landlordNid")
+          ),
+          el("div", { class: "form-section-title" }, t("agrParty2Header")),
+          el("div", { class: "form-grid" },
+            formInput(t("agrTenantName"), "tenantName"),
+            formInput(t("agrFather"), "tenantFather"),
+            formInput(t("agrPhone"), "tenantPhone"),
+            formInput(t("agrNid"), "tenantNid"),
+            formInput(t("agrOcc"), "tenantOccupation"),
+            formInput(t("agrEmg"), "emergencyContact"),
+            formInput(t("agrPermAddr"), "tenantPermanentAddress", "text", true)
+          ),
+          el("div", { class: "form-section-title" }, t("agrWitnessHeader")),
+          el("div", { class: "form-grid" },
+            formInput(t("agrWitness1"), "witness1"),
+            formInput(t("agrWitness2"), "witness2"),
+            el("div", { class: "field full" },
+              el("label", {}, t("agrCustomTerms")),
+              el("textarea", {
+                onInput: e => { d.customTerms = e.target.value; }
+              }, d.customTerms || "")
+            )
+          ),
+          el("div", { class: "form-section-title" }, t("agrNidHeader")),
+          el("p", { class: "kpi-sub", style: { marginBottom: "10px" } }, t("agrNidHint")),
+          el("div", { class: "nid-grid" },
+            [["tenantNidFrontBase64", t("agrNidFront")], ["tenantNidBackBase64", t("agrNidBack")]].map(([field, lbl]) => {
+              const hasImg = Boolean(d[field]);
+              const inputId = `file_${field}`;
+              return el("div", { class: "nid-box" },
+                el("strong", { style: { fontSize: "13px" } }, lbl),
+                hasImg ? el("img", { class: "nid-preview-img", src: d[field], alt: lbl }) : el("div", { class: "kpi-sub", style: { margin: "18px 0" } }, "🪪"),
+                el("input", {
+                  id: inputId,
+                  type: "file",
+                  accept: "image/*",
+                  style: { display: "none" },
+                  onChange: e => handleNidFilePick(e, field)
+                }),
+                el("div", { style: { display: "flex", gap: "8px", justifyContent: "center", marginTop: "6px" } },
+                  el("button", {
+                    type: "button",
+                    class: "btn btn-outline btn-sm",
+                    onClick: () => document.getElementById(inputId)?.click()
+                  }, hasImg ? t("agrNidChangeBtn") : t("agrNidUploadBtn")),
+                  hasImg ? el("button", {
+                    type: "button",
+                    class: "btn btn-outline btn-sm",
+                    style: { color: "var(--overdue-fg)" },
+                    onClick: () => { d[field] = ""; render(); }
+                  }, t("agrNidRemoveBtn")) : null
+                )
+              );
+            })
+          ),
+          el("div", { class: "form-section-title" }, t("agrSigHeader")),
+          el("div", { class: "nid-grid" },
+            [
+              ["landlord", t("agrSignLandlord"), "landlordSignatureBase64", "landlordSignedAt"],
+              ["tenant", t("agrSignTenant"), "tenantSignatureBase64", "tenantSignedAt"]
+            ].map(([role, lbl, sigField, dateField]) => {
+              const sigUrl = d[sigField];
+              return el("div", { class: "sig-box" },
+                el("div", { class: "row-between" },
+                  el("strong", { style: { fontSize: "13px" } }, lbl),
+                  d[dateField] ? el("span", { class: "kpi-sub" }, d[dateField]) : null
+                ),
+                sigUrl
+                  ? el("img", { class: "sig-preview-img", src: sigUrl, alt: lbl })
+                  : el("div", { style: { height: "82px", display: "grid", placeItems: "center", background: "#fff", borderRadius: "10px", border: "1px dashed var(--border)", color: "var(--ink-secondary)", fontSize: "12.5px" } }, t("agrPendingLabel")),
+                el("div", { style: { display: "flex", gap: "8px", justifyContent: "flex-end" } },
+                  sigUrl ? el("button", {
+                    type: "button",
+                    class: "btn btn-outline btn-sm",
+                    style: { color: "var(--overdue-fg)" },
+                    onClick: () => { d[sigField] = ""; d[dateField] = ""; render(); }
+                  }, t("agrNidRemoveBtn")) : null,
+                  el("button", {
+                    type: "button",
+                    class: "btn btn-primary btn-sm",
+                    onClick: () => { state.sigModal = { role, title: lbl }; render(); }
+                  }, `✍️ ${t("agrSignTap")}`)
+                )
+              );
+            })
+          ),
+          state.agrFormError ? el("div", { class: "auth-error", style: { marginBottom: "12px" } }, state.agrFormError) : null,
+          el("div", { style: { display: "flex", justifyContent: "flex-end", gap: "10px", marginTop: "16px" } },
+            el("button", { type: "button", class: "btn btn-outline", onClick: () => { state.modalAgreementForm = null; render(); } }, t("close")),
+            el("button", { type: "button", class: "btn btn-primary", disabled: state.agrFormBusy, onClick: () => saveAgreementFromWeb() }, state.agrFormBusy ? t("agrSaving") : t("agrSaveBtn"))
+          )
+        )
+      );
+    }
+
+    function renderSigModal() {
+      const info = state.sigModal;
+      const errBox = el("div", { class: "auth-error", style: { display: "none", marginTop: 0, marginBottom: "10px" } });
+      const canvas = el("canvas", { class: "sig-canvas", width: "560", height: "220" });
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      let drawing = false;
+      let hasDrawn = false;
+      let lastX = 0;
+      let lastY = 0;
+
+      const getPos = e => {
+        const rect = canvas.getBoundingClientRect();
+        return {
+          x: ((e.clientX - rect.left) / Math.max(1, rect.width)) * canvas.width,
+          y: ((e.clientY - rect.top) / Math.max(1, rect.height)) * canvas.height
+        };
+      };
+
+      canvas.addEventListener("pointerdown", e => {
+        e.preventDefault();
+        canvas.setPointerCapture?.(e.pointerId);
+        const p = getPos(e);
+        drawing = true;
+        hasDrawn = true;
+        lastX = p.x;
+        lastY = p.y;
+        ctx.strokeStyle = "#111b33";
+        ctx.lineWidth = 3.2;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(p.x + 0.1, p.y + 0.1);
+        ctx.stroke();
+        errBox.style.display = "none";
+      });
+      canvas.addEventListener("pointermove", e => {
+        if (!drawing) return;
+        e.preventDefault();
+        const p = getPos(e);
+        ctx.beginPath();
+        ctx.moveTo(lastX, lastY);
+        ctx.lineTo(p.x, p.y);
+        ctx.stroke();
+        lastX = p.x;
+        lastY = p.y;
+      });
+      const stopDraw = () => { drawing = false; };
+      canvas.addEventListener("pointerup", stopDraw);
+      canvas.addEventListener("pointercancel", stopDraw);
+
+      return el("div", { class: "modal-backdrop", style: { zIndex: 70 }, onClick: e => { if (e.target === e.currentTarget) { state.sigModal = null; render(); } } },
+        el("div", { class: "modal", style: { maxWidth: "600px" } },
+          el("div", { class: "row-between", style: { marginBottom: "6px" } },
+            el("h3", {}, info.title),
+            el("button", { type: "button", class: "btn btn-outline btn-sm", onClick: () => { state.sigModal = null; render(); } }, t("close"))
+          ),
+          el("div", { class: "sig-canvas-wrap" }, canvas),
+          errBox,
+          el("div", { style: { display: "flex", justifyContent: "space-between", gap: "10px" } },
+            el("button", {
+              type: "button",
+              class: "btn btn-outline",
+              onClick: () => {
+                ctx.fillStyle = "#ffffff";
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                hasDrawn = false;
+              }
+            }, t("agrClear")),
+            el("button", {
+              type: "button",
+              class: "btn btn-primary",
+              onClick: () => {
+                if (!hasDrawn) {
+                  errBox.textContent = t("agrSigEmptyErr");
+                  errBox.style.display = "block";
+                  return;
+                }
+                const dataUrl = canvas.toDataURL("image/png");
+                const d = state.modalAgreementForm;
+                if (d) {
+                  if (info.role === "landlord") {
+                    d.landlordSignatureBase64 = dataUrl;
+                    d.landlordSignedAt = todayIso();
+                  } else {
+                    d.tenantSignatureBase64 = dataUrl;
+                    d.tenantSignedAt = todayIso();
+                  }
+                  if (d.landlordSignatureBase64 && d.tenantSignatureBase64 && d.status === "DRAFT") {
+                    d.status = "SIGNED";
+                  }
+                }
+                state.sigModal = null;
+                render();
+              }
+            }, t("agrApplySign"))
+          )
+        )
+      );
+    }
+
     function render() {
       const root = document.getElementById("root");
       root.replaceChildren();
@@ -1777,13 +2853,15 @@
         ["units", t("navUnits")],
         ["bills", t("navBills")],
         ["finances", t("navFinances")],
-        ["reminders", t("navReminders")]
+        ["reminders", t("navReminders")],
+        ["agreements", t("navAgreements")]
       ];
 
       const view = state.tab === "overview" ? renderOverview(s)
         : state.tab === "units" ? renderUnits()
         : state.tab === "bills" ? renderBills(s)
         : state.tab === "finances" ? renderFinances(s)
+        : state.tab === "agreements" ? renderAgreements()
         : renderReminders(s);
 
       root.appendChild(
@@ -1850,6 +2928,16 @@
       }
       if (state.modalShared) {
         root.appendChild(renderSharedModal());
+      }
+      if (state.modalAgreementPreviewId) {
+        const agr = state.agreements.find(a => a.id === state.modalAgreementPreviewId);
+        if (agr) root.appendChild(renderAgreementPreviewModal(agr));
+      }
+      if (state.modalAgreementForm) {
+        root.appendChild(renderAgreementFormModal());
+      }
+      if (state.sigModal) {
+        root.appendChild(renderSigModal());
       }
     }
 

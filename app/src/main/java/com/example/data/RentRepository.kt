@@ -35,6 +35,7 @@ class RentRepository(
     private fun transactionsCol(workspaceId: String) = userDoc(workspaceId).collection("transactions")
     private fun maintenanceCol(workspaceId: String) = userDoc(workspaceId).collection("maintenance")
     private fun remindersCol(workspaceId: String) = userDoc(workspaceId).collection("reminders")
+    private fun agreementsCol(workspaceId: String) = userDoc(workspaceId).collection("agreements")
     private fun invitesCol() = db.collection("workspace_invites")
 
     private fun <T> Flow<T>.logAndRethrow(op: OperationType, path: String): Flow<T> =
@@ -131,6 +132,23 @@ class RentRepository(
                         ReminderLog::class.java,
                         DocumentSnapshot.ServerTimestampBehavior.ESTIMATE,
                     ).sortedByDescending { it.createdAt?.seconds ?: 0L }
+                }
+                .logAndRethrow(OperationType.LIST, path)
+        )
+    }
+
+    fun observeAgreements(workspaceId: String): Flow<List<RentAgreement>> = flow {
+        val path = "users/$workspaceId/agreements"
+        emitAll(
+            agreementsCol(workspaceId).snapshots()
+                .map { snap ->
+                    snap.toObjects(
+                        RentAgreement::class.java,
+                        DocumentSnapshot.ServerTimestampBehavior.ESTIMATE,
+                    ).sortedWith(
+                        compareByDescending<RentAgreement> { it.agreementDate }
+                            .thenByDescending { it.createdAt?.seconds ?: 0L }
+                    )
                 }
                 .logAndRethrow(OperationType.LIST, path)
         )
@@ -691,6 +709,102 @@ class RentRepository(
             requireSignedInUserId()
             require(reminderId.isNotBlank()) { "Reminder ID is required." }
             remindersCol(workspaceId).document(reminderId).delete().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, path)
+            Result.failure(e)
+        }
+    }
+
+    // --- House Rent Agreements CRUD ---
+    suspend fun saveAgreement(workspaceId: String, agreement: RentAgreement): Result<String> {
+        var path = "users/$workspaceId/agreements"
+        return try {
+            requireSignedInUserId()
+            val unitNumber = agreement.unitNumber.trim().take(40)
+            require(unitNumber.isNotEmpty()) { "Flat / Unit number is required." }
+            val propertyName = agreement.propertyName.trim().ifBlank { "Kazi Villa" }.take(100)
+            val landlordName = agreement.landlordName.trim().take(100)
+            require(landlordName.isNotEmpty()) { "Landlord name is required." }
+            val tenantName = agreement.tenantName.trim().take(100)
+            require(tenantName.isNotEmpty()) { "Tenant name is required." }
+
+            val datePattern = Regex("^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
+            val agrDate = agreement.agreementDate.trim().takeIf { datePattern.matches(it) }
+                ?: com.example.util.FormatUtils.todayIso()
+            val startDate = agreement.startDate.trim().takeIf { datePattern.matches(it) } ?: agrDate
+
+            val hasSig = agreement.landlordSignatureBase64.isNotBlank() && agreement.tenantSignatureBase64.isNotBlank()
+            val resolvedStatus = when {
+                agreement.statusEnum == AgreementStatus.EXPIRED -> AgreementStatus.EXPIRED.name
+                hasSig -> AgreementStatus.SIGNED.name
+                agreement.landlordSignatureBase64.isNotBlank() || agreement.tenantSignatureBase64.isNotBlank() ->
+                    AgreementStatus.safeParse(agreement.status).name
+                else -> AgreementStatus.DRAFT.name
+            }
+
+            val common = mapOf(
+                "unitId" to agreement.unitId.trim().take(128),
+                "unitNumber" to unitNumber,
+                "floor" to agreement.floor.trim().take(30),
+                "propertyName" to propertyName,
+                "propertyAddress" to agreement.propertyAddress.trim().take(250),
+                "language" to AgreementLanguage.safeParse(agreement.language).name,
+                "agreementDate" to agrDate,
+                "startDate" to startDate,
+                "endDate" to agreement.endDate.trim().take(20),
+                "durationMonths" to agreement.durationMonths.coerceIn(1L, 120L),
+                "noticeDays" to agreement.noticeDays.coerceIn(0L, 180L),
+                "monthlyRent" to agreement.monthlyRent.coerceIn(0.0, 100_000_000.0),
+                "serviceCharge" to agreement.serviceCharge.coerceIn(0.0, 100_000_000.0),
+                "securityDeposit" to agreement.securityDeposit.coerceIn(0.0, 100_000_000.0),
+                "landlordName" to landlordName,
+                "landlordFather" to agreement.landlordFather.trim().take(100),
+                "landlordPhone" to agreement.landlordPhone.trim().take(40),
+                "landlordNid" to agreement.landlordNid.trim().take(40),
+                "tenantName" to tenantName,
+                "tenantFather" to agreement.tenantFather.trim().take(100),
+                "tenantPhone" to agreement.tenantPhone.trim().take(40),
+                "tenantNid" to agreement.tenantNid.trim().take(40),
+                "tenantOccupation" to agreement.tenantOccupation.trim().take(100),
+                "tenantPermanentAddress" to agreement.tenantPermanentAddress.trim().take(250),
+                "emergencyContact" to agreement.emergencyContact.trim().take(120),
+                "witness1" to agreement.witness1.trim().take(160),
+                "witness2" to agreement.witness2.trim().take(160),
+                "customTerms" to agreement.customTerms.trim().take(1200),
+                "landlordSignatureBase64" to agreement.landlordSignatureBase64.take(120_000),
+                "tenantSignatureBase64" to agreement.tenantSignatureBase64.take(120_000),
+                "landlordSignedAt" to agreement.landlordSignedAt.trim().take(20),
+                "tenantSignedAt" to agreement.tenantSignedAt.trim().take(20),
+                "tenantNidFrontBase64" to agreement.tenantNidFrontBase64.take(250_000),
+                "tenantNidBackBase64" to agreement.tenantNidBackBase64.take(250_000),
+                "status" to resolvedStatus,
+                "updatedAt" to FieldValue.serverTimestamp(),
+            )
+            val docRef = if (agreement.id.isBlank()) agreementsCol(workspaceId).document() else agreementsCol(workspaceId).document(agreement.id)
+            path = docRef.path
+            if (agreement.id.isBlank()) {
+                docRef.set(common + mapOf("userId" to workspaceId, "createdAt" to FieldValue.serverTimestamp())).await()
+            } else {
+                docRef.update(common).await()
+            }
+            Result.success(docRef.id)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, if (agreement.id.isBlank()) OperationType.CREATE else OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun deleteAgreement(workspaceId: String, agreementId: String): Result<Unit> {
+        val path = "users/$workspaceId/agreements/$agreementId"
+        return try {
+            requireSignedInUserId()
+            require(agreementId.isNotBlank()) { "Agreement ID is required." }
+            agreementsCol(workspaceId).document(agreementId).delete().await()
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e

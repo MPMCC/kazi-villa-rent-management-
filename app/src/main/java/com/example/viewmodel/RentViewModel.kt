@@ -12,6 +12,7 @@ import com.example.data.MaintenanceStatus
 import com.example.data.PaymentMethod
 import com.example.data.ReminderLog
 import com.example.data.ReminderType
+import com.example.data.RentAgreement
 import com.example.data.RentBill
 import com.example.data.RentRepository
 import com.example.data.RentalUnit
@@ -186,6 +187,11 @@ class RentViewModel(
         _activeWorkspaceId.flatMapLatest { wsId ->
             repository.observeReminders(wsId)
         }.toSafeUiState("reminders", "Failed to load reminder logs.")
+
+    val agreementsState: StateFlow<UiState<List<RentAgreement>>> =
+        _activeWorkspaceId.flatMapLatest { wsId ->
+            repository.observeAgreements(wsId)
+        }.toSafeUiState("agreements", "Failed to load agreements.")
 
     val summaryState: StateFlow<DashboardSummary> = combine(
         _selectedMonth,
@@ -561,6 +567,31 @@ class RentViewModel(
     fun deleteReminderLog(id: String) {
         viewModelScope.launch {
             repository.deleteReminderLog(_activeWorkspaceId.value, id)
+        }
+    }
+
+    fun saveAgreement(agreement: RentAgreement, onSuccess: (String) -> Unit = {}) {
+        viewModelScope.launch {
+            _isBusy.value = true
+            val result = repository.saveAgreement(_activeWorkspaceId.value, agreement)
+            _isBusy.value = false
+            result.onSuccess { id ->
+                _messages.tryEmit(if (agreement.id.isBlank()) "Agreement saved." else "Agreement updated.")
+                onSuccess(id)
+            }.onFailure { err ->
+                _messages.tryEmit(err.unwrapFirestoreMessage("Could not save agreement."))
+            }
+        }
+    }
+
+    fun deleteAgreement(agreementId: String) {
+        viewModelScope.launch {
+            val result = repository.deleteAgreement(_activeWorkspaceId.value, agreementId)
+            result.onSuccess {
+                _messages.tryEmit("Agreement removed.")
+            }.onFailure { err ->
+                _messages.tryEmit(err.unwrapFirestoreMessage("Could not delete agreement."))
+            }
         }
     }
 

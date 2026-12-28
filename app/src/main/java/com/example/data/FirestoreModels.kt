@@ -107,6 +107,27 @@ enum class ReminderType(val label: String) {
     }
 }
 
+enum class AgreementLanguage(val label: String) {
+    BN("বাংলা"),
+    EN("English");
+
+    companion object {
+        fun safeParse(raw: String?): AgreementLanguage =
+            entries.firstOrNull { it.name == raw } ?: BN
+    }
+}
+
+enum class AgreementStatus(val label: String) {
+    DRAFT("Draft"),
+    SIGNED("Signed"),
+    EXPIRED("Expired");
+
+    companion object {
+        fun safeParse(raw: String?): AgreementStatus =
+            entries.firstOrNull { it.name == raw } ?: DRAFT
+    }
+}
+
 val INCOME_CATEGORIES = listOf(
     "Rent",
     "Service Charge",
@@ -302,3 +323,52 @@ data class WorkspaceInvite(
     val role: String = "MANAGER",
     @ServerTimestamp val createdAt: Timestamp? = null,
 )
+
+@Keep
+@IgnoreExtraProperties
+data class RentAgreement(
+    @DocumentId val id: String = "",
+    val userId: String = "",
+    val unitId: String = "",
+    val unitNumber: String = "",
+    val floor: String = "",
+    val propertyName: String = "Kazi Villa",
+    val propertyAddress: String = "",
+    val language: String = AgreementLanguage.BN.name,
+    val agreementDate: String = "",
+    val startDate: String = "",
+    val endDate: String = "",
+    val durationMonths: Long = 11L,
+    val noticeDays: Long = 30L,
+    val monthlyRent: Double = 0.0,
+    val serviceCharge: Double = 0.0,
+    val securityDeposit: Double = 0.0,
+    val landlordName: String = "",
+    val landlordFather: String = "",
+    val landlordPhone: String = "",
+    val landlordNid: String = "",
+    val tenantName: String = "",
+    val tenantFather: String = "",
+    val tenantPhone: String = "",
+    val tenantNid: String = "",
+    val tenantOccupation: String = "",
+    val tenantPermanentAddress: String = "",
+    val emergencyContact: String = "",
+    val witness1: String = "",
+    val witness2: String = "",
+    val customTerms: String = "",
+    val landlordSignatureBase64: String = "",
+    val tenantSignatureBase64: String = "",
+    val landlordSignedAt: String = "",
+    val tenantSignedAt: String = "",
+    val tenantNidFrontBase64: String = "",
+    val tenantNidBackBase64: String = "",
+    val status: String = AgreementStatus.DRAFT.name,
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null,
+) {
+    val languageEnum: AgreementLanguage get() = AgreementLanguage.safeParse(language)
+    val statusEnum: AgreementStatus get() = AgreementStatus.safeParse(status)
+    val isFullySigned: Boolean get() = landlordSignatureBase64.isNotBlank() && tenantSignatureBase64.isNotBlank()
+    val hasNidBothSides: Boolean get() = tenantNidFrontBase64.isNotBlank() && tenantNidBackBase64.isNotBlank()
+}

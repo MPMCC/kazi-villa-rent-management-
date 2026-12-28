@@ -195,6 +195,47 @@ service cloud.firestore {
         && isValidTimestamp(data.createdAt);
     }
 
+    function isValidRentAgreement(data, userId) {
+      return data.userId == userId
+        && data.unitNumber is string && data.unitNumber.size() >= 1 && data.unitNumber.size() <= 40
+        && data.propertyName is string && data.propertyName.size() >= 1 && data.propertyName.size() <= 100
+        && data.language in ['BN', 'EN']
+        && data.agreementDate is string && data.agreementDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.startDate is string && data.startDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.durationMonths is int && data.durationMonths >= 1 && data.durationMonths <= 120
+        && data.noticeDays is int && data.noticeDays >= 0 && data.noticeDays <= 180
+        && isNonNegNumber(data.monthlyRent)
+        && isNonNegNumber(data.serviceCharge)
+        && isNonNegNumber(data.securityDeposit)
+        && data.landlordName is string && data.landlordName.size() >= 1 && data.landlordName.size() <= 100
+        && data.tenantName is string && data.tenantName.size() >= 1 && data.tenantName.size() <= 100
+        && data.status in ['DRAFT', 'SIGNED', 'EXPIRED']
+        && isOptString(data, 'unitId', 128)
+        && isOptString(data, 'floor', 30)
+        && isOptString(data, 'propertyAddress', 250)
+        && isOptString(data, 'endDate', 20)
+        && isOptString(data, 'landlordFather', 100)
+        && isOptString(data, 'landlordPhone', 40)
+        && isOptString(data, 'landlordNid', 40)
+        && isOptString(data, 'tenantFather', 100)
+        && isOptString(data, 'tenantPhone', 40)
+        && isOptString(data, 'tenantNid', 40)
+        && isOptString(data, 'tenantOccupation', 100)
+        && isOptString(data, 'tenantPermanentAddress', 250)
+        && isOptString(data, 'emergencyContact', 120)
+        && isOptString(data, 'witness1', 160)
+        && isOptString(data, 'witness2', 160)
+        && isOptString(data, 'customTerms', 1200)
+        && isOptString(data, 'landlordSignatureBase64', 120000)
+        && isOptString(data, 'tenantSignatureBase64', 120000)
+        && isOptString(data, 'landlordSignedAt', 20)
+        && isOptString(data, 'tenantSignedAt', 20)
+        && isOptString(data, 'tenantNidFrontBase64', 250000)
+        && isOptString(data, 'tenantNidBackBase64', 250000)
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
     // --- Shared Access Invites ---
     match /workspace_invites/{inviteId} {
       allow get: if isSignedIn()
@@ -417,6 +458,49 @@ service cloud.firestore {
 
         allow update: if false;
         allow delete: if canAccessWorkspace(userId) && isValidId(reminderId);
+      }
+
+      // House Rent Agreements subcollection (Bilingual BN/EN, Signatures & NID copies)
+      match /agreements/{agreementId} {
+        allow list: if canAccessWorkspace(userId);
+        allow get: if canAccessWorkspace(userId) && isValidId(agreementId);
+
+        allow create: if canAccessWorkspace(userId)
+          && isValidId(agreementId)
+          && isValidRentAgreement(incoming(), userId)
+          && incoming().keys().hasAll([
+            'userId', 'unitNumber', 'propertyName', 'language', 'agreementDate', 'startDate',
+            'durationMonths', 'noticeDays', 'monthlyRent', 'serviceCharge', 'securityDeposit',
+            'landlordName', 'tenantName', 'status', 'createdAt', 'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'userId', 'unitId', 'unitNumber', 'floor', 'propertyName', 'propertyAddress',
+            'language', 'agreementDate', 'startDate', 'endDate', 'durationMonths', 'noticeDays',
+            'monthlyRent', 'serviceCharge', 'securityDeposit', 'landlordName', 'landlordFather',
+            'landlordPhone', 'landlordNid', 'tenantName', 'tenantFather', 'tenantPhone',
+            'tenantNid', 'tenantOccupation', 'tenantPermanentAddress', 'emergencyContact',
+            'witness1', 'witness2', 'customTerms', 'landlordSignatureBase64',
+            'tenantSignatureBase64', 'landlordSignedAt', 'tenantSignedAt',
+            'tenantNidFrontBase64', 'tenantNidBackBase64', 'status', 'createdAt', 'updatedAt'
+          ]);
+
+        allow update: if canAccessWorkspace(userId)
+          && isValidId(agreementId)
+          && isValidRentAgreement(incoming(), userId)
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'unitId', 'unitNumber', 'floor', 'propertyName', 'propertyAddress',
+            'language', 'agreementDate', 'startDate', 'endDate', 'durationMonths', 'noticeDays',
+            'monthlyRent', 'serviceCharge', 'securityDeposit', 'landlordName', 'landlordFather',
+            'landlordPhone', 'landlordNid', 'tenantName', 'tenantFather', 'tenantPhone',
+            'tenantNid', 'tenantOccupation', 'tenantPermanentAddress', 'emergencyContact',
+            'witness1', 'witness2', 'customTerms', 'landlordSignatureBase64',
+            'tenantSignatureBase64', 'landlordSignedAt', 'tenantSignedAt',
+            'tenantNidFrontBase64', 'tenantNidBackBase64', 'status', 'updatedAt'
+          ]);
+
+        allow delete: if canAccessWorkspace(userId) && isValidId(agreementId);
       }
     }
   }

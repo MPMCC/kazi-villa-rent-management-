@@ -160,6 +160,56 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["ownerId", "ownerName", "memberEmail", "role", "createdAt"]
+    },
+    "RentAgreement": {
+      "title": "RentAgreement",
+      "description": "Bilingual (Bangla & English) house rent agreement with embedded digital signatures and Tenant NID card images.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "unitId": { "type": "string" },
+        "unitNumber": { "type": "string" },
+        "floor": { "type": "string" },
+        "propertyName": { "type": "string" },
+        "propertyAddress": { "type": "string" },
+        "language": { "type": "string", "enum": ["BN", "EN"] },
+        "agreementDate": { "type": "string" },
+        "startDate": { "type": "string" },
+        "endDate": { "type": "string" },
+        "durationMonths": { "type": "integer" },
+        "noticeDays": { "type": "integer" },
+        "monthlyRent": { "type": "number" },
+        "serviceCharge": { "type": "number" },
+        "securityDeposit": { "type": "number" },
+        "landlordName": { "type": "string" },
+        "landlordFather": { "type": "string" },
+        "landlordPhone": { "type": "string" },
+        "landlordNid": { "type": "string" },
+        "tenantName": { "type": "string" },
+        "tenantFather": { "type": "string" },
+        "tenantPhone": { "type": "string" },
+        "tenantNid": { "type": "string" },
+        "tenantOccupation": { "type": "string" },
+        "tenantPermanentAddress": { "type": "string" },
+        "emergencyContact": { "type": "string" },
+        "witness1": { "type": "string" },
+        "witness2": { "type": "string" },
+        "customTerms": { "type": "string" },
+        "landlordSignatureBase64": { "type": "string" },
+        "tenantSignatureBase64": { "type": "string" },
+        "landlordSignedAt": { "type": "string" },
+        "tenantSignedAt": { "type": "string" },
+        "tenantNidFrontBase64": { "type": "string" },
+        "tenantNidBackBase64": { "type": "string" },
+        "status": { "type": "string", "enum": ["DRAFT", "SIGNED", "EXPIRED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "unitNumber", "propertyName", "language", "agreementDate", "startDate",
+        "durationMonths", "noticeDays", "monthlyRent", "serviceCharge", "securityDeposit",
+        "landlordName", "tenantName", "status", "createdAt", "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -186,6 +236,10 @@
     "/users/{userId}/reminders/{reminderId}": {
       "schema": { "$ref": "#/entities/ReminderLog" },
       "description": "WhatsApp, Imo, and system notification history."
+    },
+    "/users/{userId}/agreements/{agreementId}": {
+      "schema": { "$ref": "#/entities/RentAgreement" },
+      "description": "Signed and draft house rent agreements with NID card copies in Bangla and English."
     },
     "/workspace_invites/{inviteId}": {
       "schema": { "$ref": "#/entities/WorkspaceInvite" },

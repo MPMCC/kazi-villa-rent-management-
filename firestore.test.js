@@ -410,3 +410,95 @@ test("Shared workspace invites allow verified collaborator access and enforce in
   await assertFails(bobDb.collection("users").doc(ALICE_UID).get());
   await assertFails(bobDb.collection("users").doc(ALICE_UID).collection("units").get());
 });
+
+test("House rent agreements validate bilingual schema, NID/signature fields, and shared collaborator access", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID, {
+    email: "alice@example.com",
+    email_verified: true,
+  }).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID, {
+    email: "bob@example.com",
+    email_verified: true,
+  }).firestore();
+  const eveDb = testEnv.authenticatedContext("eve_intruder", {
+    email: "eve@example.com",
+    email_verified: true,
+  }).firestore();
+
+  const created = pastDate(8000);
+  await assertSucceeds(
+    aliceDb.collection("workspace_invites").doc(`${ALICE_UID}_bob@example.com`).set({
+      ownerId: ALICE_UID,
+      ownerName: "Kazi Villa",
+      ownerEmail: "alice@example.com",
+      memberEmail: "bob@example.com",
+      role: "MANAGER",
+      createdAt: created,
+    })
+  );
+
+  // Alice creates a Bangla rent agreement with signatures and NID payloads
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("agreements").doc("agr_2a").set({
+      userId: ALICE_UID,
+      unitId: "unit_2a",
+      unitNumber: "Flat 2A",
+      floor: "2nd",
+      propertyName: "Kazi Villa",
+      propertyAddress: "Dhaka, Bangladesh",
+      language: "BN",
+      agreementDate: "2026-12-28",
+      startDate: "2027-01-01",
+      endDate: "2027-11-30",
+      durationMonths: 11,
+      noticeDays: 30,
+      monthlyRent: 18000,
+      serviceCharge: 1500,
+      securityDeposit: 36000,
+      landlordName: "Mahadi Hasan",
+      landlordPhone: "+8801700000000",
+      tenantName: "Karim Uddin",
+      tenantNid: "1990123456789",
+      tenantSignatureBase64: "data:image/png;base64,iVBORw0KGgo=",
+      tenantNidFrontBase64: "data:image/jpeg;base64,/9j/4AAQ",
+      tenantNidBackBase64: "data:image/jpeg;base64,/9j/4AAQ",
+      status: "SIGNED",
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
+  // Invalid language is rejected
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("agreements").doc("agr_bad").set({
+      userId: ALICE_UID,
+      unitNumber: "Flat 2B",
+      propertyName: "Kazi Villa",
+      language: "FR",
+      agreementDate: "2026-12-28",
+      startDate: "2027-01-01",
+      durationMonths: 11,
+      noticeDays: 30,
+      monthlyRent: 18000,
+      serviceCharge: 0,
+      securityDeposit: 36000,
+      landlordName: "Mahadi Hasan",
+      tenantName: "Rahim",
+      status: "DRAFT",
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
+  // Shared collaborator Bob can read and update the agreement; Eve is denied
+  await assertSucceeds(bobDb.collection("users").doc(ALICE_UID).collection("agreements").get());
+  await assertSucceeds(
+    bobDb.collection("users").doc(ALICE_UID).collection("agreements").doc("agr_2a").update({
+      landlordSignatureBase64: "data:image/png;base64,iVBORw0KGgo=",
+      landlordSignedAt: "2026-12-28",
+      updatedAt: pastDate(1000),
+    })
+  );
+  await assertFails(eveDb.collection("users").doc(ALICE_UID).collection("agreements").get());
+});
+

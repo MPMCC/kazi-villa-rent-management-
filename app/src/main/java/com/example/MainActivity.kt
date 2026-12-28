@@ -17,11 +17,13 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Apartment
+import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Apartment
+import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.ReceiptLong
@@ -51,6 +53,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
@@ -65,6 +68,7 @@ import com.example.notifications.ReminderScheduler
 import com.example.ui.auth.AuthScreen
 import com.example.ui.auth.signOutUser
 import com.example.ui.components.EmptyStatePanel
+import com.example.ui.screens.AgreementsScreen
 import com.example.ui.screens.BillsScreen
 import com.example.ui.screens.FinancesScreen
 import com.example.ui.screens.OverviewScreen
@@ -125,6 +129,7 @@ private enum class AppTab(
     UNITS(Icons.Rounded.Apartment, Icons.Outlined.Apartment, "nav_units"),
     FINANCES(Icons.Rounded.AccountBalanceWallet, Icons.Outlined.AccountBalanceWallet, "nav_finances"),
     BILLS(Icons.Rounded.ReceiptLong, Icons.Outlined.ReceiptLong, "nav_bills"),
+    AGREEMENTS(Icons.Rounded.Description, Icons.Outlined.Description, "nav_agreements"),
     REMINDERS(Icons.Rounded.NotificationsActive, Icons.Outlined.Notifications, "nav_reminders"),
 }
 
@@ -133,6 +138,7 @@ private fun AppTab.label(s: AppStrings): String = when (this) {
     AppTab.UNITS -> s.navUnits
     AppTab.FINANCES -> s.navFinances
     AppTab.BILLS -> s.navBills
+    AppTab.AGREEMENTS -> s.navAgreements
     AppTab.REMINDERS -> s.navAlerts
 }
 
@@ -200,6 +206,7 @@ private fun AuthenticatedShell(
     val txUi by viewModel.transactionsState.collectAsStateWithLifecycle()
     val mntUi by viewModel.maintenanceState.collectAsStateWithLifecycle()
     val remUi by viewModel.remindersState.collectAsStateWithLifecycle()
+    val agreementsUi by viewModel.agreementsState.collectAsStateWithLifecycle()
     val summary by viewModel.summaryState.collectAsStateWithLifecycle()
     val selectedMonth by viewModel.selectedMonth.collectAsStateWithLifecycle()
     val activeWorkspaceId by viewModel.activeWorkspaceId.collectAsStateWithLifecycle()
@@ -227,6 +234,7 @@ private fun AuthenticatedShell(
     val transactions = (txUi as? UiState.Success)?.data.orEmpty()
     val maintenance = (mntUi as? UiState.Success)?.data.orEmpty()
     val reminders = (remUi as? UiState.Success)?.data.orEmpty()
+    val agreements = (agreementsUi as? UiState.Success)?.data.orEmpty()
 
     // Full-screen Unit Profile Detail overlay
     val selectedUnit = selectedUnitId?.let { id -> units.firstOrNull { it.id == id } }
@@ -290,7 +298,15 @@ private fun AuthenticatedShell(
                                         contentDescription = label,
                                     )
                                 },
-                                label = { Text(label, maxLines = 1) },
+                                label = {
+                                    Text(
+                                        text = label,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis,
+                                        style = MaterialTheme.typography.labelSmall,
+                                    )
+                                },
                                 modifier = Modifier.testTag(tab.tag),
                             )
                         }
@@ -431,6 +447,15 @@ private fun AuthenticatedShell(
                                             messageBody = body,
                                         )
                                     },
+                                )
+
+                                AppTab.AGREEMENTS -> AgreementsScreen(
+                                    agreements = agreements,
+                                    units = units,
+                                    profile = profile,
+                                    isBusy = isBusy,
+                                    onSaveAgreement = { agr, done -> viewModel.saveAgreement(agr) { done() } },
+                                    onDeleteAgreement = { viewModel.deleteAgreement(it) },
                                 )
 
                                 AppTab.REMINDERS -> RemindersScreen(
