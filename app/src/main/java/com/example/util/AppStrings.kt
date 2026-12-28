@@ -42,938 +42,938 @@ object WorkspacePreferences {
     }
 }
 
-data class AppStrings(
+interface AppStrings {
     // Brand & Auth
-    val appTitle: String,
-    val brandTagline: String,
-    val authTitle: String,
-    val authSubtitle: String,
-    val signInGoogle: String,
-    val signingIn: String,
-    val signOut: String,
-    val authFooterNote: String,
-    val featPdfTitle: String,
-    val featPdfDesc: String,
-    val featFinanceTitle: String,
-    val featFinanceDesc: String,
-    val featAlertsTitle: String,
-    val featAlertsDesc: String,
-    val featUnitsTitle: String,
-    val featUnitsDesc: String,
+    val appTitle: String
+    val brandTagline: String
+    val authTitle: String
+    val authSubtitle: String
+    val signInGoogle: String
+    val signingIn: String
+    val signOut: String
+    val authFooterNote: String
+    val featPdfTitle: String
+    val featPdfDesc: String
+    val featFinanceTitle: String
+    val featFinanceDesc: String
+    val featAlertsTitle: String
+    val featAlertsDesc: String
+    val featUnitsTitle: String
+    val featUnitsDesc: String
 
     // Navigation
-    val navOverview: String,
-    val navUnits: String,
-    val navFinances: String,
-    val navBills: String,
-    val navAgreements: String,
-    val navAlerts: String,
+    val navOverview: String
+    val navUnits: String
+    val navFinances: String
+    val navBills: String
+    val navAgreements: String
+    val navAlerts: String
 
     // Common
-    val cancel: String,
-    val save: String,
-    val delete: String,
-    val close: String,
-    val edit: String,
-    val all: String,
-    val viewAll: String,
-    val languageLabel: String,
-    val settingsTitle: String,
-    val loadingErrorTitle: String,
+    val cancel: String
+    val save: String
+    val delete: String
+    val close: String
+    val edit: String
+    val all: String
+    val viewAll: String
+    val languageLabel: String
+    val settingsTitle: String
+    val loadingErrorTitle: String
 
     // Status labels
-    val statusOccupied: String,
-    val statusVacant: String,
-    val statusPaid: String,
-    val statusPending: String,
-    val statusPartial: String,
-    val statusOverdue: String,
-    val statusOpen: String,
-    val statusInProgress: String,
-    val statusResolved: String,
-    val priorityLow: String,
-    val priorityMedium: String,
-    val priorityHigh: String,
-    val priorityUrgent: String,
-    val payBank: String,
-    val payCash: String,
-    val payMobile: String,
-    val payCheck: String,
+    val statusOccupied: String
+    val statusVacant: String
+    val statusPaid: String
+    val statusPending: String
+    val statusPartial: String
+    val statusOverdue: String
+    val statusOpen: String
+    val statusInProgress: String
+    val statusResolved: String
+    val priorityLow: String
+    val priorityMedium: String
+    val priorityHigh: String
+    val priorityUrgent: String
+    val payBank: String
+    val payCash: String
+    val payMobile: String
+    val payCheck: String
 
     // Overview
-    val portfolioOverview: String,
-    val occupiedSuffix: String,
-    val overdueSuffix: String,
-    val rentCollectionProgress: String,
-    val billedText: (String, String) -> String,
-    val collectedRent: String,
-    val pendingDue: String,
-    val overdueCountText: (Int) -> String,
-    val netCashFlow: String,
-    val expenseShort: (String) -> String,
-    val maintenance: String,
-    val openRequests: String,
-    val quickAddUnit: String,
-    val quickPdfBills: String,
-    val quickLedger: String,
-    val quickAlerts: String,
-    val dueAndOverdueBills: String,
-    val activeMaintenance: String,
-    val emptyFirstUnitTitle: String,
-    val emptyFirstUnitDesc: String,
-    val addFirstUnit: String,
-    val dueLabel: (String) -> String,
-    val reportedLabel: (String) -> String,
+    val portfolioOverview: String
+    val occupiedSuffix: String
+    val overdueSuffix: String
+    val rentCollectionProgress: String
+    val billedText: (String, String) -> String
+    val collectedRent: String
+    val pendingDue: String
+    val overdueCountText: (Int) -> String
+    val netCashFlow: String
+    val expenseShort: (String) -> String
+    val maintenance: String
+    val openRequests: String
+    val quickAddUnit: String
+    val quickPdfBills: String
+    val quickLedger: String
+    val quickAlerts: String
+    val dueAndOverdueBills: String
+    val activeMaintenance: String
+    val emptyFirstUnitTitle: String
+    val emptyFirstUnitDesc: String
+    val addFirstUnit: String
+    val dueLabel: (String) -> String
+    val reportedLabel: (String) -> String
 
     // Units
-    val unitProfilesTitle: String,
-    val unitCountsSummary: (Int, Int, Int) -> String,
-    val searchUnitsHint: String,
-    val noUnitsTitle: String,
-    val noUnitsMatchTitle: String,
-    val noUnitsDesc: String,
-    val noUnitsMatchDesc: String,
-    val addUnit: String,
-    val editUnitProfile: String,
-    val dueDayLabel: (Long) -> String,
-    val floorLabel: (String) -> String,
-    val saveUnit: String,
-    val unitNumberLabel: String,
-    val floorFieldLabel: String,
-    val buildingFieldLabel: String,
-    val layoutFieldLabel: String,
-    val monthlyRentLabel: String,
-    val serviceFeeLabel: String,
-    val securityDepositLabel: String,
-    val dueDayFieldLabel: String,
-    val tenantInfoHeader: String,
-    val tenantNameLabel: String,
-    val tenantPhoneLabel: String,
-    val tenantEmailLabel: String,
-    val leaseStartLabel: String,
-    val leaseEndLabel: String,
-    val emergencyContactLabel: String,
-    val unitNotesLabel: String,
-    val perMonthSuffix: String,
-    val deleteUnitConfirmTitle: (String) -> String,
-    val deleteUnitConfirmMsg: String,
+    val unitProfilesTitle: String
+    val unitCountsSummary: (Int, Int, Int) -> String
+    val searchUnitsHint: String
+    val noUnitsTitle: String
+    val noUnitsMatchTitle: String
+    val noUnitsDesc: String
+    val noUnitsMatchDesc: String
+    val addUnit: String
+    val editUnitProfile: String
+    val dueDayLabel: (Long) -> String
+    val floorLabel: (String) -> String
+    val saveUnit: String
+    val unitNumberLabel: String
+    val floorFieldLabel: String
+    val buildingFieldLabel: String
+    val layoutFieldLabel: String
+    val monthlyRentLabel: String
+    val serviceFeeLabel: String
+    val securityDepositLabel: String
+    val dueDayFieldLabel: String
+    val tenantInfoHeader: String
+    val tenantNameLabel: String
+    val tenantPhoneLabel: String
+    val tenantEmailLabel: String
+    val leaseStartLabel: String
+    val leaseEndLabel: String
+    val emergencyContactLabel: String
+    val unitNotesLabel: String
+    val perMonthSuffix: String
+    val deleteUnitConfirmTitle: (String) -> String
+    val deleteUnitConfirmMsg: String
 
     // Unit Detail
-    val tabOverview: String,
-    val tabBills: String,
-    val tabRepairs: String,
-    val tabAlerts: String,
-    val leaseTermsTitle: String,
-    val tenantDetailsTitle: String,
-    val monthlyRentRow: String,
-    val serviceChargeRow: String,
-    val depositRow: String,
-    val dueDayRow: String,
-    val floorLayoutRow: String,
-    val leasePeriodRow: String,
-    val fullNameRow: String,
-    val phoneRow: String,
-    val emailRow: String,
-    val emergencyRow: String,
-    val notesTitle: String,
-    val dueDayOfMonthValue: (Long) -> String,
-    val noBillsUnitTitle: String,
-    val noBillsUnitDesc: String,
-    val createMonthlyBill: String,
-    val noRepairsTitle: String,
-    val noRepairsDesc: String,
-    val logRepairTicket: String,
-    val noRemindersUnitTitle: String,
-    val noRemindersUnitDesc: String,
-    val logMaintenanceTitle: String,
-    val updateTicketTitle: String,
-    val issueTitleLabel: String,
-    val descriptionLabel: String,
-    val priorityLabel: String,
-    val statusLabel: String,
-    val estCostLabel: String,
-    val actualCostLabel: String,
-    val vendorLabel: String,
-    val logExpenseCheckbox: String,
-    val saveTicket: String,
+    val tabOverview: String
+    val tabBills: String
+    val tabRepairs: String
+    val tabAlerts: String
+    val leaseTermsTitle: String
+    val tenantDetailsTitle: String
+    val monthlyRentRow: String
+    val serviceChargeRow: String
+    val depositRow: String
+    val dueDayRow: String
+    val floorLayoutRow: String
+    val leasePeriodRow: String
+    val fullNameRow: String
+    val phoneRow: String
+    val emailRow: String
+    val emergencyRow: String
+    val notesTitle: String
+    val dueDayOfMonthValue: (Long) -> String
+    val noBillsUnitTitle: String
+    val noBillsUnitDesc: String
+    val createMonthlyBill: String
+    val noRepairsTitle: String
+    val noRepairsDesc: String
+    val logRepairTicket: String
+    val noRemindersUnitTitle: String
+    val noRemindersUnitDesc: String
+    val logMaintenanceTitle: String
+    val updateTicketTitle: String
+    val issueTitleLabel: String
+    val descriptionLabel: String
+    val priorityLabel: String
+    val statusLabel: String
+    val estCostLabel: String
+    val actualCostLabel: String
+    val vendorLabel: String
+    val logExpenseCheckbox: String
+    val saveTicket: String
 
     // Bills
-    val pdfBillingTitle: String,
-    val pdfBillingSubtitle: String,
-    val autoBill: String,
-    val noBillsMonthTitle: (String) -> String,
-    val noBillsMonthDesc: String,
-    val noBillsNoUnitsDesc: String,
-    val generateMonthlyBills: String,
-    val rentCol: String,
-    val chargesCol: String,
-    val balanceCol: String,
-    val pdfBtn: String,
-    val payBtn: String,
-    val createBillTitle: String,
-    val rentalUnitField: String,
-    val baseRentField: String,
-    val utilitiesField: String,
-    val otherChargesField: String,
-    val arrearsField: String,
-    val discountField: String,
-    val dueDateField: String,
-    val invoiceNotesField: String,
-    val computedTotalLabel: (String) -> String,
-    val createBillBtn: String,
-    val recordPaymentTitle: (String) -> String,
-    val balanceDueText: (String) -> String,
-    val amountReceivedLabel: String,
-    val paymentDateLabel: String,
-    val alsoAddToLedger: String,
-    val confirmPaymentBtn: String,
-    val deleteBillTitle: (String) -> String,
-    val deleteBillMsg: (String) -> String,
+    val pdfBillingTitle: String
+    val pdfBillingSubtitle: String
+    val autoBill: String
+    val noBillsMonthTitle: (String) -> String
+    val noBillsMonthDesc: String
+    val noBillsNoUnitsDesc: String
+    val generateMonthlyBills: String
+    val rentCol: String
+    val chargesCol: String
+    val balanceCol: String
+    val pdfBtn: String
+    val payBtn: String
+    val createBillTitle: String
+    val rentalUnitField: String
+    val baseRentField: String
+    val utilitiesField: String
+    val otherChargesField: String
+    val arrearsField: String
+    val discountField: String
+    val dueDateField: String
+    val invoiceNotesField: String
+    val computedTotalLabel: (String) -> String
+    val createBillBtn: String
+    val recordPaymentTitle: (String) -> String
+    val balanceDueText: (String) -> String
+    val amountReceivedLabel: String
+    val paymentDateLabel: String
+    val alsoAddToLedger: String
+    val confirmPaymentBtn: String
+    val deleteBillTitle: (String) -> String
+    val deleteBillMsg: (String) -> String
 
     // Finances
-    val financialLedgerTitle: String,
-    val financialLedgerSubtitle: String,
-    val netOperatingIncome: String,
-    val incomeLabel: String,
-    val expensesLabel: String,
-    val cashFlowTitle: String,
-    val peakLabel: (String) -> String,
-    val expenseBreakdownTitle: String,
-    val noExpensesMonth: String,
-    val noLedgerTitle: (String) -> String,
-    val noLedgerDesc: String,
-    val recordTransaction: String,
-    val editTransaction: String,
-    val categoryField: String,
-    val titleField: String,
-    val amountField: String,
-    val dateField: String,
-    val linkedUnitField: String,
-    val generalProperty: String,
-    val saveEntryBtn: String,
-    val deleteEntryTitle: String,
-    val deleteEntryMsg: (String, String) -> String,
-    val billCycleRuleBanner: (String, String) -> String,
-    val autoBillLockedBanner: (String) -> String,
-    val monthlyStatementPdfBtn: String,
-    val monthlyStatementReadyTitle: (String) -> String,
-    val openPrintPdfBtn: String,
-    val shareOtherBtn: String,
-    val dueDateNextMonthHint: (String) -> String,
+    val financialLedgerTitle: String
+    val financialLedgerSubtitle: String
+    val netOperatingIncome: String
+    val incomeLabel: String
+    val expensesLabel: String
+    val cashFlowTitle: String
+    val peakLabel: (String) -> String
+    val expenseBreakdownTitle: String
+    val noExpensesMonth: String
+    val noLedgerTitle: (String) -> String
+    val noLedgerDesc: String
+    val recordTransaction: String
+    val editTransaction: String
+    val categoryField: String
+    val titleField: String
+    val amountField: String
+    val dateField: String
+    val linkedUnitField: String
+    val generalProperty: String
+    val saveEntryBtn: String
+    val deleteEntryTitle: String
+    val deleteEntryMsg: (String, String) -> String
+    val billCycleRuleBanner: (String, String) -> String
+    val autoBillLockedBanner: (String) -> String
+    val monthlyStatementPdfBtn: String
+    val monthlyStatementReadyTitle: (String) -> String
+    val openPrintPdfBtn: String
+    val shareOtherBtn: String
+    val dueDateNextMonthHint: (String) -> String
 
     // Reminders & Settings
-    val remindersTitle: String,
-    val remindersSubtitle: String,
-    val monthlyAutoReminder: String,
-    val paused: String,
-    val scheduleDayText: (Long, String) -> String,
-    val dayShortLabel: String,
-    val bothLabel: String,
-    val templatesBtn: String,
-    val saveScheduleBtn: String,
-    val dispatchQueueTitle: (String) -> String,
-    val allCaughtUpTitle: String,
-    val allCaughtUpDesc: String,
-    val whatsAppBtn: String,
-    val imoBtn: String,
-    val dueChip: String,
-    val recentHistoryTitle: String,
-    val noHistoryHint: String,
-    val templatesModalTitle: String,
-    val templatePlaceholdersHint: String,
-    val tplDueLabel: String,
-    val tplOverdueLabel: String,
-    val tplReceiptLabel: String,
-    val saveTemplatesBtn: String,
-    val propertyNameLabel: String,
-    val ownerManagerLabel: String,
-    val currencyLabel: String,
-    val contactPhoneLabel: String,
-    val contactEmailLabel: String,
-    val propertyAddressLabel: String,
-    val paymentInstructionsLabel: String,
+    val remindersTitle: String
+    val remindersSubtitle: String
+    val monthlyAutoReminder: String
+    val paused: String
+    val scheduleDayText: (Long, String) -> String
+    val dayShortLabel: String
+    val bothLabel: String
+    val templatesBtn: String
+    val saveScheduleBtn: String
+    val dispatchQueueTitle: (String) -> String
+    val allCaughtUpTitle: String
+    val allCaughtUpDesc: String
+    val whatsAppBtn: String
+    val imoBtn: String
+    val dueChip: String
+    val recentHistoryTitle: String
+    val noHistoryHint: String
+    val templatesModalTitle: String
+    val templatePlaceholdersHint: String
+    val tplDueLabel: String
+    val tplOverdueLabel: String
+    val tplReceiptLabel: String
+    val saveTemplatesBtn: String
+    val propertyNameLabel: String
+    val ownerManagerLabel: String
+    val currencyLabel: String
+    val contactPhoneLabel: String
+    val contactEmailLabel: String
+    val propertyAddressLabel: String
+    val paymentInstructionsLabel: String
 
     // Shared Access
-    val sharedAccessTitle: String,
-    val sharedAccessBtn: String,
-    val sharedAccessHint: String,
-    val sharedWorkspacesHeader: String,
-    val ownWorkspaceTitle: String,
-    val switchWorkspaceBtn: String,
-    val activeWorkspaceBadge: String,
-    val sharedMembersHeader: String,
-    val addMemberEmailLabel: String,
-    val addMemberBtn: String,
-    val noSharedMembersHint: String,
-    val revokeAccessBtn: String,
-    val leaveWorkspaceBtn: String,
-    val sharedModeBanner: (String) -> String,
-    val switchToMineBtn: String,
+    val sharedAccessTitle: String
+    val sharedAccessBtn: String
+    val sharedAccessHint: String
+    val sharedWorkspacesHeader: String
+    val ownWorkspaceTitle: String
+    val switchWorkspaceBtn: String
+    val activeWorkspaceBadge: String
+    val sharedMembersHeader: String
+    val addMemberEmailLabel: String
+    val addMemberBtn: String
+    val noSharedMembersHint: String
+    val revokeAccessBtn: String
+    val leaveWorkspaceBtn: String
+    val sharedModeBanner: (String) -> String
+    val switchToMineBtn: String
 
     // Agreements
-    val agreementsTitle: String,
-    val agreementsSubtitle: String,
-    val newAgreementBtn: String,
-    val editAgreementTitle: String,
-    val noAgreementsTitle: String,
-    val noAgreementsDesc: String,
-    val agreementLangLabel: String,
-    val statusSigned: String,
-    val statusDraft: String,
-    val signedCountLabel: (Int) -> String,
-    val nidAttachedLabel: String,
-    val nidMissingLabel: String,
-    val viewAgreementBtn: String,
-    val signAndEditBtn: String,
-    val firstPartyHeader: String,
-    val secondPartyHeader: String,
-    val agreementTermsHeader: String,
-    val landlordFatherLabel: String,
-    val landlordNidLabel: String,
-    val tenantFatherLabel: String,
-    val tenantNidLabel: String,
-    val tenantOccupationLabel: String,
-    val tenantPermAddressLabel: String,
-    val agreementDateLabel: String,
-    val startDateLabel: String,
-    val endDateLabel: String,
-    val durationMonthsLabel: String,
-    val noticeDaysLabel: String,
-    val witness1Label: String,
-    val witness2Label: String,
-    val customTermsLabel: String,
-    val nidUploadHeader: String,
-    val nidFrontBtn: String,
-    val nidBackBtn: String,
-    val changePhotoBtn: String,
-    val signaturesHeader: String,
-    val signLandlordBtn: String,
-    val signTenantBtn: String,
-    val reSignBtn: String,
-    val signPadTitle: String,
-    val signPadHint: String,
-    val clearSignBtn: String,
-    val applySignBtn: String,
-    val saveAgreementBtn: String,
-    val exportAgreementPdfBtn: String,
-    val deleteAgreementTitle: (String) -> String,
-    val deleteAgreementMsg: String,
-)
+    val agreementsTitle: String
+    val agreementsSubtitle: String
+    val newAgreementBtn: String
+    val editAgreementTitle: String
+    val noAgreementsTitle: String
+    val noAgreementsDesc: String
+    val agreementLangLabel: String
+    val statusSigned: String
+    val statusDraft: String
+    val signedCountLabel: (Int) -> String
+    val nidAttachedLabel: String
+    val nidMissingLabel: String
+    val viewAgreementBtn: String
+    val signAndEditBtn: String
+    val firstPartyHeader: String
+    val secondPartyHeader: String
+    val agreementTermsHeader: String
+    val landlordFatherLabel: String
+    val landlordNidLabel: String
+    val tenantFatherLabel: String
+    val tenantNidLabel: String
+    val tenantOccupationLabel: String
+    val tenantPermAddressLabel: String
+    val agreementDateLabel: String
+    val startDateLabel: String
+    val endDateLabel: String
+    val durationMonthsLabel: String
+    val noticeDaysLabel: String
+    val witness1Label: String
+    val witness2Label: String
+    val customTermsLabel: String
+    val nidUploadHeader: String
+    val nidFrontBtn: String
+    val nidBackBtn: String
+    val changePhotoBtn: String
+    val signaturesHeader: String
+    val signLandlordBtn: String
+    val signTenantBtn: String
+    val reSignBtn: String
+    val signPadTitle: String
+    val signPadHint: String
+    val clearSignBtn: String
+    val applySignBtn: String
+    val saveAgreementBtn: String
+    val exportAgreementPdfBtn: String
+    val deleteAgreementTitle: (String) -> String
+    val deleteAgreementMsg: String
+}
 
-val EnglishStrings = AppStrings(
-    appTitle = "KAZI VILLA RENT MANAGEMENT",
-    brandTagline = "PROPERTY MANAGEMENT",
-    authTitle = "Kazi Villa Rent Management",
-    authSubtitle = "Manage flats, generate PDF rent bills in Taka (৳), track income & expenses, and send WhatsApp/Imo reminders.",
-    signInGoogle = "Sign in with Google",
-    signingIn = "Signing in...",
-    signOut = "Sign out",
-    authFooterNote = "All records sync securely to your Google account.",
-    featPdfTitle = "PDF Billing (৳)",
-    featPdfDesc = "Generate detailed monthly rent bills in Taka.",
-    featFinanceTitle = "Income & Expenses",
-    featFinanceDesc = "Track rent collection, costs, and net cash flow.",
-    featAlertsTitle = "WhatsApp & Imo Alerts",
-    featAlertsDesc = "Automated monthly reminders with PDF bills.",
-    featUnitsTitle = "Unit Profiles",
-    featUnitsDesc = "Tenant details, payment history, and repairs.",
+object EnglishStrings : AppStrings {
+    override val appTitle = "KAZI VILLA RENT MANAGEMENT"
+    override val brandTagline = "PROPERTY MANAGEMENT"
+    override val authTitle = "Kazi Villa Rent Management"
+    override val authSubtitle = "Manage flats, generate PDF rent bills in Taka (৳), track income & expenses, and send WhatsApp/Imo reminders."
+    override val signInGoogle = "Sign in with Google"
+    override val signingIn = "Signing in..."
+    override val signOut = "Sign out"
+    override val authFooterNote = "All records sync securely to your Google account."
+    override val featPdfTitle = "PDF Billing (৳)"
+    override val featPdfDesc = "Generate detailed monthly rent bills in Taka."
+    override val featFinanceTitle = "Income & Expenses"
+    override val featFinanceDesc = "Track rent collection, costs, and net cash flow."
+    override val featAlertsTitle = "WhatsApp & Imo Alerts"
+    override val featAlertsDesc = "Automated monthly reminders with PDF bills."
+    override val featUnitsTitle = "Unit Profiles"
+    override val featUnitsDesc = "Tenant details, payment history, and repairs."
 
-    navOverview = "Overview",
-    navUnits = "Units",
-    navFinances = "Finances",
-    navBills = "Bills",
-    navAgreements = "Agreement",
-    navAlerts = "Alerts",
+    override val navOverview = "Overview"
+    override val navUnits = "Units"
+    override val navFinances = "Finances"
+    override val navBills = "Bills"
+    override val navAgreements = "Agreement"
+    override val navAlerts = "Alerts"
 
-    cancel = "Cancel",
-    save = "Save",
-    delete = "Delete",
-    close = "Close",
-    edit = "Edit",
-    all = "All",
-    viewAll = "View All",
-    languageLabel = "Language / ভাষা",
-    settingsTitle = "Property & PDF Invoice Settings",
-    loadingErrorTitle = "Connection issue",
+    override val cancel = "Cancel"
+    override val save = "Save"
+    override val delete = "Delete"
+    override val close = "Close"
+    override val edit = "Edit"
+    override val all = "All"
+    override val viewAll = "View All"
+    override val languageLabel = "Language / ভাষা"
+    override val settingsTitle = "Property & PDF Invoice Settings"
+    override val loadingErrorTitle = "Connection issue"
 
-    statusOccupied = "Occupied",
-    statusVacant = "Vacant",
-    statusPaid = "Paid",
-    statusPending = "Pending",
-    statusPartial = "Partial",
-    statusOverdue = "Overdue",
-    statusOpen = "Open",
-    statusInProgress = "In Progress",
-    statusResolved = "Resolved",
-    priorityLow = "Low",
-    priorityMedium = "Medium",
-    priorityHigh = "High",
-    priorityUrgent = "Urgent",
-    payBank = "Bank",
-    payCash = "Cash",
-    payMobile = "Mobile",
-    payCheck = "Check",
+    override val statusOccupied = "Occupied"
+    override val statusVacant = "Vacant"
+    override val statusPaid = "Paid"
+    override val statusPending = "Pending"
+    override val statusPartial = "Partial"
+    override val statusOverdue = "Overdue"
+    override val statusOpen = "Open"
+    override val statusInProgress = "In Progress"
+    override val statusResolved = "Resolved"
+    override val priorityLow = "Low"
+    override val priorityMedium = "Medium"
+    override val priorityHigh = "High"
+    override val priorityUrgent = "Urgent"
+    override val payBank = "Bank"
+    override val payCash = "Cash"
+    override val payMobile = "Mobile"
+    override val payCheck = "Check"
 
-    portfolioOverview = "PORTFOLIO OVERVIEW",
-    occupiedSuffix = "Occupied",
-    overdueSuffix = "Overdue",
-    rentCollectionProgress = "Rent Collection Progress",
-    billedText = { col, exp -> "$col of $exp billed" },
-    collectedRent = "Collected Rent",
-    pendingDue = "Pending Due",
-    overdueCountText = { n -> "$n overdue" },
-    netCashFlow = "Net Cash Flow",
-    expenseShort = { exp -> "Exp: $exp" },
-    maintenance = "Maintenance",
-    openRequests = "Open requests",
-    quickAddUnit = "Add Unit",
-    quickPdfBills = "PDF Bills",
-    quickLedger = "Ledger",
-    quickAlerts = "Alerts",
-    dueAndOverdueBills = "Due & Overdue Bills",
-    activeMaintenance = "Active Maintenance",
-    emptyFirstUnitTitle = "Add your first flat / unit",
-    emptyFirstUnitDesc = "Create unit profiles with tenant contacts, monthly rent in Taka (৳), and lease dates to start billing and sending reminders.",
-    addFirstUnit = "Add First Unit",
-    dueLabel = { d -> "Due $d" },
-    reportedLabel = { d -> "Reported $d" },
+    override val portfolioOverview = "PORTFOLIO OVERVIEW"
+    override val occupiedSuffix = "Occupied"
+    override val overdueSuffix = "Overdue"
+    override val rentCollectionProgress = "Rent Collection Progress"
+    override val billedText: (String, String) -> String = { col, exp -> "$col of $exp billed" }
+    override val collectedRent = "Collected Rent"
+    override val pendingDue = "Pending Due"
+    override val overdueCountText: (Int) -> String = { n -> "$n overdue" }
+    override val netCashFlow = "Net Cash Flow"
+    override val expenseShort: (String) -> String = { exp -> "Exp: $exp" }
+    override val maintenance = "Maintenance"
+    override val openRequests = "Open requests"
+    override val quickAddUnit = "Add Unit"
+    override val quickPdfBills = "PDF Bills"
+    override val quickLedger = "Ledger"
+    override val quickAlerts = "Alerts"
+    override val dueAndOverdueBills = "Due & Overdue Bills"
+    override val activeMaintenance = "Active Maintenance"
+    override val emptyFirstUnitTitle = "Add your first flat / unit"
+    override val emptyFirstUnitDesc = "Create unit profiles with tenant contacts, monthly rent in Taka (৳), and lease dates to start billing and sending reminders."
+    override val addFirstUnit = "Add First Unit"
+    override val dueLabel: (String) -> String = { d -> "Due $d" }
+    override val reportedLabel: (String) -> String = { d -> "Reported $d" }
 
-    unitProfilesTitle = "Unit Profiles",
-    unitCountsSummary = { total, occ, vac -> "$total total • $occ occupied • $vac vacant" },
-    searchUnitsHint = "Search flat, tenant, or building",
-    noUnitsTitle = "No rental units yet",
-    noUnitsMatchTitle = "No matching units",
-    noUnitsDesc = "Add your flats or rooms to manage tenants, payment history, and maintenance records.",
-    noUnitsMatchDesc = "Try clearing your search or switching the occupancy filter.",
-    addUnit = "Add Unit",
-    editUnitProfile = "Edit Unit Profile",
-    dueDayLabel = { d -> "Due day $d" },
-    floorLabel = { f -> "Floor $f" },
-    saveUnit = "Save Unit",
-    unitNumberLabel = "Flat / Unit # *",
-    floorFieldLabel = "Floor",
-    buildingFieldLabel = "Building / Property",
-    layoutFieldLabel = "Layout (e.g., 3 Bed • 2 Bath)",
-    monthlyRentLabel = "Monthly Rent (৳) *",
-    serviceFeeLabel = "Service Fee (৳)",
-    securityDepositLabel = "Advance / Deposit (৳)",
-    dueDayFieldLabel = "Due Day (1–28)",
-    tenantInfoHeader = "Tenant Information",
-    tenantNameLabel = "Tenant Full Name",
-    tenantPhoneLabel = "Phone (+880... for WhatsApp)",
-    tenantEmailLabel = "Email",
-    leaseStartLabel = "Lease Start",
-    leaseEndLabel = "Lease End",
-    emergencyContactLabel = "Emergency Contact",
-    unitNotesLabel = "Unit Notes",
-    perMonthSuffix = "/ mo",
-    deleteUnitConfirmTitle = { u -> "Delete $u?" },
-    deleteUnitConfirmMsg = "This removes the unit profile. Existing bills and ledger records remain saved.",
+    override val unitProfilesTitle = "Unit Profiles"
+    override val unitCountsSummary: (Int, Int, Int) -> String = { total, occ, vac -> "$total total • $occ occupied • $vac vacant" }
+    override val searchUnitsHint = "Search flat, tenant, or building"
+    override val noUnitsTitle = "No rental units yet"
+    override val noUnitsMatchTitle = "No matching units"
+    override val noUnitsDesc = "Add your flats or rooms to manage tenants, payment history, and maintenance records."
+    override val noUnitsMatchDesc = "Try clearing your search or switching the occupancy filter."
+    override val addUnit = "Add Unit"
+    override val editUnitProfile = "Edit Unit Profile"
+    override val dueDayLabel: (Long) -> String = { d -> "Due day $d" }
+    override val floorLabel: (String) -> String = { f -> "Floor $f" }
+    override val saveUnit = "Save Unit"
+    override val unitNumberLabel = "Flat / Unit # *"
+    override val floorFieldLabel = "Floor"
+    override val buildingFieldLabel = "Building / Property"
+    override val layoutFieldLabel = "Layout (e.g., 3 Bed • 2 Bath)"
+    override val monthlyRentLabel = "Monthly Rent (৳) *"
+    override val serviceFeeLabel = "Service Fee (৳)"
+    override val securityDepositLabel = "Advance / Deposit (৳)"
+    override val dueDayFieldLabel = "Due Day (1–28)"
+    override val tenantInfoHeader = "Tenant Information"
+    override val tenantNameLabel = "Tenant Full Name"
+    override val tenantPhoneLabel = "Phone (+880... for WhatsApp)"
+    override val tenantEmailLabel = "Email"
+    override val leaseStartLabel = "Lease Start"
+    override val leaseEndLabel = "Lease End"
+    override val emergencyContactLabel = "Emergency Contact"
+    override val unitNotesLabel = "Unit Notes"
+    override val perMonthSuffix = "/ mo"
+    override val deleteUnitConfirmTitle: (String) -> String = { u -> "Delete $u?" }
+    override val deleteUnitConfirmMsg = "This removes the unit profile. Existing bills and ledger records remain saved."
 
-    tabOverview = "Overview",
-    tabBills = "Bills",
-    tabRepairs = "Repairs",
-    tabAlerts = "Alerts",
-    leaseTermsTitle = "Lease & Rent Terms",
-    tenantDetailsTitle = "Tenant Details",
-    monthlyRentRow = "Monthly Rent",
-    serviceChargeRow = "Service Charge",
-    depositRow = "Advance / Deposit",
-    dueDayRow = "Due Day",
-    floorLayoutRow = "Floor / Layout",
-    leasePeriodRow = "Lease Period",
-    fullNameRow = "Full Name",
-    phoneRow = "Phone",
-    emailRow = "Email",
-    emergencyRow = "Emergency Contact",
-    notesTitle = "Notes",
-    dueDayOfMonthValue = { d -> "Day $d of every month" },
-    noBillsUnitTitle = "No bills recorded yet",
-    noBillsUnitDesc = "Create a monthly rent bill to track payments and export a PDF invoice.",
-    createMonthlyBill = "Create Monthly Bill",
-    noRepairsTitle = "No maintenance records",
-    noRepairsDesc = "Log plumbing, electrical, or general repairs for this unit.",
-    logRepairTicket = "Log Repair Ticket",
-    noRemindersUnitTitle = "No reminders sent yet",
-    noRemindersUnitDesc = "WhatsApp and Imo reminders sent to this tenant will appear here.",
-    logMaintenanceTitle = "Log Maintenance Ticket",
-    updateTicketTitle = "Update Ticket",
-    issueTitleLabel = "Issue Title *",
-    descriptionLabel = "Description",
-    priorityLabel = "Priority",
-    statusLabel = "Status",
-    estCostLabel = "Est. Cost (৳)",
-    actualCostLabel = "Actual Cost (৳)",
-    vendorLabel = "Technician / Vendor",
-    logExpenseCheckbox = "Log actual cost as Expense in Financial Ledger",
-    saveTicket = "Save Ticket",
+    override val tabOverview = "Overview"
+    override val tabBills = "Bills"
+    override val tabRepairs = "Repairs"
+    override val tabAlerts = "Alerts"
+    override val leaseTermsTitle = "Lease & Rent Terms"
+    override val tenantDetailsTitle = "Tenant Details"
+    override val monthlyRentRow = "Monthly Rent"
+    override val serviceChargeRow = "Service Charge"
+    override val depositRow = "Advance / Deposit"
+    override val dueDayRow = "Due Day"
+    override val floorLayoutRow = "Floor / Layout"
+    override val leasePeriodRow = "Lease Period"
+    override val fullNameRow = "Full Name"
+    override val phoneRow = "Phone"
+    override val emailRow = "Email"
+    override val emergencyRow = "Emergency Contact"
+    override val notesTitle = "Notes"
+    override val dueDayOfMonthValue: (Long) -> String = { d -> "Day $d of every month" }
+    override val noBillsUnitTitle = "No bills recorded yet"
+    override val noBillsUnitDesc = "Create a monthly rent bill to track payments and export a PDF invoice."
+    override val createMonthlyBill = "Create Monthly Bill"
+    override val noRepairsTitle = "No maintenance records"
+    override val noRepairsDesc = "Log plumbing, electrical, or general repairs for this unit."
+    override val logRepairTicket = "Log Repair Ticket"
+    override val noRemindersUnitTitle = "No reminders sent yet"
+    override val noRemindersUnitDesc = "WhatsApp and Imo reminders sent to this tenant will appear here."
+    override val logMaintenanceTitle = "Log Maintenance Ticket"
+    override val updateTicketTitle = "Update Ticket"
+    override val issueTitleLabel = "Issue Title *"
+    override val descriptionLabel = "Description"
+    override val priorityLabel = "Priority"
+    override val statusLabel = "Status"
+    override val estCostLabel = "Est. Cost (৳)"
+    override val actualCostLabel = "Actual Cost (৳)"
+    override val vendorLabel = "Technician / Vendor"
+    override val logExpenseCheckbox = "Log actual cost as Expense in Financial Ledger"
+    override val saveTicket = "Save Ticket"
 
-    pdfBillingTitle = "PDF Billing",
-    pdfBillingSubtitle = "Generate & share monthly rent invoices (৳)",
-    autoBill = "Auto-Bill",
-    noBillsMonthTitle = { m -> "No rent bills for $m" },
-    noBillsMonthDesc = "Tap Auto-Bill to generate itemized bills for all occupied units, or tap + to add a custom bill.",
-    noBillsNoUnitsDesc = "Add an occupied flat first, then generate detailed PDF rent bills here.",
-    generateMonthlyBills = "Generate Monthly Bills",
-    rentCol = "Rent",
-    chargesCol = "Charges",
-    balanceCol = "Balance",
-    pdfBtn = "PDF",
-    payBtn = "Pay",
-    createBillTitle = "Create Monthly Bill",
-    rentalUnitField = "Rental Unit",
-    baseRentField = "Base Rent (৳)",
-    utilitiesField = "Utilities (৳)",
-    otherChargesField = "Other Charges (৳)",
-    arrearsField = "Previous Arrears (৳)",
-    discountField = "Discount (৳)",
-    dueDateField = "Due Date (YYYY-MM-DD)",
-    invoiceNotesField = "Invoice Notes",
-    computedTotalLabel = { t -> "Total Bill: $t" },
-    createBillBtn = "Create Bill",
-    recordPaymentTitle = { u -> "Record Payment • $u" },
-    balanceDueText = { b -> "Balance due: $b" },
-    amountReceivedLabel = "Amount Received (৳)",
-    paymentDateLabel = "Payment Date (YYYY-MM-DD)",
-    alsoAddToLedger = "Also add to Financial Ledger as Income",
-    confirmPaymentBtn = "Confirm Payment",
-    deleteBillTitle = { inv -> "Delete $inv?" },
-    deleteBillMsg = { u -> "Remove this bill for $u? Existing ledger records remain intact." },
+    override val pdfBillingTitle = "PDF Billing"
+    override val pdfBillingSubtitle = "Generate & share monthly rent invoices (৳)"
+    override val autoBill = "Auto-Bill"
+    override val noBillsMonthTitle: (String) -> String = { m -> "No rent bills for $m" }
+    override val noBillsMonthDesc = "Tap Auto-Bill to generate itemized bills for all occupied units, or tap + to add a custom bill."
+    override val noBillsNoUnitsDesc = "Add an occupied flat first, then generate detailed PDF rent bills here."
+    override val generateMonthlyBills = "Generate Monthly Bills"
+    override val rentCol = "Rent"
+    override val chargesCol = "Charges"
+    override val balanceCol = "Balance"
+    override val pdfBtn = "PDF"
+    override val payBtn = "Pay"
+    override val createBillTitle = "Create Monthly Bill"
+    override val rentalUnitField = "Rental Unit"
+    override val baseRentField = "Base Rent (৳)"
+    override val utilitiesField = "Utilities (৳)"
+    override val otherChargesField = "Other Charges (৳)"
+    override val arrearsField = "Previous Arrears (৳)"
+    override val discountField = "Discount (৳)"
+    override val dueDateField = "Due Date (YYYY-MM-DD)"
+    override val invoiceNotesField = "Invoice Notes"
+    override val computedTotalLabel: (String) -> String = { t -> "Total Bill: $t" }
+    override val createBillBtn = "Create Bill"
+    override val recordPaymentTitle: (String) -> String = { u -> "Record Payment • $u" }
+    override val balanceDueText: (String) -> String = { b -> "Balance due: $b" }
+    override val amountReceivedLabel = "Amount Received (৳)"
+    override val paymentDateLabel = "Payment Date (YYYY-MM-DD)"
+    override val alsoAddToLedger = "Also add to Financial Ledger as Income"
+    override val confirmPaymentBtn = "Confirm Payment"
+    override val deleteBillTitle: (String) -> String = { inv -> "Delete $inv?" }
+    override val deleteBillMsg: (String) -> String = { u -> "Remove this bill for $u? Existing ledger records remain intact." }
 
-    financialLedgerTitle = "Financial Ledger",
-    financialLedgerSubtitle = "Monthly income, expenses & net cash flow (৳)",
-    netOperatingIncome = "NET OPERATING INCOME",
-    incomeLabel = "Income",
-    expensesLabel = "Expenses",
-    cashFlowTitle = "6-Month Cash Flow",
-    peakLabel = { p -> "Peak: $p" },
-    expenseBreakdownTitle = "Expense Breakdown",
-    noExpensesMonth = "No expenses logged for this month.",
-    noLedgerTitle = { m -> "No ledger entries for $m" },
-    noLedgerDesc = "Record rent collections, utility bills, repairs, or building expenses.",
-    recordTransaction = "Record Transaction",
-    editTransaction = "Edit Transaction",
-    categoryField = "Category",
-    titleField = "Description / Title *",
-    amountField = "Amount (৳) *",
-    dateField = "Date",
-    linkedUnitField = "Linked Unit (optional)",
-    generalProperty = "General / Whole Building",
-    saveEntryBtn = "Save Entry",
-    deleteEntryTitle = "Delete entry?",
-    deleteEntryMsg = { t, amt -> "Remove \"$t\" ($amt) from the financial ledger?" },
-    billCycleRuleBanner = { due, unlock -> "Post-paid billing • Due: $due • Auto-bill opens after 25th ($unlock)" },
-    autoBillLockedBanner = { unlock -> "Auto-generate unlocks after the 25th (from $unlock)." },
-    monthlyStatementPdfBtn = "Statement PDF",
-    monthlyStatementReadyTitle = { m -> "Monthly Statement • $m" },
-    openPrintPdfBtn = "Open / Print PDF",
-    shareOtherBtn = "Share / Imo",
-    dueDateNextMonthHint = { d -> "Default due date: 10th of next month ($d)" },
+    override val financialLedgerTitle = "Financial Ledger"
+    override val financialLedgerSubtitle = "Monthly income, expenses & net cash flow (৳)"
+    override val netOperatingIncome = "NET OPERATING INCOME"
+    override val incomeLabel = "Income"
+    override val expensesLabel = "Expenses"
+    override val cashFlowTitle = "6-Month Cash Flow"
+    override val peakLabel: (String) -> String = { p -> "Peak: $p" }
+    override val expenseBreakdownTitle = "Expense Breakdown"
+    override val noExpensesMonth = "No expenses logged for this month."
+    override val noLedgerTitle: (String) -> String = { m -> "No ledger entries for $m" }
+    override val noLedgerDesc = "Record rent collections, utility bills, repairs, or building expenses."
+    override val recordTransaction = "Record Transaction"
+    override val editTransaction = "Edit Transaction"
+    override val categoryField = "Category"
+    override val titleField = "Description / Title *"
+    override val amountField = "Amount (৳) *"
+    override val dateField = "Date"
+    override val linkedUnitField = "Linked Unit (optional)"
+    override val generalProperty = "General / Whole Building"
+    override val saveEntryBtn = "Save Entry"
+    override val deleteEntryTitle = "Delete entry?"
+    override val deleteEntryMsg: (String, String) -> String = { t, amt -> "Remove \"$t\" ($amt) from the financial ledger?" }
+    override val billCycleRuleBanner: (String, String) -> String = { due, unlock -> "Post-paid billing • Due: $due • Auto-bill opens after 25th ($unlock)" }
+    override val autoBillLockedBanner: (String) -> String = { unlock -> "Auto-generate unlocks after the 25th (from $unlock)." }
+    override val monthlyStatementPdfBtn = "Statement PDF"
+    override val monthlyStatementReadyTitle: (String) -> String = { m -> "Monthly Statement • $m" }
+    override val openPrintPdfBtn = "Open / Print PDF"
+    override val shareOtherBtn = "Share / Imo"
+    override val dueDateNextMonthHint: (String) -> String = { d -> "Default due date: 10th of next month ($d)" }
 
-    remindersTitle = "Reminders & Alerts",
-    remindersSubtitle = "Automated monthly WhatsApp & Imo notifications",
-    monthlyAutoReminder = "Monthly Auto-Reminder",
-    paused = "Paused",
-    scheduleDayText = { d, t -> "Day $d at $t" },
-    dayShortLabel = "Day (1–28)",
-    bothLabel = "Both",
-    templatesBtn = "Templates",
-    saveScheduleBtn = "Save Schedule",
-    dispatchQueueTitle = { m -> "Dispatch Queue • $m" },
-    allCaughtUpTitle = "All caught up",
-    allCaughtUpDesc = "No unpaid rent reminders queued for this month.",
-    whatsAppBtn = "WhatsApp",
-    imoBtn = "Imo",
-    dueChip = "Due",
-    recentHistoryTitle = "Recent Sent History",
-    noHistoryHint = "Dispatched WhatsApp and Imo reminders appear here.",
-    templatesModalTitle = "Message Templates",
-    templatePlaceholdersHint = "Placeholders: {tenantName}, {unitNumber}, {propertyName}, {month}, {amount}, {dueDate}",
-    tplDueLabel = "Monthly Rent Reminder",
-    tplOverdueLabel = "Overdue Notice",
-    tplReceiptLabel = "Payment Receipt",
-    saveTemplatesBtn = "Save Templates",
-    propertyNameLabel = "Property / Building Name",
-    ownerManagerLabel = "Owner / Manager",
-    currencyLabel = "Currency Symbol",
-    contactPhoneLabel = "Contact Phone",
-    contactEmailLabel = "Contact Email",
-    propertyAddressLabel = "Property Address",
-    paymentInstructionsLabel = "bKash / Nagad / Bank Payment Details (on PDF)",
+    override val remindersTitle = "Reminders & Alerts"
+    override val remindersSubtitle = "Automated monthly WhatsApp & Imo notifications"
+    override val monthlyAutoReminder = "Monthly Auto-Reminder"
+    override val paused = "Paused"
+    override val scheduleDayText: (Long, String) -> String = { d, t -> "Day $d at $t" }
+    override val dayShortLabel = "Day (1–28)"
+    override val bothLabel = "Both"
+    override val templatesBtn = "Templates"
+    override val saveScheduleBtn = "Save Schedule"
+    override val dispatchQueueTitle: (String) -> String = { m -> "Dispatch Queue • $m" }
+    override val allCaughtUpTitle = "All caught up"
+    override val allCaughtUpDesc = "No unpaid rent reminders queued for this month."
+    override val whatsAppBtn = "WhatsApp"
+    override val imoBtn = "Imo"
+    override val dueChip = "Due"
+    override val recentHistoryTitle = "Recent Sent History"
+    override val noHistoryHint = "Dispatched WhatsApp and Imo reminders appear here."
+    override val templatesModalTitle = "Message Templates"
+    override val templatePlaceholdersHint = "Placeholders: {tenantName}, {unitNumber}, {propertyName}, {month}, {amount}, {dueDate}"
+    override val tplDueLabel = "Monthly Rent Reminder"
+    override val tplOverdueLabel = "Overdue Notice"
+    override val tplReceiptLabel = "Payment Receipt"
+    override val saveTemplatesBtn = "Save Templates"
+    override val propertyNameLabel = "Property / Building Name"
+    override val ownerManagerLabel = "Owner / Manager"
+    override val currencyLabel = "Currency Symbol"
+    override val contactPhoneLabel = "Contact Phone"
+    override val contactEmailLabel = "Contact Email"
+    override val propertyAddressLabel = "Property Address"
+    override val paymentInstructionsLabel = "bKash / Nagad / Bank Payment Details (on PDF)"
 
-    sharedAccessTitle = "Shared Access & Team",
-    sharedAccessBtn = "Shared Access",
-    sharedAccessHint = "Invite family members or managers by their Gmail so they can sign in with their own Google account and manage Kazi Villa together.",
-    sharedWorkspacesHeader = "Shared With You",
-    ownWorkspaceTitle = "My Own Account",
-    switchWorkspaceBtn = "Open",
-    activeWorkspaceBadge = "Active",
-    sharedMembersHeader = "People With Access to Your Data",
-    addMemberEmailLabel = "Family / Manager Gmail",
-    addMemberBtn = "Grant Access",
-    noSharedMembersHint = "Only you can access your data right now. Add a Gmail above to share.",
-    revokeAccessBtn = "Remove",
-    leaveWorkspaceBtn = "Leave",
-    sharedModeBanner = { name -> "Shared workspace: $name" },
-    switchToMineBtn = "Switch",
+    override val sharedAccessTitle = "Shared Access & Team"
+    override val sharedAccessBtn = "Shared Access"
+    override val sharedAccessHint = "Invite family members or managers by their Gmail so they can sign in with their own Google account and manage Kazi Villa together."
+    override val sharedWorkspacesHeader = "Shared With You"
+    override val ownWorkspaceTitle = "My Own Account"
+    override val switchWorkspaceBtn = "Open"
+    override val activeWorkspaceBadge = "Active"
+    override val sharedMembersHeader = "People With Access to Your Data"
+    override val addMemberEmailLabel = "Family / Manager Gmail"
+    override val addMemberBtn = "Grant Access"
+    override val noSharedMembersHint = "Only you can access your data right now. Add a Gmail above to share."
+    override val revokeAccessBtn = "Remove"
+    override val leaveWorkspaceBtn = "Leave"
+    override val sharedModeBanner: (String) -> String = { name -> "Shared workspace: $name" }
+    override val switchToMineBtn = "Switch"
 
-    agreementsTitle = "House Rent Agreements",
-    agreementsSubtitle = "Bilingual (Bangla & English), digital signatures & NID copies",
-    newAgreementBtn = "New Agreement",
-    editAgreementTitle = "Edit Agreement",
-    noAgreementsTitle = "No rent agreements yet",
-    noAgreementsDesc = "Create a Bangla or English tenancy agreement with landlord/tenant signatures and NID card upload.",
-    agreementLangLabel = "Agreement Language",
-    statusSigned = "Signed",
-    statusDraft = "Draft",
-    signedCountLabel = { n -> "$n/2 Signed" },
-    nidAttachedLabel = "NID Attached",
-    nidMissingLabel = "NID Pending",
-    viewAgreementBtn = "View / PDF",
-    signAndEditBtn = "Sign / Edit",
-    firstPartyHeader = "1st Party (Landlord)",
-    secondPartyHeader = "2nd Party (Tenant)",
-    agreementTermsHeader = "Rent & Agreement Terms",
-    landlordFatherLabel = "Father / Spouse Name",
-    landlordNidLabel = "Landlord NID No.",
-    tenantFatherLabel = "Tenant Father / Spouse",
-    tenantNidLabel = "Tenant NID No.",
-    tenantOccupationLabel = "Occupation / Workplace",
-    tenantPermAddressLabel = "Tenant Permanent Address",
-    agreementDateLabel = "Agreement Date",
-    startDateLabel = "Start Date",
-    endDateLabel = "End Date",
-    durationMonthsLabel = "Duration (Months)",
-    noticeDaysLabel = "Notice Period (Days)",
-    witness1Label = "Witness 1 (Name & Phone)",
-    witness2Label = "Witness 2 (Name & Phone)",
-    customTermsLabel = "Extra / Custom Clauses (optional)",
-    nidUploadHeader = "Tenant NID Card Upload (Front & Back)",
-    nidFrontBtn = "Upload NID Front",
-    nidBackBtn = "Upload NID Back",
-    changePhotoBtn = "Replace",
-    signaturesHeader = "Digital Signatures (Sign on Form)",
-    signLandlordBtn = "Landlord Sign",
-    signTenantBtn = "Tenant Sign",
-    reSignBtn = "Re-sign",
-    signPadTitle = "Draw Signature",
-    signPadHint = "Sign inside the box with your finger",
-    clearSignBtn = "Clear",
-    applySignBtn = "Apply Signature",
-    saveAgreementBtn = "Save Agreement",
-    exportAgreementPdfBtn = "Download / Print PDF",
-    deleteAgreementTitle = { u -> "Delete agreement for $u?" },
-    deleteAgreementMsg = "This permanently removes the agreement, signatures, and attached NID copies.",
-)
+    override val agreementsTitle = "House Rent Agreements"
+    override val agreementsSubtitle = "Bilingual (Bangla & English), digital signatures & NID copies"
+    override val newAgreementBtn = "New Agreement"
+    override val editAgreementTitle = "Edit Agreement"
+    override val noAgreementsTitle = "No rent agreements yet"
+    override val noAgreementsDesc = "Create a Bangla or English tenancy agreement with landlord/tenant signatures and NID card upload."
+    override val agreementLangLabel = "Agreement Language"
+    override val statusSigned = "Signed"
+    override val statusDraft = "Draft"
+    override val signedCountLabel: (Int) -> String = { n -> "$n/2 Signed" }
+    override val nidAttachedLabel = "NID Attached"
+    override val nidMissingLabel = "NID Pending"
+    override val viewAgreementBtn = "View / PDF"
+    override val signAndEditBtn = "Sign / Edit"
+    override val firstPartyHeader = "1st Party (Landlord)"
+    override val secondPartyHeader = "2nd Party (Tenant)"
+    override val agreementTermsHeader = "Rent & Agreement Terms"
+    override val landlordFatherLabel = "Father / Spouse Name"
+    override val landlordNidLabel = "Landlord NID No."
+    override val tenantFatherLabel = "Tenant Father / Spouse"
+    override val tenantNidLabel = "Tenant NID No."
+    override val tenantOccupationLabel = "Occupation / Workplace"
+    override val tenantPermAddressLabel = "Tenant Permanent Address"
+    override val agreementDateLabel = "Agreement Date"
+    override val startDateLabel = "Start Date"
+    override val endDateLabel = "End Date"
+    override val durationMonthsLabel = "Duration (Months)"
+    override val noticeDaysLabel = "Notice Period (Days)"
+    override val witness1Label = "Witness 1 (Name & Phone)"
+    override val witness2Label = "Witness 2 (Name & Phone)"
+    override val customTermsLabel = "Extra / Custom Clauses (optional)"
+    override val nidUploadHeader = "Tenant NID Card Upload (Front & Back)"
+    override val nidFrontBtn = "Upload NID Front"
+    override val nidBackBtn = "Upload NID Back"
+    override val changePhotoBtn = "Replace"
+    override val signaturesHeader = "Digital Signatures (Sign on Form)"
+    override val signLandlordBtn = "Landlord Sign"
+    override val signTenantBtn = "Tenant Sign"
+    override val reSignBtn = "Re-sign"
+    override val signPadTitle = "Draw Signature"
+    override val signPadHint = "Sign inside the box with your finger"
+    override val clearSignBtn = "Clear"
+    override val applySignBtn = "Apply Signature"
+    override val saveAgreementBtn = "Save Agreement"
+    override val exportAgreementPdfBtn = "Download / Print PDF"
+    override val deleteAgreementTitle: (String) -> String = { u -> "Delete agreement for $u?" }
+    override val deleteAgreementMsg = "This permanently removes the agreement, signatures, and attached NID copies."
+}
 
-val BanglaStrings = AppStrings(
-    appTitle = "কাজী ভিলা ভাড়া ব্যবস্থাপনা",
-    brandTagline = "বাড়ি ভাড়া ব্যবস্থাপনা",
-    authTitle = "কাজী ভিলা ভাড়া ব্যবস্থাপনা",
-    authSubtitle = "ফ্ল্যাট ও ভাড়াটিয়ার হিসাব, টাকায় (৳) PDF ভাড়ার বিল, আয়-ব্যয় এবং WhatsApp ও Imo রিমাইন্ডার সহজে পরিচালনা করুন।",
-    signInGoogle = "Google দিয়ে সাইন ইন করুন",
-    signingIn = "সাইন ইন হচ্ছে...",
-    signOut = "সাইন আউট",
-    authFooterNote = "সব তথ্য আপনার Google অ্যাকাউন্টে নিরাপদে সংরক্ষিত থাকে।",
-    featPdfTitle = "PDF ভাড়ার বিল (৳)",
-    featPdfDesc = "প্রতি মাসের বিস্তারিত ভাড়ার বিল PDF আকারে তৈরি করুন।",
-    featFinanceTitle = "আয় ও ব্যয়ের হিসাব",
-    featFinanceDesc = "মাসিক ভাড়া আদায়, খরচ ও নিট লাভ দেখুন।",
-    featAlertsTitle = "WhatsApp ও Imo নোটিফিকেশন",
-    featAlertsDesc = "স্বয়ংক্রিয় মাসিক রিমাইন্ডার ও বিল পাঠান।",
-    featUnitsTitle = "ফ্ল্যাট ও ভাড়াটিয়া প্রোফাইল",
-    featUnitsDesc = "ভাড়াটিয়ার তথ্য, পেমেন্ট ইতিহাস ও মেরামতের রেকর্ড।",
+object BanglaStrings : AppStrings {
+    override val appTitle = "কাজী ভিলা ভাড়া ব্যবস্থাপনা"
+    override val brandTagline = "বাড়ি ভাড়া ব্যবস্থাপনা"
+    override val authTitle = "কাজী ভিলা ভাড়া ব্যবস্থাপনা"
+    override val authSubtitle = "ফ্ল্যাট ও ভাড়াটিয়ার হিসাব, টাকায় (৳) PDF ভাড়ার বিল, আয়-ব্যয় এবং WhatsApp ও Imo রিমাইন্ডার সহজে পরিচালনা করুন।"
+    override val signInGoogle = "Google দিয়ে সাইন ইন করুন"
+    override val signingIn = "সাইন ইন হচ্ছে..."
+    override val signOut = "সাইন আউট"
+    override val authFooterNote = "সব তথ্য আপনার Google অ্যাকাউন্টে নিরাপদে সংরক্ষিত থাকে।"
+    override val featPdfTitle = "PDF ভাড়ার বিল (৳)"
+    override val featPdfDesc = "প্রতি মাসের বিস্তারিত ভাড়ার বিল PDF আকারে তৈরি করুন।"
+    override val featFinanceTitle = "আয় ও ব্যয়ের হিসাব"
+    override val featFinanceDesc = "মাসিক ভাড়া আদায়, খরচ ও নিট লাভ দেখুন।"
+    override val featAlertsTitle = "WhatsApp ও Imo নোটিফিকেশন"
+    override val featAlertsDesc = "স্বয়ংক্রিয় মাসিক রিমাইন্ডার ও বিল পাঠান।"
+    override val featUnitsTitle = "ফ্ল্যাট ও ভাড়াটিয়া প্রোফাইল"
+    override val featUnitsDesc = "ভাড়াটিয়ার তথ্য, পেমেন্ট ইতিহাস ও মেরামতের রেকর্ড।"
 
-    navOverview = "ড্যাশবোর্ড",
-    navUnits = "ফ্ল্যাট",
-    navFinances = "আয়-ব্যয়",
-    navBills = "বিল",
-    navAgreements = "চুক্তি",
-    navAlerts = "রিমাইন্ডার",
+    override val navOverview = "ড্যাশবোর্ড"
+    override val navUnits = "ফ্ল্যাট"
+    override val navFinances = "আয়-ব্যয়"
+    override val navBills = "বিল"
+    override val navAgreements = "চুক্তি"
+    override val navAlerts = "রিমাইন্ডার"
 
-    cancel = "বাতিল",
-    save = "সংরক্ষণ",
-    delete = "মুছে ফেলুন",
-    close = "বন্ধ করুন",
-    edit = "সম্পাদনা",
-    all = "সব",
-    viewAll = "সব দেখুন",
-    languageLabel = "ভাষা / Language",
-    settingsTitle = "বাড়ি ও PDF বিল সেটিংস",
-    loadingErrorTitle = "সংযোগে সমস্যা হয়েছে",
+    override val cancel = "বাতিল"
+    override val save = "সংরক্ষণ"
+    override val delete = "মুছে ফেলুন"
+    override val close = "বন্ধ করুন"
+    override val edit = "সম্পাদনা"
+    override val all = "সব"
+    override val viewAll = "সব দেখুন"
+    override val languageLabel = "ভাষা / Language"
+    override val settingsTitle = "বাড়ি ও PDF বিল সেটিংস"
+    override val loadingErrorTitle = "সংযোগে সমস্যা হয়েছে"
 
-    statusOccupied = "ভাড়া আছে",
-    statusVacant = "খালি",
-    statusPaid = "পরিশোধিত",
-    statusPending = "বকেয়া",
-    statusPartial = "আংশিক",
-    statusOverdue = "মেয়াদোত্তীর্ণ",
-    statusOpen = "চালু",
-    statusInProgress = "চলমান",
-    statusResolved = "সম্পন্ন",
-    priorityLow = "কম",
-    priorityMedium = "মাঝারি",
-    priorityHigh = "বেশি",
-    priorityUrgent = "জরুরি",
-    payBank = "ব্যাংক",
-    payCash = "নগদ",
-    payMobile = "মোবাইল",
-    payCheck = "চেক",
+    override val statusOccupied = "ভাড়া আছে"
+    override val statusVacant = "খালি"
+    override val statusPaid = "পরিশোধিত"
+    override val statusPending = "বকেয়া"
+    override val statusPartial = "আংশিক"
+    override val statusOverdue = "মেয়াদোত্তীর্ণ"
+    override val statusOpen = "চালু"
+    override val statusInProgress = "চলমান"
+    override val statusResolved = "সম্পন্ন"
+    override val priorityLow = "কম"
+    override val priorityMedium = "মাঝারি"
+    override val priorityHigh = "বেশি"
+    override val priorityUrgent = "জরুরি"
+    override val payBank = "ব্যাংক"
+    override val payCash = "নগদ"
+    override val payMobile = "মোবাইল"
+    override val payCheck = "চেক"
 
-    portfolioOverview = "সারসংক্ষেপ",
-    occupiedSuffix = "ভাড়া আছে",
-    overdueSuffix = "মেয়াদোত্তীর্ণ",
-    rentCollectionProgress = "ভাড়া আদায়ের অগ্রগতি",
-    billedText = { col, exp -> "মোট $exp এর মধ্যে $col আদায়" },
-    collectedRent = "আদায়কৃত ভাড়া",
-    pendingDue = "বকেয়া ভাড়া",
-    overdueCountText = { n -> "$n টি মেয়াদোত্তীর্ণ" },
-    netCashFlow = "নিট আয় (নগদ)",
-    expenseShort = { exp -> "খরচ: $exp" },
-    maintenance = "মেরামত",
-    openRequests = "চলমান অভিযোগ",
-    quickAddUnit = "ফ্ল্যাট যোগ",
-    quickPdfBills = "PDF বিল",
-    quickLedger = "আয়-ব্যয়",
-    quickAlerts = "রিমাইন্ডার",
-    dueAndOverdueBills = "বকেয়া ও মেয়াদোত্তীর্ণ বিল",
-    activeMaintenance = "চলমান মেরামত কাজ",
-    emptyFirstUnitTitle = "প্রথম ফ্ল্যাট যোগ করুন",
-    emptyFirstUnitDesc = "ভাড়াটিয়ার নাম, ফোন নম্বর, মাসিক ভাড়া (৳) ও চুক্তির তারিখ দিয়ে ফ্ল্যাট প্রোফাইল তৈরি করুন।",
-    addFirstUnit = "ফ্ল্যাট যোগ করুন",
-    dueLabel = { d -> "শেষ তারিখ: $d" },
-    reportedLabel = { d -> "অভিযোগের তারিখ: $d" },
+    override val portfolioOverview = "সারসংক্ষেপ"
+    override val occupiedSuffix = "ভাড়া আছে"
+    override val overdueSuffix = "মেয়াদোত্তীর্ণ"
+    override val rentCollectionProgress = "ভাড়া আদায়ের অগ্রগতি"
+    override val billedText: (String, String) -> String = { col, exp -> "মোট $exp এর মধ্যে $col আদায়" }
+    override val collectedRent = "আদায়কৃত ভাড়া"
+    override val pendingDue = "বকেয়া ভাড়া"
+    override val overdueCountText: (Int) -> String = { n -> "$n টি মেয়াদোত্তীর্ণ" }
+    override val netCashFlow = "নিট আয় (নগদ)"
+    override val expenseShort: (String) -> String = { exp -> "খরচ: $exp" }
+    override val maintenance = "মেরামত"
+    override val openRequests = "চলমান অভিযোগ"
+    override val quickAddUnit = "ফ্ল্যাট যোগ"
+    override val quickPdfBills = "PDF বিল"
+    override val quickLedger = "আয়-ব্যয়"
+    override val quickAlerts = "রিমাইন্ডার"
+    override val dueAndOverdueBills = "বকেয়া ও মেয়াদোত্তীর্ণ বিল"
+    override val activeMaintenance = "চলমান মেরামত কাজ"
+    override val emptyFirstUnitTitle = "প্রথম ফ্ল্যাট যোগ করুন"
+    override val emptyFirstUnitDesc = "ভাড়াটিয়ার নাম, ফোন নম্বর, মাসিক ভাড়া (৳) ও চুক্তির তারিখ দিয়ে ফ্ল্যাট প্রোফাইল তৈরি করুন।"
+    override val addFirstUnit = "ফ্ল্যাট যোগ করুন"
+    override val dueLabel: (String) -> String = { d -> "শেষ তারিখ: $d" }
+    override val reportedLabel: (String) -> String = { d -> "অভিযোগের তারিখ: $d" }
 
-    unitProfilesTitle = "ফ্ল্যাট প্রোফাইল",
-    unitCountsSummary = { total, occ, vac -> "মোট $total • ভাড়া $occ • খালি $vac" },
-    searchUnitsHint = "ফ্ল্যাট, ভাড়াটিয়া বা ভবন খুঁজুন",
-    noUnitsTitle = "এখনো কোনো ফ্ল্যাট যোগ করা হয়নি",
-    noUnitsMatchTitle = "কোনো ফ্ল্যাট পাওয়া যায়নি",
-    noUnitsDesc = "ভাড়াটিয়া, পেমেন্ট ইতিহাস ও মেরামতের হিসাব রাখতে আপনার ফ্ল্যাটগুলো যোগ করুন।",
-    noUnitsMatchDesc = "অনুসন্ধান পরিবর্তন করুন অথবা ফিল্টার বদলান।",
-    addUnit = "ফ্ল্যাট যোগ করুন",
-    editUnitProfile = "ফ্ল্যাট তথ্য সম্পাদনা",
-    dueDayLabel = { d -> "ভাড়ার তারিখ $d" },
-    floorLabel = { f -> "$f তলা" },
-    saveUnit = "ফ্ল্যাট সংরক্ষণ করুন",
-    unitNumberLabel = "ফ্ল্যাট / ইউনিট নং *",
-    floorFieldLabel = "তলা",
-    buildingFieldLabel = "ভবনের নাম",
-    layoutFieldLabel = "ধরন (যেমন: ৩ বেড • ২ বাথ)",
-    monthlyRentLabel = "মাসিক ভাড়া (৳) *",
-    serviceFeeLabel = "সার্ভিস চার্জ (৳)",
-    securityDepositLabel = "অগ্রিম / ডিপোজিট (৳)",
-    dueDayFieldLabel = "ভাড়ার দিন (১–২৮)",
-    tenantInfoHeader = "ভাড়াটিয়ার তথ্য",
-    tenantNameLabel = "ভাড়াটিয়ার পূর্ণ নাম",
-    tenantPhoneLabel = "মোবাইল নং (+880...)",
-    tenantEmailLabel = "ইমেইল",
-    leaseStartLabel = "চুক্তি শুরু",
-    leaseEndLabel = "চুক্তি শেষ",
-    emergencyContactLabel = "জরুরি যোগাযোগ",
-    unitNotesLabel = "নোট / মন্তব্য",
-    perMonthSuffix = "/ মাস",
-    deleteUnitConfirmTitle = { u -> "$u মুছে ফেলবেন?" },
-    deleteUnitConfirmMsg = "ফ্ল্যাটের প্রোফাইল মুছে যাবে, তবে আগের বিল ও আয়-ব্যয়ের হিসাব থেকে যাবে।",
+    override val unitProfilesTitle = "ফ্ল্যাট প্রোফাইল"
+    override val unitCountsSummary: (Int, Int, Int) -> String = { total, occ, vac -> "মোট $total • ভাড়া $occ • খালি $vac" }
+    override val searchUnitsHint = "ফ্ল্যাট, ভাড়াটিয়া বা ভবন খুঁজুন"
+    override val noUnitsTitle = "এখনো কোনো ফ্ল্যাট যোগ করা হয়নি"
+    override val noUnitsMatchTitle = "কোনো ফ্ল্যাট পাওয়া যায়নি"
+    override val noUnitsDesc = "ভাড়াটিয়া, পেমেন্ট ইতিহাস ও মেরামতের হিসাব রাখতে আপনার ফ্ল্যাটগুলো যোগ করুন।"
+    override val noUnitsMatchDesc = "অনুসন্ধান পরিবর্তন করুন অথবা ফিল্টার বদলান।"
+    override val addUnit = "ফ্ল্যাট যোগ করুন"
+    override val editUnitProfile = "ফ্ল্যাট তথ্য সম্পাদনা"
+    override val dueDayLabel: (Long) -> String = { d -> "ভাড়ার তারিখ $d" }
+    override val floorLabel: (String) -> String = { f -> "$f তলা" }
+    override val saveUnit = "ফ্ল্যাট সংরক্ষণ করুন"
+    override val unitNumberLabel = "ফ্ল্যাট / ইউনিট নং *"
+    override val floorFieldLabel = "তলা"
+    override val buildingFieldLabel = "ভবনের নাম"
+    override val layoutFieldLabel = "ধরন (যেমন: ৩ বেড • ২ বাথ)"
+    override val monthlyRentLabel = "মাসিক ভাড়া (৳) *"
+    override val serviceFeeLabel = "সার্ভিস চার্জ (৳)"
+    override val securityDepositLabel = "অগ্রিম / ডিপোজিট (৳)"
+    override val dueDayFieldLabel = "ভাড়ার দিন (১–২৮)"
+    override val tenantInfoHeader = "ভাড়াটিয়ার তথ্য"
+    override val tenantNameLabel = "ভাড়াটিয়ার পূর্ণ নাম"
+    override val tenantPhoneLabel = "মোবাইল নং (+880...)"
+    override val tenantEmailLabel = "ইমেইল"
+    override val leaseStartLabel = "চুক্তি শুরু"
+    override val leaseEndLabel = "চুক্তি শেষ"
+    override val emergencyContactLabel = "জরুরি যোগাযোগ"
+    override val unitNotesLabel = "নোট / মন্তব্য"
+    override val perMonthSuffix = "/ মাস"
+    override val deleteUnitConfirmTitle: (String) -> String = { u -> "$u মুছে ফেলবেন?" }
+    override val deleteUnitConfirmMsg = "ফ্ল্যাটের প্রোফাইল মুছে যাবে, তবে আগের বিল ও আয়-ব্যয়ের হিসাব থেকে যাবে।"
 
-    tabOverview = "তথ্য",
-    tabBills = "বিল",
-    tabRepairs = "মেরামত",
-    tabAlerts = "রিমাইন্ডার",
-    leaseTermsTitle = "ভাড়া ও চুক্তির তথ্য",
-    tenantDetailsTitle = "ভাড়াটিয়ার বিবরণ",
-    monthlyRentRow = "মাসিক ভাড়া",
-    serviceChargeRow = "সার্ভিস চার্জ",
-    depositRow = "অগ্রিম / ডিপোজিট",
-    dueDayRow = "ভাড়া দেওয়ার দিন",
-    floorLayoutRow = "তলা / ধরন",
-    leasePeriodRow = "চুক্তির মেয়াদ",
-    fullNameRow = "পূর্ণ নাম",
-    phoneRow = "মোবাইল নম্বর",
-    emailRow = "ইমেইল",
-    emergencyRow = "জরুরি যোগাযোগ",
-    notesTitle = "নোট",
-    dueDayOfMonthValue = { d -> "প্রতি মাসের $d তারিখ" },
-    noBillsUnitTitle = "এখনো কোনো বিল তৈরি হয়নি",
-    noBillsUnitDesc = "পেমেন্ট হিসাব রাখতে ও PDF ইনভয়েস বানাতে মাসিক ভাড়ার বিল তৈরি করুন।",
-    createMonthlyBill = "মাসিক বিল তৈরি করুন",
-    noRepairsTitle = "কোনো মেরামতের রেকর্ড নেই",
-    noRepairsDesc = "পানি, বিদ্যুৎ বা অন্যান্য মেরামতের কাজ এখানে লিখে রাখুন।",
-    logRepairTicket = "মেরামত রেকর্ড যোগ করুন",
-    noRemindersUnitTitle = "এখনো কোনো রিমাইন্ডার পাঠানো হয়নি",
-    noRemindersUnitDesc = "WhatsApp বা Imo-তে পাঠানো সব রিমাইন্ডার এখানে দেখা যাবে।",
-    logMaintenanceTitle = "নতুন মেরামত রেকর্ড",
-    updateTicketTitle = "মেরামত তথ্য হালনাগাদ",
-    issueTitleLabel = "সমস্যার শিরোনাম *",
-    descriptionLabel = "বিস্তারিত বিবরণ",
-    priorityLabel = "অগ্রাধিকার",
-    statusLabel = "অবস্থা",
-    estCostLabel = "আনুমানিক খরচ (৳)",
-    actualCostLabel = "মোট খরচ (৳)",
-    vendorLabel = "মিস্ত্রি / ভেন্ডর",
-    logExpenseCheckbox = "খরচটি আয়-ব্যয় খাতায় ব্যয় হিসেবে যোগ করুন",
-    saveTicket = "সংরক্ষণ করুন",
+    override val tabOverview = "তথ্য"
+    override val tabBills = "বিল"
+    override val tabRepairs = "মেরামত"
+    override val tabAlerts = "রিমাইন্ডার"
+    override val leaseTermsTitle = "ভাড়া ও চুক্তির তথ্য"
+    override val tenantDetailsTitle = "ভাড়াটিয়ার বিবরণ"
+    override val monthlyRentRow = "মাসিক ভাড়া"
+    override val serviceChargeRow = "সার্ভিস চার্জ"
+    override val depositRow = "অগ্রিম / ডিপোজিট"
+    override val dueDayRow = "ভাড়া দেওয়ার দিন"
+    override val floorLayoutRow = "তলা / ধরন"
+    override val leasePeriodRow = "চুক্তির মেয়াদ"
+    override val fullNameRow = "পূর্ণ নাম"
+    override val phoneRow = "মোবাইল নম্বর"
+    override val emailRow = "ইমেইল"
+    override val emergencyRow = "জরুরি যোগাযোগ"
+    override val notesTitle = "নোট"
+    override val dueDayOfMonthValue: (Long) -> String = { d -> "প্রতি মাসের $d তারিখ" }
+    override val noBillsUnitTitle = "এখনো কোনো বিল তৈরি হয়নি"
+    override val noBillsUnitDesc = "পেমেন্ট হিসাব রাখতে ও PDF ইনভয়েস বানাতে মাসিক ভাড়ার বিল তৈরি করুন।"
+    override val createMonthlyBill = "মাসিক বিল তৈরি করুন"
+    override val noRepairsTitle = "কোনো মেরামতের রেকর্ড নেই"
+    override val noRepairsDesc = "পানি, বিদ্যুৎ বা অন্যান্য মেরামতের কাজ এখানে লিখে রাখুন।"
+    override val logRepairTicket = "মেরামত রেকর্ড যোগ করুন"
+    override val noRemindersUnitTitle = "এখনো কোনো রিমাইন্ডার পাঠানো হয়নি"
+    override val noRemindersUnitDesc = "WhatsApp বা Imo-তে পাঠানো সব রিমাইন্ডার এখানে দেখা যাবে।"
+    override val logMaintenanceTitle = "নতুন মেরামত রেকর্ড"
+    override val updateTicketTitle = "মেরামত তথ্য হালনাগাদ"
+    override val issueTitleLabel = "সমস্যার শিরোনাম *"
+    override val descriptionLabel = "বিস্তারিত বিবরণ"
+    override val priorityLabel = "অগ্রাধিকার"
+    override val statusLabel = "অবস্থা"
+    override val estCostLabel = "আনুমানিক খরচ (৳)"
+    override val actualCostLabel = "মোট খরচ (৳)"
+    override val vendorLabel = "মিস্ত্রি / ভেন্ডর"
+    override val logExpenseCheckbox = "খরচটি আয়-ব্যয় খাতায় ব্যয় হিসেবে যোগ করুন"
+    override val saveTicket = "সংরক্ষণ করুন"
 
-    pdfBillingTitle = "PDF ভাড়ার বিল",
-    pdfBillingSubtitle = "মাসিক ভাড়ার বিল তৈরি ও শেয়ার করুন (৳)",
-    autoBill = "অটো-বিল",
-    noBillsMonthTitle = { m -> "$m মাসের কোনো বিল নেই" },
-    noBillsMonthDesc = "সব ভাড়া দেওয়া ফ্ল্যাটের বিল এক সাথে তৈরি করতে অটো-বিল চাপুন অথবা + দিয়ে আলাদা বিল তৈরি করুন।",
-    noBillsNoUnitsDesc = "প্রথমে একটি ভাড়া দেওয়া ফ্ল্যাট যোগ করুন, তারপর এখানে PDF বিল তৈরি করুন।",
-    generateMonthlyBills = "মাসিক বিল তৈরি করুন",
-    rentCol = "ভাড়া",
-    chargesCol = "অন্যান্য",
-    balanceCol = "বকেয়া",
-    pdfBtn = "PDF",
-    payBtn = "পরিশোধ",
-    createBillTitle = "মাসিক ভাড়ার বিল তৈরি",
-    rentalUnitField = "ফ্ল্যাট নির্বাচন",
-    baseRentField = "মূল ভাড়া (৳)",
-    utilitiesField = "বিদ্যুৎ / গ্যাস / পানি (৳)",
-    otherChargesField = "অন্যান্য চার্জ (৳)",
-    arrearsField = "পূর্বের বকেয়া (৳)",
-    discountField = "ছাড় / ডিসকাউন্ট (৳)",
-    dueDateField = "শেষ তারিখ (YYYY-MM-DD)",
-    invoiceNotesField = "বিলের নোট",
-    computedTotalLabel = { t -> "সর্বমোট বিল: $t" },
-    createBillBtn = "বিল তৈরি করুন",
-    recordPaymentTitle = { u -> "পেমেন্ট গ্রহণ • $u" },
-    balanceDueText = { b -> "বকেয়া আছে: $b" },
-    amountReceivedLabel = "প্রাপ্ত টাকা (৳)",
-    paymentDateLabel = "তারিখ (YYYY-MM-DD)",
-    alsoAddToLedger = "আয়-ব্যয় খাতায় আয় হিসেবে যোগ করুন",
-    confirmPaymentBtn = "পেমেন্ট নিশ্চিত করুন",
-    deleteBillTitle = { inv -> "$inv মুছে ফেলবেন?" },
-    deleteBillMsg = { u -> "$u এর এই বিলটি মুছে ফেলবেন? আগের আয়-ব্যয় রেকর্ড থেকে যাবে।" },
+    override val pdfBillingTitle = "PDF ভাড়ার বিল"
+    override val pdfBillingSubtitle = "মাসিক ভাড়ার বিল তৈরি ও শেয়ার করুন (৳)"
+    override val autoBill = "অটো-বিল"
+    override val noBillsMonthTitle: (String) -> String = { m -> "$m মাসের কোনো বিল নেই" }
+    override val noBillsMonthDesc = "সব ভাড়া দেওয়া ফ্ল্যাটের বিল এক সাথে তৈরি করতে অটো-বিল চাপুন অথবা + দিয়ে আলাদা বিল তৈরি করুন।"
+    override val noBillsNoUnitsDesc = "প্রথমে একটি ভাড়া দেওয়া ফ্ল্যাট যোগ করুন, তারপর এখানে PDF বিল তৈরি করুন।"
+    override val generateMonthlyBills = "মাসিক বিল তৈরি করুন"
+    override val rentCol = "ভাড়া"
+    override val chargesCol = "অন্যান্য"
+    override val balanceCol = "বকেয়া"
+    override val pdfBtn = "PDF"
+    override val payBtn = "পরিশোধ"
+    override val createBillTitle = "মাসিক ভাড়ার বিল তৈরি"
+    override val rentalUnitField = "ফ্ল্যাট নির্বাচন"
+    override val baseRentField = "মূল ভাড়া (৳)"
+    override val utilitiesField = "বিদ্যুৎ / গ্যাস / পানি (৳)"
+    override val otherChargesField = "অন্যান্য চার্জ (৳)"
+    override val arrearsField = "পূর্বের বকেয়া (৳)"
+    override val discountField = "ছাড় / ডিসকাউন্ট (৳)"
+    override val dueDateField = "শেষ তারিখ (YYYY-MM-DD)"
+    override val invoiceNotesField = "বিলের নোট"
+    override val computedTotalLabel: (String) -> String = { t -> "সর্বমোট বিল: $t" }
+    override val createBillBtn = "বিল তৈরি করুন"
+    override val recordPaymentTitle: (String) -> String = { u -> "পেমেন্ট গ্রহণ • $u" }
+    override val balanceDueText: (String) -> String = { b -> "বকেয়া আছে: $b" }
+    override val amountReceivedLabel = "প্রাপ্ত টাকা (৳)"
+    override val paymentDateLabel = "তারিখ (YYYY-MM-DD)"
+    override val alsoAddToLedger = "আয়-ব্যয় খাতায় আয় হিসেবে যোগ করুন"
+    override val confirmPaymentBtn = "পেমেন্ট নিশ্চিত করুন"
+    override val deleteBillTitle: (String) -> String = { inv -> "$inv মুছে ফেলবেন?" }
+    override val deleteBillMsg: (String) -> String = { u -> "$u এর এই বিলটি মুছে ফেলবেন? আগের আয়-ব্যয় রেকর্ড থেকে যাবে।" }
 
-    financialLedgerTitle = "আয় ও ব্যয়ের হিসাব",
-    financialLedgerSubtitle = "মাসিক আয়, খরচ ও নিট নগদ হিসাব (৳)",
-    netOperatingIncome = "নিট আয় (মাসিক)",
-    incomeLabel = "মোট আয়",
-    expensesLabel = "মোট খরচ",
-    cashFlowTitle = "৬ মাসের আয়-ব্যয় চিত্র",
-    peakLabel = { p -> "সর্বোচ্চ: $p" },
-    expenseBreakdownTitle = "খরচের খাতওয়ারি হিসাব",
-    noExpensesMonth = "এই মাসে কোনো খরচ লেখা হয়নি।",
-    noLedgerTitle = { m -> "$m মাসে কোনো হিসাব নেই" },
-    noLedgerDesc = "ভাড়া আদায়, বিল, মেরামত বা ভবনের অন্যান্য খরচ এখানে যুক্ত করুন।",
-    recordTransaction = "আয় / ব্যয় যোগ করুন",
-    editTransaction = "হিসাব সম্পাদনা",
-    categoryField = "খাত / ক্যাটাগরি",
-    titleField = "বিবরণ / শিরোনাম *",
-    amountField = "টাকার পরিমাণ (৳) *",
-    dateField = "তারিখ",
-    linkedUnitField = "ফ্ল্যাট (ঐচ্ছিক)",
-    generalProperty = "সাধারণ / সম্পূর্ণ ভবন",
-    saveEntryBtn = "সংরক্ষণ করুন",
-    deleteEntryTitle = "হিসাবটি মুছে ফেলবেন?",
-    deleteEntryMsg = { t, amt -> "\"$t\" ($amt) আয়-ব্যয় তালিকা থেকে মুছে ফেলবেন?" },
-    billCycleRuleBanner = { due, unlock -> "মাস শেষে বিল • শেষ তারিখ: $due • অটো-বিল: ২৫ তারিখের পর ($unlock)" },
-    autoBillLockedBanner = { unlock -> "অটো-জেনারেট প্রতি মাসের ২৫ তারিখের পর ($unlock থেকে) চালু হবে।" },
-    monthlyStatementPdfBtn = "আয়-ব্যয় PDF",
-    monthlyStatementReadyTitle = { m -> "মাসিক আয়-ব্যয় হিসাব • $m" },
-    openPrintPdfBtn = "PDF দেখুন / প্রিন্ট",
-    shareOtherBtn = "শেয়ার / Imo",
-    dueDateNextMonthHint = { d -> "ডিফল্ট শেষ তারিখ: পরের মাসের ১০ তারিখ ($d)" },
+    override val financialLedgerTitle = "আয় ও ব্যয়ের হিসাব"
+    override val financialLedgerSubtitle = "মাসিক আয়, খরচ ও নিট নগদ হিসাব (৳)"
+    override val netOperatingIncome = "নিট আয় (মাসিক)"
+    override val incomeLabel = "মোট আয়"
+    override val expensesLabel = "মোট খরচ"
+    override val cashFlowTitle = "৬ মাসের আয়-ব্যয় চিত্র"
+    override val peakLabel: (String) -> String = { p -> "সর্বোচ্চ: $p" }
+    override val expenseBreakdownTitle = "খরচের খাতওয়ারি হিসাব"
+    override val noExpensesMonth = "এই মাসে কোনো খরচ লেখা হয়নি।"
+    override val noLedgerTitle: (String) -> String = { m -> "$m মাসে কোনো হিসাব নেই" }
+    override val noLedgerDesc = "ভাড়া আদায়, বিল, মেরামত বা ভবনের অন্যান্য খরচ এখানে যুক্ত করুন।"
+    override val recordTransaction = "আয় / ব্যয় যোগ করুন"
+    override val editTransaction = "হিসাব সম্পাদনা"
+    override val categoryField = "খাত / ক্যাটাগরি"
+    override val titleField = "বিবরণ / শিরোনাম *"
+    override val amountField = "টাকার পরিমাণ (৳) *"
+    override val dateField = "তারিখ"
+    override val linkedUnitField = "ফ্ল্যাট (ঐচ্ছিক)"
+    override val generalProperty = "সাধারণ / সম্পূর্ণ ভবন"
+    override val saveEntryBtn = "সংরক্ষণ করুন"
+    override val deleteEntryTitle = "হিসাবটি মুছে ফেলবেন?"
+    override val deleteEntryMsg: (String, String) -> String = { t, amt -> "\"$t\" ($amt) আয়-ব্যয় তালিকা থেকে মুছে ফেলবেন?" }
+    override val billCycleRuleBanner: (String, String) -> String = { due, unlock -> "মাস শেষে বিল • শেষ তারিখ: $due • অটো-বিল: ২৫ তারিখের পর ($unlock)" }
+    override val autoBillLockedBanner: (String) -> String = { unlock -> "অটো-জেনারেট প্রতি মাসের ২৫ তারিখের পর ($unlock থেকে) চালু হবে।" }
+    override val monthlyStatementPdfBtn = "আয়-ব্যয় PDF"
+    override val monthlyStatementReadyTitle: (String) -> String = { m -> "মাসিক আয়-ব্যয় হিসাব • $m" }
+    override val openPrintPdfBtn = "PDF দেখুন / প্রিন্ট"
+    override val shareOtherBtn = "শেয়ার / Imo"
+    override val dueDateNextMonthHint: (String) -> String = { d -> "ডিফল্ট শেষ তারিখ: পরের মাসের ১০ তারিখ ($d)" }
 
-    remindersTitle = "রিমাইন্ডার ও নোটিফিকেশন",
-    remindersSubtitle = "স্বয়ংক্রিয় মাসিক WhatsApp ও Imo রিমাইন্ডার",
-    monthlyAutoReminder = "মাসিক অটো-রিমাইন্ডার",
-    paused = "বন্ধ আছে",
-    scheduleDayText = { d, t -> "প্রতি মাসের $d তারিখ, $t" },
-    dayShortLabel = "দিন (১–২৮)",
-    bothLabel = "উভয়",
-    templatesBtn = "টেমপ্লেট",
-    saveScheduleBtn = "শিডিউল সেভ করুন",
-    dispatchQueueTitle = { m -> "পাঠানোর তালিকা • $m" },
-    allCaughtUpTitle = "সব বিল পরিশোধিত",
-    allCaughtUpDesc = "এই মাসে রিমাইন্ডার পাঠানোর মতো কোনো বকেয়া নেই।",
-    whatsAppBtn = "WhatsApp",
-    imoBtn = "Imo",
-    dueChip = "বকেয়া",
-    recentHistoryTitle = "সাম্প্রতিক পাঠানো রিমাইন্ডার",
-    noHistoryHint = "WhatsApp ও Imo-তে পাঠানো মেসেজগুলো এখানে সংরক্ষিত থাকে।",
-    templatesModalTitle = "মেসেজ টেমপ্লেট",
-    templatePlaceholdersHint = "কোড: {tenantName}, {unitNumber}, {propertyName}, {month}, {amount}, {dueDate}",
-    tplDueLabel = "মাসিক ভাড়ার রিমাইন্ডার",
-    tplOverdueLabel = "বকেয়া নোটিশ",
-    tplReceiptLabel = "পেমেন্ট রসিদ",
-    saveTemplatesBtn = "টেমপ্লেট সেভ করুন",
-    propertyNameLabel = "ভবন / বাড়ির নাম",
-    ownerManagerLabel = "মালিক / ম্যানেজার",
-    currencyLabel = "মুদ্রার চিহ্ন",
-    contactPhoneLabel = "যোগাযোগের মোবাইল",
-    contactEmailLabel = "ইমেইল",
-    propertyAddressLabel = "বাড়ির ঠিকানা",
-    paymentInstructionsLabel = "বিকাশ / নগদ / ব্যাংক তথ্য (PDF বিলে দেখাবে)",
+    override val remindersTitle = "রিমাইন্ডার ও নোটিফিকেশন"
+    override val remindersSubtitle = "স্বয়ংক্রিয় মাসিক WhatsApp ও Imo রিমাইন্ডার"
+    override val monthlyAutoReminder = "মাসিক অটো-রিমাইন্ডার"
+    override val paused = "বন্ধ আছে"
+    override val scheduleDayText: (Long, String) -> String = { d, t -> "প্রতি মাসের $d তারিখ, $t" }
+    override val dayShortLabel = "দিন (১–২৮)"
+    override val bothLabel = "উভয়"
+    override val templatesBtn = "টেমপ্লেট"
+    override val saveScheduleBtn = "শিডিউল সেভ করুন"
+    override val dispatchQueueTitle: (String) -> String = { m -> "পাঠানোর তালিকা • $m" }
+    override val allCaughtUpTitle = "সব বিল পরিশোধিত"
+    override val allCaughtUpDesc = "এই মাসে রিমাইন্ডার পাঠানোর মতো কোনো বকেয়া নেই।"
+    override val whatsAppBtn = "WhatsApp"
+    override val imoBtn = "Imo"
+    override val dueChip = "বকেয়া"
+    override val recentHistoryTitle = "সাম্প্রতিক পাঠানো রিমাইন্ডার"
+    override val noHistoryHint = "WhatsApp ও Imo-তে পাঠানো মেসেজগুলো এখানে সংরক্ষিত থাকে।"
+    override val templatesModalTitle = "মেসেজ টেমপ্লেট"
+    override val templatePlaceholdersHint = "কোড: {tenantName}, {unitNumber}, {propertyName}, {month}, {amount}, {dueDate}"
+    override val tplDueLabel = "মাসিক ভাড়ার রিমাইন্ডার"
+    override val tplOverdueLabel = "বকেয়া নোটিশ"
+    override val tplReceiptLabel = "পেমেন্ট রসিদ"
+    override val saveTemplatesBtn = "টেমপ্লেট সেভ করুন"
+    override val propertyNameLabel = "ভবন / বাড়ির নাম"
+    override val ownerManagerLabel = "মালিক / ম্যানেজার"
+    override val currencyLabel = "মুদ্রার চিহ্ন"
+    override val contactPhoneLabel = "যোগাযোগের মোবাইল"
+    override val contactEmailLabel = "ইমেইল"
+    override val propertyAddressLabel = "বাড়ির ঠিকানা"
+    override val paymentInstructionsLabel = "বিকাশ / নগদ / ব্যাংক তথ্য (PDF বিলে দেখাবে)"
 
-    sharedAccessTitle = "শেয়ার্ড এক্সেস ও ম্যানেজার",
-    sharedAccessBtn = "শেয়ার্ড এক্সেস",
-    sharedAccessHint = "পরিবারের সদস্য বা ম্যানেজারের Gmail যোগ করুন, যাতে তারা নিজের Google অ্যাকাউন্ট দিয়ে লগইন করেই কাজী ভিলার হিসাব দেখতে ও পরিচালনা করতে পারেন।",
-    sharedWorkspacesHeader = "আপনার সাথে শেয়ার করা হিসাব",
-    ownWorkspaceTitle = "আমার নিজের অ্যাকাউন্ট",
-    switchWorkspaceBtn = "খুলুন",
-    activeWorkspaceBadge = "চালু",
-    sharedMembersHeader = "যাদের এক্সেস দেওয়া আছে",
-    addMemberEmailLabel = "পরিবার / ম্যানেজারের Gmail",
-    addMemberBtn = "এক্সেস দিন",
-    noSharedMembersHint = "বর্তমানে শুধু আপনিই আপনার হিসাব দেখতে পারেন। শেয়ার করতে উপরে Gmail যোগ করুন।",
-    revokeAccessBtn = "বাতিল",
-    leaveWorkspaceBtn = "ছেড়ে দিন",
-    sharedModeBanner = { name -> "শেয়ার্ড হিসাব: $name" },
-    switchToMineBtn = "বদলান",
+    override val sharedAccessTitle = "শেয়ার্ড এক্সেস ও ম্যানেজার"
+    override val sharedAccessBtn = "শেয়ার্ড এক্সেস"
+    override val sharedAccessHint = "পরিবারের সদস্য বা ম্যানেজারের Gmail যোগ করুন, যাতে তারা নিজের Google অ্যাকাউন্ট দিয়ে লগইন করেই কাজী ভিলার হিসাব দেখতে ও পরিচালনা করতে পারেন।"
+    override val sharedWorkspacesHeader = "আপনার সাথে শেয়ার করা হিসাব"
+    override val ownWorkspaceTitle = "আমার নিজের অ্যাকাউন্ট"
+    override val switchWorkspaceBtn = "খুলুন"
+    override val activeWorkspaceBadge = "চালু"
+    override val sharedMembersHeader = "যাদের এক্সেস দেওয়া আছে"
+    override val addMemberEmailLabel = "পরিবার / ম্যানেজারের Gmail"
+    override val addMemberBtn = "এক্সেস দিন"
+    override val noSharedMembersHint = "বর্তমানে শুধু আপনিই আপনার হিসাব দেখতে পারেন। শেয়ার করতে উপরে Gmail যোগ করুন।"
+    override val revokeAccessBtn = "বাতিল"
+    override val leaveWorkspaceBtn = "ছেড়ে দিন"
+    override val sharedModeBanner: (String) -> String = { name -> "শেয়ার্ড হিসাব: $name" }
+    override val switchToMineBtn = "বদলান"
 
-    agreementsTitle = "বাড়ি ভাড়ার চুক্তিপত্র",
-    agreementsSubtitle = "বাংলা ও ইংরেজি চুক্তি, ডিজিটাল স্বাক্ষর ও NID সংযুক্তি",
-    newAgreementBtn = "নতুন চুক্তি",
-    editAgreementTitle = "চুক্তিপত্র সম্পাদনা",
-    noAgreementsTitle = "এখনো কোনো চুক্তিপত্র তৈরি হয়নি",
-    noAgreementsDesc = "বাংলা বা ইংরেজিতে ফ্ল্যাট ভাড়ার চুক্তি তৈরি করুন, ফর্মে স্বাক্ষর নিন এবং NID কার্ডের উভয় দিক আপলোড করুন।",
-    agreementLangLabel = "চুক্তিপত্রের ভাষা",
-    statusSigned = "স্বাক্ষরিত",
-    statusDraft = "খসড়া",
-    signedCountLabel = { n -> "$n/২ স্বাক্ষরিত" },
-    nidAttachedLabel = "NID যুক্ত",
-    nidMissingLabel = "NID বাকি",
-    viewAgreementBtn = "দেখুন / PDF",
-    signAndEditBtn = "স্বাক্ষর / এডিট",
-    firstPartyHeader = "১ম পক্ষ (বাড়িওয়ালা / মালিক)",
-    secondPartyHeader = "২য় পক্ষ (ভাড়াটিয়া)",
-    agreementTermsHeader = "ভাড়া ও চুক্তির শর্তাবলি",
-    landlordFatherLabel = "মালিকের পিতা / স্বামী",
-    landlordNidLabel = "মালিকের NID নং",
-    tenantFatherLabel = "ভাড়াটিয়ার পিতা / স্বামী",
-    tenantNidLabel = "ভাড়াটিয়ার NID নং",
-    tenantOccupationLabel = "পেশা / কর্মস্থল",
-    tenantPermAddressLabel = "ভাড়াটিয়ার স্থায়ী ঠিকানা",
-    agreementDateLabel = "চুক্তির তারিখ",
-    startDateLabel = "শুরুর তারিখ",
-    endDateLabel = "শেষ তারিখ",
-    durationMonthsLabel = "মেয়াদ (মাস)",
-    noticeDaysLabel = "নোটিশ সময় (দিন)",
-    witness1Label = "সাক্ষী ১ (নাম ও মোবাইল)",
-    witness2Label = "সাক্ষী ২ (নাম ও মোবাইল)",
-    customTermsLabel = "অতিরিক্ত শর্ত (ঐচ্ছিক)",
-    nidUploadHeader = "ভাড়াটিয়ার NID কার্ড আপলোড (সামনে ও পেছনে)",
-    nidFrontBtn = "NID সামনের অংশ",
-    nidBackBtn = "NID পেছনের অংশ",
-    changePhotoBtn = "বদলান",
-    signaturesHeader = "ডিজিটাল স্বাক্ষর (ফর্মে স্বাক্ষর করুন)",
-    signLandlordBtn = "বাড়িওয়ালার স্বাক্ষর",
-    signTenantBtn = "ভাড়াটিয়ার স্বাক্ষর",
-    reSignBtn = "আবার স্বাক্ষর",
-    signPadTitle = "বক্সের ভেতরে স্বাক্ষর করুন",
-    signPadHint = "আঙুল দিয়ে স্পষ্টভাবে স্বাক্ষর আঁকুন",
-    clearSignBtn = "মুছুন",
-    applySignBtn = "স্বাক্ষর সংরক্ষণ",
-    saveAgreementBtn = "চুক্তিপত্র সংরক্ষণ করুন",
-    exportAgreementPdfBtn = "PDF ডাউনলোড / প্রিন্ট",
-    deleteAgreementTitle = { u -> "$u এর চুক্তি মুছে ফেলবেন?" },
-    deleteAgreementMsg = "চুক্তিপত্র, স্বাক্ষর এবং সংযুক্ত NID কার্ডের কপি স্থায়ীভাবে মুছে যাবে।",
-)
+    override val agreementsTitle = "বাড়ি ভাড়ার চুক্তিপত্র"
+    override val agreementsSubtitle = "বাংলা ও ইংরেজি চুক্তি, ডিজিটাল স্বাক্ষর ও NID সংযুক্তি"
+    override val newAgreementBtn = "নতুন চুক্তি"
+    override val editAgreementTitle = "চুক্তিপত্র সম্পাদনা"
+    override val noAgreementsTitle = "এখনো কোনো চুক্তিপত্র তৈরি হয়নি"
+    override val noAgreementsDesc = "বাংলা বা ইংরেজিতে ফ্ল্যাট ভাড়ার চুক্তি তৈরি করুন, ফর্মে স্বাক্ষর নিন এবং NID কার্ডের উভয় দিক আপলোড করুন।"
+    override val agreementLangLabel = "চুক্তিপত্রের ভাষা"
+    override val statusSigned = "স্বাক্ষরিত"
+    override val statusDraft = "খসড়া"
+    override val signedCountLabel: (Int) -> String = { n -> "$n/২ স্বাক্ষরিত" }
+    override val nidAttachedLabel = "NID যুক্ত"
+    override val nidMissingLabel = "NID বাকি"
+    override val viewAgreementBtn = "দেখুন / PDF"
+    override val signAndEditBtn = "স্বাক্ষর / এডিট"
+    override val firstPartyHeader = "১ম পক্ষ (বাড়িওয়ালা / মালিক)"
+    override val secondPartyHeader = "২য় পক্ষ (ভাড়াটিয়া)"
+    override val agreementTermsHeader = "ভাড়া ও চুক্তির শর্তাবলি"
+    override val landlordFatherLabel = "মালিকের পিতা / স্বামী"
+    override val landlordNidLabel = "মালিকের NID নং"
+    override val tenantFatherLabel = "ভাড়াটিয়ার পিতা / স্বামী"
+    override val tenantNidLabel = "ভাড়াটিয়ার NID নং"
+    override val tenantOccupationLabel = "পেশা / কর্মস্থল"
+    override val tenantPermAddressLabel = "ভাড়াটিয়ার স্থায়ী ঠিকানা"
+    override val agreementDateLabel = "চুক্তির তারিখ"
+    override val startDateLabel = "শুরুর তারিখ"
+    override val endDateLabel = "শেষ তারিখ"
+    override val durationMonthsLabel = "মেয়াদ (মাস)"
+    override val noticeDaysLabel = "নোটিশ সময় (দিন)"
+    override val witness1Label = "সাক্ষী ১ (নাম ও মোবাইল)"
+    override val witness2Label = "সাক্ষী ২ (নাম ও মোবাইল)"
+    override val customTermsLabel = "অতিরিক্ত শর্ত (ঐচ্ছিক)"
+    override val nidUploadHeader = "ভাড়াটিয়ার NID কার্ড আপলোড (সামনে ও পেছনে)"
+    override val nidFrontBtn = "NID সামনের অংশ"
+    override val nidBackBtn = "NID পেছনের অংশ"
+    override val changePhotoBtn = "বদলান"
+    override val signaturesHeader = "ডিজিটাল স্বাক্ষর (ফর্মে স্বাক্ষর করুন)"
+    override val signLandlordBtn = "বাড়িওয়ালার স্বাক্ষর"
+    override val signTenantBtn = "ভাড়াটিয়ার স্বাক্ষর"
+    override val reSignBtn = "আবার স্বাক্ষর"
+    override val signPadTitle = "বক্সের ভেতরে স্বাক্ষর করুন"
+    override val signPadHint = "আঙুল দিয়ে স্পষ্টভাবে স্বাক্ষর আঁকুন"
+    override val clearSignBtn = "মুছুন"
+    override val applySignBtn = "স্বাক্ষর সংরক্ষণ"
+    override val saveAgreementBtn = "চুক্তিপত্র সংরক্ষণ করুন"
+    override val exportAgreementPdfBtn = "PDF ডাউনলোড / প্রিন্ট"
+    override val deleteAgreementTitle: (String) -> String = { u -> "$u এর চুক্তি মুছে ফেলবেন?" }
+    override val deleteAgreementMsg = "চুক্তিপত্র, স্বাক্ষর এবং সংযুক্ত NID কার্ডের কপি স্থায়ীভাবে মুছে যাবে।"
+}
 
 val LocalAppLanguage = staticCompositionLocalOf { AppLanguage.BANGLA }
-val LocalAppStrings = staticCompositionLocalOf { BanglaStrings }
+val LocalAppStrings = staticCompositionLocalOf<AppStrings> { BanglaStrings }
 val LocalSetAppLanguage = staticCompositionLocalOf<(AppLanguage) -> Unit> { {} }
 
 @Composable
