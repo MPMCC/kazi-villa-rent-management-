@@ -92,6 +92,7 @@ import com.example.util.appStrings
 import com.example.viewmodel.RentViewModel
 import com.example.viewmodel.UiState
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
@@ -144,6 +145,32 @@ private fun AppTab.label(s: AppStrings): String = when (this) {
 
 @Composable
 private fun RentLedgerApp() {
+    val context = LocalContext.current
+    val isFirebaseReady = remember(context) {
+        FirebaseApp.getApps(context).isNotEmpty() || FirebaseApp.initializeApp(context) != null
+    }
+    if (!isFirebaseReady) {
+        val isBangla = LocalAppLanguage.current == AppLanguage.BANGLA
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .padding(24.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            EmptyStatePanel(
+                icon = Icons.Rounded.NotificationsActive,
+                title = if (isBangla) "Firebase কনফিগারেশন পাওয়া যায়নি" else "Firebase Configuration Missing",
+                message = if (isBangla) {
+                    "এই APK বিল্ডে google-services.json যুক্ত ছিল না। GitHub রিপোজিটরির Settings → Secrets → Actions-এ GOOGLE_SERVICES_JSON সেট করে অথবা app/ ফোল্ডারে google-services.json দিয়ে নতুন APK বিল্ড করুন।"
+                } else {
+                    "This APK was built without google-services.json. Add GOOGLE_SERVICES_JSON to GitHub Secrets (or place app/google-services.json) and rebuild the APK."
+                },
+            )
+        }
+        return
+    }
+
     var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
     DisposableEffect(Unit) {
         val listener = FirebaseAuth.AuthStateListener { auth ->
