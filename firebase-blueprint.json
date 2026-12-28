@@ -210,6 +210,26 @@
         "durationMonths", "noticeDays", "monthlyRent", "serviceCharge", "securityDeposit",
         "landlordName", "tenantName", "status", "createdAt", "updatedAt"
       ]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Tamper-proof audit log tracking who created, edited, paid, or deleted each record by actor UID/email and document ID.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "actorUid": { "type": "string" },
+        "actorEmail": { "type": "string" },
+        "actorName": { "type": "string" },
+        "action": { "type": "string", "enum": ["CREATE", "UPDATE", "DELETE", "PAYMENT", "SIGN", "SETTINGS", "REMINDER"] },
+        "entityType": { "type": "string", "enum": ["UNIT", "BILL", "TRANSACTION", "MAINTENANCE", "AGREEMENT", "REMINDER", "SETTINGS", "ACCESS"] },
+        "entityId": { "type": "string" },
+        "entityLabel": { "type": "string" },
+        "summary": { "type": "string" },
+        "changes": { "type": "string" },
+        "source": { "type": "string", "enum": ["WEB", "ANDROID"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "actorUid", "action", "entityType", "entityId", "entityLabel", "summary", "source", "createdAt"]
     }
   },
   "firestore": {
@@ -240,6 +260,10 @@
     "/users/{userId}/agreements/{agreementId}": {
       "schema": { "$ref": "#/entities/RentAgreement" },
       "description": "Signed and draft house rent agreements with NID card copies in Bangla and English."
+    },
+    "/users/{userId}/activity_logs/{logId}": {
+      "schema": { "$ref": "#/entities/ActivityLog" },
+      "description": "Append-only edit history tracking actor UID/email, entity ID, source, and field-level diffs."
     },
     "/workspace_invites/{inviteId}": {
       "schema": { "$ref": "#/entities/WorkspaceInvite" },

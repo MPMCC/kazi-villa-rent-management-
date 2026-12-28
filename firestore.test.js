@@ -502,3 +502,89 @@ test("House rent agreements validate bilingual schema, NID/signature fields, and
   await assertFails(eveDb.collection("users").doc(ALICE_UID).collection("agreements").get());
 });
 
+test("Activity logs enforce actorUid authenticity, append-only immutability, and owner-only delete", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID, {
+    email: "alice@example.com",
+    email_verified: true,
+  }).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID, {
+    email: "bob@example.com",
+    email_verified: true,
+  }).firestore();
+  const eveDb = testEnv.authenticatedContext("eve_intruder", {
+    email: "eve@example.com",
+    email_verified: true,
+  }).firestore();
+
+  const created = pastDate(4000);
+  await assertSucceeds(
+    aliceDb.collection("workspace_invites").doc(`${ALICE_UID}_bob@example.com`).set({
+      ownerId: ALICE_UID,
+      ownerName: "Kazi Villa",
+      ownerEmail: "alice@example.com",
+      memberEmail: "bob@example.com",
+      role: "MANAGER",
+      createdAt: created,
+    })
+  );
+
+  // Verified collaborator Bob can log his own edit
+  await assertSucceeds(
+    bobDb.collection("users").doc(ALICE_UID).collection("activity_logs").doc("log_1").set({
+      userId: ALICE_UID,
+      actorUid: BOB_UID,
+      actorEmail: "bob@example.com",
+      actorName: "Bob Manager",
+      action: "UPDATE",
+      entityType: "UNIT",
+      entityId: "flat_2a",
+      entityLabel: "Flat 2A",
+      summary: "Updated monthly rent for Flat 2A",
+      changes: "monthlyRent: 18000 → 19000",
+      source: "WEB",
+      createdAt: created,
+    })
+  );
+
+  // Bob CANNOT spoof Alice's actorUid
+  await assertFails(
+    bobDb.collection("users").doc(ALICE_UID).collection("activity_logs").doc("log_spoof").set({
+      userId: ALICE_UID,
+      actorUid: ALICE_UID,
+      actorEmail: "alice@example.com",
+      action: "DELETE",
+      entityType: "UNIT",
+      entityId: "flat_2a",
+      entityLabel: "Flat 2A",
+      summary: "Spoofed log",
+      source: "WEB",
+      createdAt: created,
+    })
+  );
+
+  // Neither Alice nor Bob can mutate an existing history entry
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("activity_logs").doc("log_1").update({
+      summary: "Tampered history",
+    })
+  );
+
+  // Bob cannot delete history; Eve cannot read history; Owner Alice can read and delete
+  await assertFails(
+    bobDb.collection("users").doc(ALICE_UID).collection("activity_logs").doc("log_1").delete()
+  );
+  await assertFails(
+    eveDb.collection("users").doc(ALICE_UID).collection("activity_logs").get()
+  );
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("activity_logs").get()
+  );
+  await assertSucceeds(
+    bobDb.collection("users").doc(ALICE_UID).collection("activity_logs").get()
+  );
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("activity_logs").doc("log_1").delete()
+  );
+});
+
+

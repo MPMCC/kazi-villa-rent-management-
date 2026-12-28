@@ -36,7 +36,74 @@ class RentRepository(
     private fun maintenanceCol(workspaceId: String) = userDoc(workspaceId).collection("maintenance")
     private fun remindersCol(workspaceId: String) = userDoc(workspaceId).collection("reminders")
     private fun agreementsCol(workspaceId: String) = userDoc(workspaceId).collection("agreements")
+    private fun activityLogsCol(workspaceId: String) = userDoc(workspaceId).collection("activity_logs")
     private fun invitesCol() = db.collection("workspace_invites")
+
+    private fun buildDiff(
+        before: Map<String, Any?>?,
+        after: Map<String, Any?>,
+        fields: List<Pair<String, String>>,
+    ): String {
+        if (before == null) return ""
+        val parts = mutableListOf<String>()
+        for ((key, label) in fields) {
+            val isImg = key.contains("Base64")
+            if (isImg) {
+                val had = !before[key]?.toString().isNullOrBlank()
+                val has = !after[key]?.toString().isNullOrBlank()
+                when {
+                    !had && has -> parts.add("$label: Added")
+                    had && !has -> parts.add("$label: Removed")
+                    had && has && before[key]?.toString() != after[key]?.toString() -> parts.add("$label: Updated")
+                }
+                continue
+            }
+            val oldVal = before[key]?.toString()?.trim().orEmpty()
+            val newVal = after[key]?.toString()?.trim().orEmpty()
+            if (oldVal != newVal) {
+                val oDisp = if (oldVal.isEmpty()) "—" else if (oldVal.length > 50) oldVal.take(47) + "..." else oldVal
+                val nDisp = if (newVal.isEmpty()) "—" else if (newVal.length > 50) newVal.take(47) + "..." else newVal
+                parts.add("$label: $oDisp → $nDisp")
+            }
+        }
+        return parts.joinToString(" | ").take(1480)
+    }
+
+    private suspend fun logActivity(
+        workspaceId: String,
+        action: String,
+        entityType: String,
+        entityId: String,
+        entityLabel: String,
+        summary: String,
+        changes: String = "",
+    ) {
+        val user = auth.currentUser ?: return
+        try {
+            val safeEntityId = entityId.trim().ifBlank { "unknown" }.take(128)
+            val safeLabel = entityLabel.trim().ifBlank { safeEntityId }.take(140)
+            val safeSummary = summary.trim().ifBlank { "$action $entityType" }.take(300)
+            val payload = hashMapOf<String, Any>(
+                "userId" to workspaceId,
+                "actorUid" to user.uid,
+                "actorEmail" to user.email.orEmpty().trim().lowercase().take(120),
+                "actorName" to user.displayName.orEmpty().trim().take(100),
+                "action" to action,
+                "entityType" to entityType,
+                "entityId" to safeEntityId,
+                "entityLabel" to safeLabel,
+                "summary" to safeSummary,
+                "changes" to changes.take(1480),
+                "source" to "ANDROID",
+                "createdAt" to FieldValue.serverTimestamp(),
+            )
+            activityLogsCol(workspaceId).document().set(payload).await()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Non-blocking audit log write: do not fail the primary action.
+        }
+    }
 
     private fun <T> Flow<T>.logAndRethrow(op: OperationType, path: String): Flow<T> =
         catch { error ->
@@ -213,6 +280,14 @@ class RentRepository(
                 "createdAt" to FieldValue.serverTimestamp(),
             )
             invitesCol().document(inviteId).set(payload).await()
+            logActivity(
+                workspaceId = ownerId,
+                action = "CREATE",
+                entityType = "ACCESS",
+                entityId = inviteId.replace(Regex("[^a-zA-Z0-9_\\-]"), "_").take(128),
+                entityLabel = cleanEmail,
+                summary = "Granted shared access to $cleanEmail",
+            )
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -225,9 +300,21 @@ class RentRepository(
     suspend fun removeSharedMember(inviteId: String): Result<Unit> {
         val path = "workspace_invites/$inviteId"
         return try {
-            requireSignedInUserId()
+            val uid = requireSignedInUserId()
             require(inviteId.isNotBlank()) { "Invite ID is required." }
+            val ownerPrefix = "${uid}_"
             invitesCol().document(inviteId).delete().await()
+            if (inviteId.startsWith(ownerPrefix)) {
+                val removedEmail = inviteId.removePrefix(ownerPrefix)
+                logActivity(
+                    workspaceId = uid,
+                    action = "DELETE",
+                    entityType = "ACCESS",
+                    entityId = inviteId.replace(Regex("[^a-zA-Z0-9_\\-]"), "_").take(128),
+                    entityLabel = removedEmail,
+                    summary = "Removed shared access ($removedEmail)",
+                )
+            }
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -306,6 +393,7 @@ class RentRepository(
                 "receiptTemplate" to profile.receiptTemplate.trim().take(800),
                 "updatedAt" to FieldValue.serverTimestamp(),
             )
+            val before = if (snapshot.exists()) snapshot.data else null
             if (snapshot.exists()) {
                 docRef.update(common).await()
             } else {
@@ -316,6 +404,27 @@ class RentRepository(
                     )
                 ).await()
             }
+            logActivity(
+                workspaceId = workspaceId,
+                action = "SETTINGS",
+                entityType = "SETTINGS",
+                entityId = workspaceId,
+                entityLabel = propertyName,
+                summary = "Updated property & reminder settings",
+                changes = buildDiff(
+                    before,
+                    common,
+                    listOf(
+                        "propertyName" to "Property",
+                        "landlordName" to "Landlord",
+                        "landlordPhone" to "Phone",
+                        "currencySymbol" to "Currency",
+                        "reminderEnabled" to "AutoReminder",
+                        "reminderDayOfMonth" to "RemDay",
+                        "defaultChannel" to "Channel",
+                    ),
+                ),
+            )
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -357,7 +466,9 @@ class RentRepository(
                 unitsCol(workspaceId).document(unit.id)
             }
             path = docRef.path
-            if (unit.id.isBlank()) {
+            val isCreate = unit.id.isBlank()
+            val before = if (!isCreate) runCatching { docRef.get().await().data }.getOrNull() else null
+            if (isCreate) {
                 docRef.set(
                     common + mapOf(
                         "userId" to workspaceId,
@@ -367,6 +478,35 @@ class RentRepository(
             } else {
                 docRef.update(common).await()
             }
+            val label = buildString {
+                append(unitNumber)
+                val tName = common["tenantName"]?.toString().orEmpty()
+                if (tName.isNotEmpty()) append(" • ").append(tName)
+            }
+            logActivity(
+                workspaceId = workspaceId,
+                action = if (isCreate) "CREATE" else "UPDATE",
+                entityType = "UNIT",
+                entityId = docRef.id,
+                entityLabel = label,
+                summary = if (isCreate) "Added unit $unitNumber" else "Updated unit $unitNumber",
+                changes = buildDiff(
+                    before,
+                    common,
+                    listOf(
+                        "unitNumber" to "Unit",
+                        "monthlyRent" to "Rent",
+                        "serviceCharge" to "Service",
+                        "securityDeposit" to "Deposit",
+                        "dueDay" to "DueDay",
+                        "status" to "Status",
+                        "tenantName" to "Tenant",
+                        "tenantPhone" to "Phone",
+                        "floor" to "Floor",
+                        "notes" to "Notes",
+                    ),
+                ),
+            )
             Result.success(docRef.id)
         } catch (e: CancellationException) {
             throw e
@@ -381,7 +521,18 @@ class RentRepository(
         return try {
             requireSignedInUserId()
             require(unitId.isNotBlank()) { "Unit ID is required." }
+            val before = runCatching { unitsCol(workspaceId).document(unitId).get().await().data }.getOrNull()
             unitsCol(workspaceId).document(unitId).delete().await()
+            val uNum = before?.get("unitNumber")?.toString().orEmpty().ifBlank { unitId }
+            logActivity(
+                workspaceId = workspaceId,
+                action = "DELETE",
+                entityType = "UNIT",
+                entityId = unitId,
+                entityLabel = uNum,
+                summary = "Deleted unit $uNum",
+                changes = before?.let { "Rent: ${it["monthlyRent"] ?: 0} | Tenant: ${it["tenantName"] ?: "—"}" }.orEmpty(),
+            )
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -443,7 +594,9 @@ class RentRepository(
 
             val docRef = if (bill.id.isBlank()) billsCol(workspaceId).document() else billsCol(workspaceId).document(bill.id)
             path = docRef.path
-            if (bill.id.isBlank()) {
+            val isCreate = bill.id.isBlank()
+            val before = if (!isCreate) runCatching { docRef.get().await().data }.getOrNull() else null
+            if (isCreate) {
                 mutableFields["userId"] = workspaceId
                 mutableFields["unitId"] = bill.unitId
                 mutableFields["createdAt"] = FieldValue.serverTimestamp()
@@ -451,6 +604,33 @@ class RentRepository(
             } else {
                 docRef.update(mutableFields).await()
             }
+            val inv = mutableFields["invoiceNumber"]?.toString().orEmpty().ifBlank { docRef.id }
+            logActivity(
+                workspaceId = workspaceId,
+                action = if (isCreate) "CREATE" else "UPDATE",
+                entityType = "BILL",
+                entityId = docRef.id,
+                entityLabel = "$inv ($unitNum)",
+                summary = if (isCreate) "Created bill $inv for $unitNum" else "Updated bill $inv",
+                changes = buildDiff(
+                    before,
+                    mutableFields,
+                    listOf(
+                        "tenantName" to "Tenant",
+                        "billingMonth" to "Month",
+                        "baseRent" to "Rent",
+                        "utilityCharge" to "Utility",
+                        "serviceCharge" to "Service",
+                        "otherCharges" to "Other",
+                        "previousArrears" to "Arrears",
+                        "discount" to "Discount",
+                        "totalAmount" to "Total",
+                        "paidAmount" to "Paid",
+                        "dueDate" to "Due",
+                        "status" to "Status",
+                    ),
+                ),
+            )
             Result.success(docRef.id)
         } catch (e: CancellationException) {
             throw e
@@ -507,6 +687,15 @@ class RentRepository(
                     )
                 ).await()
             }
+            logActivity(
+                workspaceId = workspaceId,
+                action = "PAYMENT",
+                entityType = "BILL",
+                entityId = bill.id,
+                entityLabel = "${bill.invoiceNumber} (${bill.unitNumber})",
+                summary = "Recorded payment of $safeAmount via ${method.name}",
+                changes = "Paid: ${bill.paidAmount} → $newPaidTotal | Status: ${bill.status} → ${newStatus.name} | Date: $paidDate",
+            )
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -521,7 +710,19 @@ class RentRepository(
         return try {
             requireSignedInUserId()
             require(billId.isNotBlank()) { "Bill ID is required." }
+            val before = runCatching { billsCol(workspaceId).document(billId).get().await().data }.getOrNull()
             billsCol(workspaceId).document(billId).delete().await()
+            val inv = before?.get("invoiceNumber")?.toString().orEmpty().ifBlank { billId }
+            val unitNum = before?.get("unitNumber")?.toString().orEmpty()
+            logActivity(
+                workspaceId = workspaceId,
+                action = "DELETE",
+                entityType = "BILL",
+                entityId = billId,
+                entityLabel = if (unitNum.isNotEmpty()) "$inv ($unitNum)" else inv,
+                summary = "Deleted bill $inv",
+                changes = before?.let { "Total: ${it["totalAmount"] ?: 0} | Month: ${it["billingMonth"] ?: ""}" }.orEmpty(),
+            )
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -557,11 +758,35 @@ class RentRepository(
             )
             val docRef = if (tx.id.isBlank()) transactionsCol(workspaceId).document() else transactionsCol(workspaceId).document(tx.id)
             path = docRef.path
-            if (tx.id.isBlank()) {
+            val isCreate = tx.id.isBlank()
+            val before = if (!isCreate) runCatching { docRef.get().await().data }.getOrNull() else null
+            if (isCreate) {
                 docRef.set(common + mapOf("userId" to workspaceId, "createdAt" to FieldValue.serverTimestamp())).await()
             } else {
                 docRef.update(common).await()
             }
+            val typeStr = common["type"]?.toString().orEmpty()
+            logActivity(
+                workspaceId = workspaceId,
+                action = if (isCreate) "CREATE" else "UPDATE",
+                entityType = "TRANSACTION",
+                entityId = docRef.id,
+                entityLabel = "$title (${common["amount"]})",
+                summary = if (isCreate) "Added ${typeStr.lowercase()} entry: $title" else "Updated ${typeStr.lowercase()} entry: $title",
+                changes = buildDiff(
+                    before,
+                    common,
+                    listOf(
+                        "type" to "Type",
+                        "title" to "Title",
+                        "category" to "Category",
+                        "amount" to "Amount",
+                        "date" to "Date",
+                        "unitNumber" to "Unit",
+                        "paymentMethod" to "Method",
+                    ),
+                ),
+            )
             Result.success(docRef.id)
         } catch (e: CancellationException) {
             throw e
@@ -576,7 +801,18 @@ class RentRepository(
         return try {
             requireSignedInUserId()
             require(transactionId.isNotBlank()) { "Transaction ID is required." }
+            val before = runCatching { transactionsCol(workspaceId).document(transactionId).get().await().data }.getOrNull()
             transactionsCol(workspaceId).document(transactionId).delete().await()
+            val title = before?.get("title")?.toString().orEmpty().ifBlank { transactionId }
+            logActivity(
+                workspaceId = workspaceId,
+                action = "DELETE",
+                entityType = "TRANSACTION",
+                entityId = transactionId,
+                entityLabel = title,
+                summary = "Deleted ledger entry: $title",
+                changes = before?.let { "Amount: ${it["amount"] ?: 0} | Date: ${it["date"] ?: ""}" }.orEmpty(),
+            )
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -614,7 +850,9 @@ class RentRepository(
             )
             val docRef = if (record.id.isBlank()) maintenanceCol(workspaceId).document() else maintenanceCol(workspaceId).document(record.id)
             path = docRef.path
-            if (record.id.isBlank()) {
+            val isCreate = record.id.isBlank()
+            val before = if (!isCreate) runCatching { docRef.get().await().data }.getOrNull() else null
+            if (isCreate) {
                 docRef.set(
                     common + mapOf(
                         "userId" to workspaceId,
@@ -648,6 +886,27 @@ class RentRepository(
                 ).await()
             }
 
+            logActivity(
+                workspaceId = workspaceId,
+                action = if (isCreate) "CREATE" else "UPDATE",
+                entityType = "MAINTENANCE",
+                entityId = docRef.id,
+                entityLabel = "${record.unitNumber} • $title",
+                summary = if (isCreate) "Logged repair: $title (${record.unitNumber})" else "Updated repair: $title",
+                changes = buildDiff(
+                    before,
+                    common,
+                    listOf(
+                        "title" to "Title",
+                        "priority" to "Priority",
+                        "status" to "Status",
+                        "estimatedCost" to "EstCost",
+                        "actualCost" to "ActCost",
+                        "vendorName" to "Vendor",
+                        "resolvedDate" to "Resolved",
+                    ),
+                ),
+            )
             Result.success(docRef.id)
         } catch (e: CancellationException) {
             throw e
@@ -662,7 +921,18 @@ class RentRepository(
         return try {
             requireSignedInUserId()
             require(ticketId.isNotBlank()) { "Ticket ID is required." }
+            val before = runCatching { maintenanceCol(workspaceId).document(ticketId).get().await().data }.getOrNull()
             maintenanceCol(workspaceId).document(ticketId).delete().await()
+            val title = before?.get("title")?.toString().orEmpty().ifBlank { ticketId }
+            val uNum = before?.get("unitNumber")?.toString().orEmpty()
+            logActivity(
+                workspaceId = workspaceId,
+                action = "DELETE",
+                entityType = "MAINTENANCE",
+                entityId = ticketId,
+                entityLabel = if (uNum.isNotEmpty()) "$uNum • $title" else title,
+                summary = "Deleted repair ticket: $title",
+            )
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -694,6 +964,14 @@ class RentRepository(
                     "createdAt" to FieldValue.serverTimestamp(),
                 )
             ).await()
+            logActivity(
+                workspaceId = workspaceId,
+                action = "REMINDER",
+                entityType = "REMINDER",
+                entityId = docRef.id,
+                entityLabel = "${log.unitNumber} • ${LogChannel.safeParse(log.channel).name}",
+                summary = "Sent ${LogChannel.safeParse(log.channel).name} reminder to ${log.tenantName} (${log.unitNumber})",
+            )
             Result.success(docRef.id)
         } catch (e: CancellationException) {
             throw e
@@ -785,11 +1063,51 @@ class RentRepository(
             )
             val docRef = if (agreement.id.isBlank()) agreementsCol(workspaceId).document() else agreementsCol(workspaceId).document(agreement.id)
             path = docRef.path
-            if (agreement.id.isBlank()) {
+            val isCreate = agreement.id.isBlank()
+            val before = if (!isCreate) runCatching { docRef.get().await().data }.getOrNull() else null
+            if (isCreate) {
                 docRef.set(common + mapOf("userId" to workspaceId, "createdAt" to FieldValue.serverTimestamp())).await()
             } else {
                 docRef.update(common).await()
             }
+            val newlySigned = (before?.get("landlordSignatureBase64")?.toString().isNullOrBlank() &&
+                agreement.landlordSignatureBase64.isNotBlank()) ||
+                (before?.get("tenantSignatureBase64")?.toString().isNullOrBlank() &&
+                    agreement.tenantSignatureBase64.isNotBlank())
+            logActivity(
+                workspaceId = workspaceId,
+                action = when {
+                    newlySigned -> "SIGN"
+                    isCreate -> "CREATE"
+                    else -> "UPDATE"
+                },
+                entityType = "AGREEMENT",
+                entityId = docRef.id,
+                entityLabel = "$unitNumber • $tenantName",
+                summary = when {
+                    newlySigned -> "Signed rent agreement for $unitNumber"
+                    isCreate -> "Created rent agreement for $unitNumber"
+                    else -> "Updated rent agreement for $unitNumber"
+                },
+                changes = buildDiff(
+                    before,
+                    common,
+                    listOf(
+                        "unitNumber" to "Unit",
+                        "tenantName" to "Tenant",
+                        "landlordName" to "Landlord",
+                        "monthlyRent" to "Rent",
+                        "serviceCharge" to "Service",
+                        "securityDeposit" to "Deposit",
+                        "status" to "Status",
+                        "language" to "Lang",
+                        "landlordSignatureBase64" to "LandlordSign",
+                        "tenantSignatureBase64" to "TenantSign",
+                        "tenantNidFrontBase64" to "NIDFront",
+                        "tenantNidBackBase64" to "NIDBack",
+                    ),
+                ),
+            )
             Result.success(docRef.id)
         } catch (e: CancellationException) {
             throw e
@@ -804,7 +1122,18 @@ class RentRepository(
         return try {
             requireSignedInUserId()
             require(agreementId.isNotBlank()) { "Agreement ID is required." }
+            val before = runCatching { agreementsCol(workspaceId).document(agreementId).get().await().data }.getOrNull()
             agreementsCol(workspaceId).document(agreementId).delete().await()
+            val uNum = before?.get("unitNumber")?.toString().orEmpty().ifBlank { agreementId }
+            val tName = before?.get("tenantName")?.toString().orEmpty()
+            logActivity(
+                workspaceId = workspaceId,
+                action = "DELETE",
+                entityType = "AGREEMENT",
+                entityId = agreementId,
+                entityLabel = if (tName.isNotEmpty()) "$uNum • $tName" else uNum,
+                summary = "Deleted rent agreement $uNum",
+            )
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e

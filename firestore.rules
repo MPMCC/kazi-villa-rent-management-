@@ -236,6 +236,21 @@ service cloud.firestore {
         && isValidTimestamp(data.updatedAt);
     }
 
+    function isValidActivityLog(data, userId) {
+      return data.userId == userId
+        && data.actorUid == request.auth.uid
+        && data.action in ['CREATE', 'UPDATE', 'DELETE', 'PAYMENT', 'SIGN', 'SETTINGS', 'REMINDER']
+        && data.entityType in ['UNIT', 'BILL', 'TRANSACTION', 'MAINTENANCE', 'AGREEMENT', 'REMINDER', 'SETTINGS', 'ACCESS']
+        && data.entityId is string && data.entityId.size() >= 1 && data.entityId.size() <= 128
+        && data.entityLabel is string && data.entityLabel.size() >= 1 && data.entityLabel.size() <= 140
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 300
+        && data.source in ['WEB', 'ANDROID']
+        && isOptString(data, 'actorEmail', 120)
+        && isOptString(data, 'actorName', 100)
+        && isOptString(data, 'changes', 1500)
+        && isValidTimestamp(data.createdAt);
+    }
+
     // --- Shared Access Invites ---
     match /workspace_invites/{inviteId} {
       allow get: if isSignedIn()
@@ -501,6 +516,28 @@ service cloud.firestore {
           ]);
 
         allow delete: if canAccessWorkspace(userId) && isValidId(agreementId);
+      }
+
+      // Append-only edit history / audit logs (actorUid enforced against request.auth.uid)
+      match /activity_logs/{logId} {
+        allow list: if canAccessWorkspace(userId);
+        allow get: if canAccessWorkspace(userId) && isValidId(logId);
+
+        allow create: if canAccessWorkspace(userId)
+          && isValidId(logId)
+          && isValidActivityLog(incoming(), userId)
+          && incoming().keys().hasAll([
+            'userId', 'actorUid', 'action', 'entityType', 'entityId',
+            'entityLabel', 'summary', 'source', 'createdAt'
+          ])
+          && incoming().keys().hasOnly([
+            'userId', 'actorUid', 'actorEmail', 'actorName', 'action',
+            'entityType', 'entityId', 'entityLabel', 'summary', 'changes',
+            'source', 'createdAt'
+          ]);
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(logId);
       }
     }
   }

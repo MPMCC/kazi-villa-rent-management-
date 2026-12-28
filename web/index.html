@@ -524,6 +524,64 @@
       margin-bottom: 4px;
     }
 
+    .btn-danger {
+      background: #fff;
+      color: var(--overdue-fg);
+      border: 1px solid #f2b8b5;
+    }
+    .btn-danger:hover { background: var(--overdue-bg); }
+    .btn-accent {
+      background: var(--gold);
+      color: var(--ink);
+    }
+    .id-pill {
+      display: inline-block;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+      background: var(--surface-alt);
+      color: var(--ink-secondary);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 2px 7px;
+      word-break: break-all;
+    }
+    .diff-box {
+      margin-top: 6px;
+      font-size: 12px;
+      color: var(--ink-secondary);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 9px;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .badge-web { background: #e0f2fe; color: #075985; }
+    .badge-android { background: #dcfce7; color: #166534; }
+    .badge-create { background: #dcfce7; color: #166534; }
+    .badge-update { background: #e0f2fe; color: #075985; }
+    .badge-delete { background: var(--overdue-bg); color: var(--overdue-fg); }
+    .badge-payment { background: #fef3c7; color: #92400e; }
+    .badge-sign { background: #ede9fe; color: #5b21b6; }
+    .badge-settings { background: var(--surface-alt); color: var(--ink-secondary); }
+    .toast-bar {
+      position: fixed;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--ink);
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      z-index: 90;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.22);
+    }
+    .print-only { display: none; }
+    .action-group { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+
     @media (max-width: 820px) {
       .shell { flex-direction: column; }
       .sidebar {
@@ -541,10 +599,14 @@
 
     @media print {
       body { background: #fff; }
-      .shell, .no-print { display: none !important; }
+      .shell, .no-print, .toast-bar { display: none !important; }
+      body.print-main .shell { display: block !important; }
+      body.print-main .sidebar, body.print-main .topbar, body.print-main .filter-row { display: none !important; }
+      body.print-main .main { padding: 0; max-width: none; }
       .modal-backdrop { position: static; background: none; padding: 0; display: block; }
       .modal { max-width: none; max-height: none; box-shadow: none; padding: 0; }
       .page-break { page-break-before: always; break-before: page; padding-top: 12px; }
+      .print-only { display: block !important; }
     }
   </style>
 </head>
@@ -744,7 +806,139 @@
         agrDeleteConfirm: "এই চুক্তিপত্রটি স্থায়ীভাবে মুছে ফেলতে চান?",
         agrValidationErr: "ফ্ল্যাট নং, বাড়ির নাম, বাড়িওয়ালার নাম ও ভাড়াটিয়ার নাম অবশ্যই লিখুন।",
         agrImgErr: "ছবিটি প্রসেস করা যায়নি। অন্য একটি পরিষ্কার ছবি বেছে নিন।",
-        agrStatusLabel: "অবস্থা (Status)"
+        agrStatusLabel: "অবস্থা (Status)",
+        navHistory: "হিস্ট্রি",
+        addUnitBtn: "+ নতুন ফ্ল্যাট",
+        editBtn: "এডিট",
+        deleteBtn: "মুছুন",
+        saveBtn: "সেভ করুন",
+        saving: "সেভ হচ্ছে...",
+        cancelBtn: "বাতিল",
+        unitFormNew: "নতুন ফ্ল্যাট যোগ করুন",
+        unitFormEdit: "ফ্ল্যাট সম্পাদনা করুন",
+        unitNumberLbl: "ফ্ল্যাট / ইউনিট নং *",
+        buildingNameLbl: "বিল্ডিং / বাড়ির নাম",
+        floorLbl: "তলা (Floor)",
+        unitTypeLbl: "ফ্ল্যাটের ধরন",
+        monthlyRentLbl: "মাসিক ভাড়া (৳)",
+        serviceChargeLbl: "সার্ভিস চার্জ (৳)",
+        securityDepositLbl: "সিকিউরিটি ডিপোজিট (৳)",
+        dueDayLbl: "ভাড়া পরিশোধের তারিখ (১-২৮)",
+        statusLbl: "অবস্থা",
+        tenantNameLbl: "ভাড়াটিয়ার নাম",
+        tenantPhoneLbl: "ভাড়াটিয়ার মোবাইল",
+        tenantEmailLbl: "ভাড়াটিয়ার ইমেইল",
+        leaseStartLbl: "ভাড়া শুরুর তারিখ",
+        leaseEndLbl: "মেয়াদ শেষের তারিখ",
+        emergencyLbl: "জরুরি যোগাযোগ",
+        notesLbl: "নোট / মন্তব্য",
+        unitReqErr: "ফ্ল্যাট নম্বর অবশ্যই লিখুন।",
+        unitDelConfirm: "এই ফ্ল্যাটটি মুছে ফেলতে চান?",
+        addBillBtn: "+ নতুন বিল",
+        autoBillBtn: "অটো-বিল তৈরি",
+        autoBillDone: (n) => `${n}টি নতুন বিল তৈরি হয়েছে।`,
+        autoBillNone: "সকল ভাড়া করা ফ্ল্যাটের বিল আগেই তৈরি আছে।",
+        billFormNew: "নতুন ভাড়া বিল তৈরি",
+        billFormEdit: "ভাড়া বিল সম্পাদনা",
+        selectUnitLbl: "ফ্ল্যাট নির্বাচন করুন *",
+        invoiceNoLbl: "ইনভয়েস নম্বর",
+        billingMonthLbl: "বিলের মাস (YYYY-MM)",
+        dueDateLbl: "পরিশোধের শেষ তারিখ",
+        baseRentLbl: "মূল ভাড়া (৳)",
+        utilityLbl: "ইউটিলিটি / বিদ্যুৎ / গ্যাস (৳)",
+        otherChargesLbl: "অন্যান্য চার্জ (৳)",
+        arrearsLbl: "পূর্বের বকেয়া (৳)",
+        discountLbl: "ছাড় / ডিসকাউন্ট (৳)",
+        paidAmtLbl: "পরিশোধিত টাকা (৳)",
+        billReqErr: "ফ্ল্যাট এবং ভাড়াটিয়ার নাম অবশ্যই দিন।",
+        billDelConfirm: "এই বিলটি স্থায়ীভাবে মুছে ফেলতে চান?",
+        payBtn: "পেমেন্ট",
+        payModalTitle: "পেমেন্ট গ্রহণ করুন",
+        payAmountLbl: "জমাকৃত টাকা (৳)",
+        payDateLbl: "পেমেন্টের তারিখ",
+        payMethodLbl: "পেমেন্ট মাধ্যম",
+        recordInLedgerLbl: "আয়-ব্যয়ের খতিয়ানে (Ledger) আয় হিসেবে যোগ করুন",
+        confirmPayBtn: "পেমেন্ট সেভ করুন",
+        payReqErr: "সঠিক টাকার পরিমাণ লিখুন।",
+        addTxBtn: "+ আয়/ব্যয় যোগ করুন",
+        txFormNew: "নতুন আয় / ব্যয় এন্ট্রি",
+        txFormEdit: "আয় / ব্যয় সম্পাদনা",
+        txTypeLbl: "ধরন",
+        txCatLbl: "খাত / ক্যাটাগরি",
+        txTitleLbl: "বিবরণ / শিরোনাম *",
+        txAmountLbl: "টাকার পরিমাণ (৳) *",
+        txDateLbl: "তারিখ",
+        txUnitOptLbl: "ফ্ল্যাট (ঐচ্ছিক)",
+        txGeneralOpt: "সাধারণ (General)",
+        txReqErr: "শিরোনাম এবং ০ এর বেশি টাকার পরিমাণ লিখুন।",
+        txDelConfirm: "এই আয়-ব্যয় এন্ট্রিটি মুছে ফেলতে চান?",
+        addMntBtn: "+ মেরামত যোগ করুন",
+        mntFormNew: "নতুন মেরামত রেকর্ড",
+        mntFormEdit: "মেরামত সম্পাদনা",
+        mntTitleLbl: "সমস্যার শিরোনাম *",
+        mntDescLbl: "বিস্তারিত বিবরণ",
+        mntPriorityLbl: "গুরুত্ব (Priority)",
+        mntEstCostLbl: "আনুমানিক খরচ (৳)",
+        mntActCostLbl: "আসল খরচ (৳)",
+        mntReportedLbl: "অভিযোগের তারিখ",
+        mntResolvedLbl: "সমাধানের তারিখ",
+        mntVendorLbl: "মিস্ত্রি / ভেন্ডরের নাম",
+        mntRecordExpLbl: "আসল খরচ আয়-ব্যয় খতিয়ানে খরচ হিসেবে যোগ করুন",
+        mntReqErr: "ফ্ল্যাট এবং সমস্যার শিরোনাম অবশ্যই দিন।",
+        mntDelConfirm: "এই মেরামত রেকর্ডটি মুছে ফেলতে চান?",
+        showAllTickets: "সব মেরামত দেখান",
+        showActiveTickets: "শুধু চলমান",
+        editSettingsBtn: "সেটিংস এডিট করুন",
+        settingsModalTitle: "বাড়ি ও রিমাইন্ডার সেটিংস",
+        propNameLbl: "বাড়ির নাম *",
+        landlordNameLbl: "বাড়িওয়ালার নাম",
+        landlordPhoneLbl: "বাড়িওয়ালার ফোন",
+        landlordEmailLbl: "বাড়িওয়ালার ইমেইল",
+        propAddrLbl: "বাড়ির ঠিকানা",
+        currencyLbl: "মুদ্রা চিহ্ন",
+        payInstrLbl: "পেমেন্ট নির্দেশনা (bKash / Bank)",
+        remEnabledLbl: "স্বয়ংক্রিয় মাসিক রিমাইন্ডার চালু রাখুন",
+        remDayLbl: "রিমাইন্ডারের দিন (১-২৮)",
+        remChannelLbl: "ডিফল্ট মাধ্যম",
+        rentTplLbl: "ভাড়া রিমাইন্ডার মেসেজ টেমপ্লেট",
+        overdueTplLbl: "বকেয়া মেসেজ টেমপ্লেট",
+        receiptTplLbl: "রিসিট মেসেজ টেমপ্লেট",
+        copiedToast: "কপি হয়েছে!",
+        savedToast: "সফলভাবে সেভ হয়েছে!",
+        deletedToast: "মুছে ফেলা হয়েছে!",
+        histTotal: "মোট এডিট রেকর্ড",
+        histEditors: "এডিটকারীর সংখ্যা",
+        histWeb: "ওয়েব থেকে এডিট",
+        histAndroid: "অ্যাপ থেকে এডিট",
+        histSearchPh: "ID, ফ্ল্যাট, নাম বা ইমেইল দিয়ে খুঁজুন...",
+        histAllActors: "সকল ব্যবহারকারী",
+        histEmpty: "এখনো কোনো এডিট ইতিহাস পাওয়া যায়নি। ওয়েবসাইট বা অ্যাপ থেকে কিছু যোগ বা এডিট করলেই এখানে ID সহ দেখা যাবে।",
+        histDeleteConfirm: "এই ইতিহাস রেকর্ডটি স্থায়ীভাবে মুছে ফেলতে চান?",
+        histOwnerOnlyNote: "নিরাপত্তার জন্য এডিট ইতিহাস পরিবর্তন করা যায় না। শুধু মালিক রেকর্ড মুছতে পারবেন।",
+        histColTime: "সময়",
+        histColActor: "কে এডিট করেছেন",
+        histColSource: "মাধ্যম",
+        histColAction: "কাজ",
+        histColTarget: "তথ্য ও ডকুমেন্ট ID",
+        histColChanges: "কী পরিবর্তন হয়েছে",
+        noUnitsHint: "কোনো ফ্ল্যাট পাওয়া যায়নি। উপরের '+ নতুন ফ্ল্যাট' বাটনে ক্লিক করে যোগ করুন।",
+        noBillsHint: (m) => `${m} মাসের কোনো ভাড়া বিল নেই। '+ নতুন বিল' বা 'অটো-বিল তৈরি' বাটন ব্যবহার করুন।`,
+        noTxHint: "এই মাসে কোনো আয় বা ব্যয়ের এন্ট্রি নেই। '+ আয়/ব্যয় যোগ করুন' বাটনে ক্লিক করুন।",
+        actionCreate: "নতুন যোগ",
+        actionUpdate: "এডিট",
+        actionDelete: "মুছে ফেলা",
+        actionPayment: "পেমেন্ট",
+        actionSign: "স্বাক্ষর",
+        actionSettings: "সেটিংস",
+        actionReminder: "রিমাইন্ডার",
+        entUnit: "ফ্ল্যাট",
+        entBill: "বিল",
+        entTx: "আয়-ব্যয়",
+        entMnt: "মেরামত",
+        entAgr: "চুক্তিপত্র",
+        entSettings: "সেটিংস",
+        entReminder: "রিমাইন্ডার",
+        entAccess: "শেয়ার্ড এক্সেস"
       },
       en: {
         authTitle: "KAZI VILLA RENT MANAGEMENT",
@@ -895,7 +1089,139 @@
         agrDeleteConfirm: "Permanently delete this rent agreement?",
         agrValidationErr: "Unit No, Property Name, Landlord Name, and Tenant Name are required.",
         agrImgErr: "Could not process image. Please pick another clear image.",
-        agrStatusLabel: "Status"
+        agrStatusLabel: "Status",
+        navHistory: "History",
+        addUnitBtn: "+ Add Unit",
+        editBtn: "Edit",
+        deleteBtn: "Delete",
+        saveBtn: "Save",
+        saving: "Saving...",
+        cancelBtn: "Cancel",
+        unitFormNew: "Add New Unit",
+        unitFormEdit: "Edit Unit",
+        unitNumberLbl: "Unit / Flat No *",
+        buildingNameLbl: "Building / Property Name",
+        floorLbl: "Floor",
+        unitTypeLbl: "Unit Type",
+        monthlyRentLbl: "Monthly Rent (৳)",
+        serviceChargeLbl: "Service Charge (৳)",
+        securityDepositLbl: "Security Deposit (৳)",
+        dueDayLbl: "Rent Due Day (1-28)",
+        statusLbl: "Status",
+        tenantNameLbl: "Tenant Name",
+        tenantPhoneLbl: "Tenant Mobile",
+        tenantEmailLbl: "Tenant Email",
+        leaseStartLbl: "Lease Start Date",
+        leaseEndLbl: "Lease End Date",
+        emergencyLbl: "Emergency Contact",
+        notesLbl: "Notes",
+        unitReqErr: "Unit number is required.",
+        unitDelConfirm: "Delete this unit permanently?",
+        addBillBtn: "+ Add Bill",
+        autoBillBtn: "Auto-Generate",
+        autoBillDone: (n) => `Generated ${n} new bill(s).`,
+        autoBillNone: "All occupied units already have bills for this month.",
+        billFormNew: "Create Rent Bill",
+        billFormEdit: "Edit Rent Bill",
+        selectUnitLbl: "Select Unit *",
+        invoiceNoLbl: "Invoice Number",
+        billingMonthLbl: "Billing Month (YYYY-MM)",
+        dueDateLbl: "Due Date",
+        baseRentLbl: "Base Rent (৳)",
+        utilityLbl: "Utilities (৳)",
+        otherChargesLbl: "Other Charges (৳)",
+        arrearsLbl: "Previous Arrears (৳)",
+        discountLbl: "Discount (৳)",
+        paidAmtLbl: "Paid Amount (৳)",
+        billReqErr: "Unit and tenant name are required.",
+        billDelConfirm: "Delete this bill permanently?",
+        payBtn: "Pay",
+        payModalTitle: "Record Payment",
+        payAmountLbl: "Amount Received (৳)",
+        payDateLbl: "Payment Date",
+        payMethodLbl: "Payment Method",
+        recordInLedgerLbl: "Also add as Income in Financial Ledger",
+        confirmPayBtn: "Save Payment",
+        payReqErr: "Enter a valid positive amount.",
+        addTxBtn: "+ Add Entry",
+        txFormNew: "Add Income / Expense",
+        txFormEdit: "Edit Ledger Entry",
+        txTypeLbl: "Type",
+        txCatLbl: "Category",
+        txTitleLbl: "Title *",
+        txAmountLbl: "Amount (৳) *",
+        txDateLbl: "Date",
+        txUnitOptLbl: "Unit (Optional)",
+        txGeneralOpt: "General",
+        txReqErr: "Title and amount greater than 0 are required.",
+        txDelConfirm: "Delete this ledger entry?",
+        addMntBtn: "+ Log Repair",
+        mntFormNew: "Log Maintenance Request",
+        mntFormEdit: "Edit Maintenance",
+        mntTitleLbl: "Issue Title *",
+        mntDescLbl: "Description",
+        mntPriorityLbl: "Priority",
+        mntEstCostLbl: "Estimated Cost (৳)",
+        mntActCostLbl: "Actual Cost (৳)",
+        mntReportedLbl: "Reported Date",
+        mntResolvedLbl: "Resolved Date",
+        mntVendorLbl: "Vendor / Technician",
+        mntRecordExpLbl: "Also add Actual Cost as Expense in Ledger",
+        mntReqErr: "Unit and issue title are required.",
+        mntDelConfirm: "Delete this maintenance ticket?",
+        showAllTickets: "Show All",
+        showActiveTickets: "Active Only",
+        editSettingsBtn: "Edit Settings",
+        settingsModalTitle: "Property & Reminder Settings",
+        propNameLbl: "Property Name *",
+        landlordNameLbl: "Landlord Name",
+        landlordPhoneLbl: "Landlord Phone",
+        landlordEmailLbl: "Landlord Email",
+        propAddrLbl: "Property Address",
+        currencyLbl: "Currency Symbol",
+        payInstrLbl: "Payment Instructions (bKash / Bank)",
+        remEnabledLbl: "Enable Automated Monthly Reminders",
+        remDayLbl: "Reminder Day of Month (1-28)",
+        remChannelLbl: "Default Channel",
+        rentTplLbl: "Rent Reminder Template",
+        overdueTplLbl: "Overdue Template",
+        receiptTplLbl: "Receipt Template",
+        copiedToast: "Copied!",
+        savedToast: "Saved successfully!",
+        deletedToast: "Deleted!",
+        histTotal: "Total Edits",
+        histEditors: "Unique Editors",
+        histWeb: "Web Edits",
+        histAndroid: "Android Edits",
+        histSearchPh: "Search by ID, unit, name or email...",
+        histAllActors: "All Editors",
+        histEmpty: "No edit history yet. Add or edit anything on Web or Android and it will appear here with its ID.",
+        histDeleteConfirm: "Permanently delete this history entry?",
+        histOwnerOnlyNote: "History logs are immutable for audit safety. Only the workspace owner can delete log entries.",
+        histColTime: "Time",
+        histColActor: "Edited By",
+        histColSource: "Source",
+        histColAction: "Action",
+        histColTarget: "Target & Document ID",
+        histColChanges: "What Changed",
+        noUnitsHint: "No units found. Click '+ Add Unit' to create one.",
+        noBillsHint: (m) => `No rent bills found for ${m}. Use '+ Add Bill' or 'Auto-Generate'.`,
+        noTxHint: "No ledger entries for this month. Click '+ Add Entry' to add one.",
+        actionCreate: "Create",
+        actionUpdate: "Edit",
+        actionDelete: "Delete",
+        actionPayment: "Payment",
+        actionSign: "Sign",
+        actionSettings: "Settings",
+        actionReminder: "Reminder",
+        entUnit: "Unit",
+        entBill: "Bill",
+        entTx: "Finance",
+        entMnt: "Repair",
+        entAgr: "Agreement",
+        entSettings: "Settings",
+        entReminder: "Reminder",
+        entAccess: "Access"
       }
     };
 
@@ -943,9 +1269,24 @@
       maintenance: [],
       reminders: [],
       agreements: [],
+      activityLogs: [],
       agrFilter: "ALL",
+      mntShowAll: false,
+      histTypeFilter: "ALL",
+      histActionFilter: "ALL",
+      histActorFilter: "ALL",
+      histSearch: "",
       modalUnitId: null,
       modalBillId: null,
+      modalUnitForm: null,
+      modalBillForm: null,
+      modalPaymentBill: null,
+      modalTxForm: null,
+      modalMntForm: null,
+      modalSettingsForm: null,
+      formBusy: false,
+      formError: "",
+      toastMsg: "",
       modalStatement: false,
       modalShared: false,
       modalAgreementPreviewId: null,
@@ -1079,7 +1420,7 @@
       state.syncError = "";
       state.profile = { propertyName: "Kazi Villa", currencySymbol: "৳", reminderEnabled: true, reminderDayOfMonth: 1 };
       state.units = []; state.bills = []; state.transactions = [];
-      state.maintenance = []; state.reminders = []; state.agreements = [];
+      state.maintenance = []; state.reminders = []; state.agreements = []; state.activityLogs = [];
       const onSnapErr = err => {
         state.syncError = `${err?.code || "firestore-error"}: ${err?.message || "Failed to load data"}`;
         render();
@@ -1117,6 +1458,15 @@
         onSnapshot(collection(db, "users", wsId, "agreements"), snap => {
           state.agreements = snap.docs.map(d => ({ id: d.id, ...d.data() }))
             .sort((a, b) => (b.updatedAt?.seconds || 0) - (a.updatedAt?.seconds || 0) || (b.agreementDate || "").localeCompare(a.agreementDate || ""));
+          render();
+        }, onSnapErr),
+        onSnapshot(collection(db, "users", wsId, "activity_logs"), snap => {
+          state.activityLogs = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+            .sort((a, b) => {
+              const dt = (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0);
+              if (dt !== 0) return dt;
+              return (b.createdAt?.nanoseconds || 0) - (a.createdAt?.nanoseconds || 0);
+            });
           render();
         }, onSnapErr)
       );
@@ -1202,6 +1552,14 @@
           role: "MANAGER",
           createdAt: serverTimestamp()
         });
+        logActivityWeb({
+          targetWsId: state.user.uid,
+          action: "CREATE",
+          entityType: "ACCESS",
+          entityId: inviteId.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 128),
+          entityLabel: cleanEmail,
+          summary: `Granted shared access to ${cleanEmail}`
+        });
         state.inviteEmail = "";
       } catch (err) {
         state.inviteError = err?.message || "Failed to grant access.";
@@ -1214,6 +1572,16 @@
     async function removeSharedInvite(inviteId, ownerId) {
       try {
         await deleteDoc(doc(db, "workspace_invites", inviteId));
+        if (state.user && ownerId === state.user.uid) {
+          logActivityWeb({
+            targetWsId: state.user.uid,
+            action: "DELETE",
+            entityType: "ACCESS",
+            entityId: String(inviteId).replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 128),
+            entityLabel: inviteId.split("_").slice(1).join("_") || inviteId,
+            summary: `Removed shared access (${inviteId.split("_").slice(1).join("_") || inviteId})`
+          });
+        }
         if (state.user && ownerId && state.activeWorkspaceId === ownerId && ownerId !== state.user.uid) {
           selectWorkspace(state.user.uid);
         }
@@ -1242,8 +1610,10 @@
         state.ownedInvites = [];
         state.sharedWorkspaces = [];
         state.units = []; state.bills = []; state.transactions = [];
-        state.maintenance = []; state.reminders = []; state.agreements = [];
+        state.maintenance = []; state.reminders = []; state.agreements = []; state.activityLogs = [];
         state.modalUnitId = null; state.modalBillId = null; state.modalStatement = false; state.modalShared = false;
+        state.modalUnitForm = null; state.modalBillForm = null; state.modalPaymentBill = null;
+        state.modalTxForm = null; state.modalMntForm = null; state.modalSettingsForm = null;
         state.modalAgreementPreviewId = null; state.modalAgreementForm = null; state.sigModal = null;
       }
       render();
@@ -1440,10 +1810,1278 @@
       );
     }
 
+    let toastTimer = null;
+    function showToast(msg) {
+      state.toastMsg = msg;
+      render();
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { state.toastMsg = ""; render(); }, 2800);
+    }
+
+    function computeDiff(beforeObj, afterObj, fieldDefs) {
+      const diffs = [];
+      for (const [key, label] of fieldDefs) {
+        const oldRaw = beforeObj ? beforeObj[key] : undefined;
+        const newRaw = afterObj ? afterObj[key] : undefined;
+        const isImg = key.includes("Base64");
+        if (isImg) {
+          const had = Boolean(oldRaw);
+          const has = Boolean(newRaw);
+          if (!had && has) diffs.push(`${label}: Added`);
+          else if (had && !has) diffs.push(`${label}: Removed`);
+          else if (had && has && oldRaw !== newRaw) diffs.push(`${label}: Updated`);
+          continue;
+        }
+        const oStr = oldRaw === undefined || oldRaw === null ? "" : String(oldRaw).trim();
+        const nStr = newRaw === undefined || newRaw === null ? "" : String(newRaw).trim();
+        if (oStr !== nStr) {
+          const oDisp = oStr.length > 50 ? oStr.slice(0, 47) + "..." : (oStr || "—");
+          const nDisp = nStr.length > 50 ? nStr.slice(0, 47) + "..." : (nStr || "—");
+          diffs.push(`${label}: ${oDisp} → ${nDisp}`);
+        }
+      }
+      return diffs.join(" | ").slice(0, 1480);
+    }
+
+    async function logActivityWeb({ action, entityType, entityId, entityLabel, summary, changes = "", targetWsId = null }) {
+      const user = state.user;
+      const wsId = targetWsId || state.activeWorkspaceId || user?.uid;
+      if (!user || !wsId) return;
+      const safeId = String(entityId || "").trim().slice(0, 128) || "unknown";
+      const safeLabel = String(entityLabel || safeId).trim().slice(0, 140) || safeId;
+      const safeSummary = String(summary || `${action} ${entityType}`).trim().slice(0, 300) || action;
+      try {
+        const logRef = doc(collection(db, "users", wsId, "activity_logs"));
+        const payload = {
+          userId: wsId,
+          actorUid: user.uid,
+          actorEmail: String(user.email || "").trim().toLowerCase().slice(0, 120),
+          actorName: String(user.displayName || "").trim().slice(0, 100),
+          action,
+          entityType,
+          entityId: safeId,
+          entityLabel: safeLabel,
+          summary: safeSummary,
+          changes: String(changes || "").slice(0, 1480),
+          source: "WEB",
+          createdAt: serverTimestamp()
+        };
+        await setDoc(logRef, payload);
+      } catch (err) {
+        console.warn("Activity log skipped:", err?.message || err);
+      }
+    }
+
+    function genFieldInput(obj, labelText, key, type = "text", full = false, extra = {}) {
+      return el("div", { class: `field ${full ? "full" : ""}` },
+        el("label", {}, labelText),
+        el("input", {
+          type,
+          value: obj[key] ?? "",
+          ...(extra.step ? { step: extra.step } : {}),
+          ...(extra.min !== undefined ? { min: extra.min } : {}),
+          ...(extra.max !== undefined ? { max: extra.max } : {}),
+          ...(extra.placeholder ? { placeholder: extra.placeholder } : {}),
+          ...(extra.disabled ? { disabled: true } : {}),
+          onInput: e => {
+            obj[key] = e.target.value;
+            if (extra.onChange) extra.onChange(e.target.value);
+          }
+        })
+      );
+    }
+
+    function genFieldSelect(obj, labelText, key, options, full = false, disabled = false, onAfterChange = null) {
+      return el("div", { class: `field ${full ? "full" : ""}` },
+        el("label", {}, labelText),
+        el("select", {
+          ...(disabled ? { disabled: true } : {}),
+          onChange: e => {
+            obj[key] = e.target.value;
+            if (onAfterChange) onAfterChange(e.target.value);
+          }
+        },
+          options.map(([val, lbl]) => el("option", { value: val, selected: String(obj[key] ?? "") === String(val) }, lbl))
+        )
+      );
+    }
+
+    function genFieldTextarea(obj, labelText, key, full = true) {
+      return el("div", { class: `field ${full ? "full" : ""}` },
+        el("label", {}, labelText),
+        el("textarea", { onInput: e => { obj[key] = e.target.value; } }, obj[key] ?? "")
+      );
+    }
+
+    function isIsoDate(s) {
+      return /^\d{4}-\d{2}-\d{2}$/.test(String(s || "").trim());
+    }
+
+    function isMonthKey(s) {
+      return /^\d{4}-\d{2}$/.test(String(s || "").trim());
+    }
+
+    // --- UNITS CRUD ---
+    function openUnitForm(existing = null) {
+      state.formError = "";
+      state.modalUnitForm = existing ? {
+        id: existing.id,
+        unitNumber: existing.unitNumber || "",
+        buildingName: existing.buildingName || state.profile.propertyName || "Kazi Villa",
+        floor: existing.floor || "",
+        unitType: existing.unitType || "",
+        monthlyRent: String(existing.monthlyRent ?? 0),
+        serviceCharge: String(existing.serviceCharge ?? 0),
+        securityDeposit: String(existing.securityDeposit ?? 0),
+        dueDay: String(effectiveDueDay(existing.dueDay)),
+        status: existing.status === "OCCUPIED" ? "OCCUPIED" : "VACANT",
+        tenantName: existing.tenantName || "",
+        tenantPhone: existing.tenantPhone || "",
+        tenantEmail: existing.tenantEmail || "",
+        leaseStart: existing.leaseStart || "",
+        leaseEnd: existing.leaseEnd || "",
+        emergencyContact: existing.emergencyContact || "",
+        notes: existing.notes || ""
+      } : {
+        id: "",
+        unitNumber: "",
+        buildingName: state.profile.propertyName || "Kazi Villa",
+        floor: "",
+        unitType: "Family Flat",
+        monthlyRent: "",
+        serviceCharge: "0",
+        securityDeposit: "0",
+        dueDay: "10",
+        status: "VACANT",
+        tenantName: "",
+        tenantPhone: "",
+        tenantEmail: "",
+        leaseStart: "",
+        leaseEnd: "",
+        emergencyContact: "",
+        notes: ""
+      };
+      render();
+    }
+
+    async function saveUnitWeb() {
+      const d = state.modalUnitForm;
+      const wsId = state.activeWorkspaceId || state.user?.uid;
+      if (!d || !wsId) return;
+      const unitNumber = String(d.unitNumber || "").trim().slice(0, 40);
+      if (!unitNumber) { state.formError = t("unitReqErr"); render(); return; }
+      const payload = {
+        unitNumber,
+        buildingName: String(d.buildingName || "").trim().slice(0, 100),
+        floor: String(d.floor || "").trim().slice(0, 30),
+        unitType: String(d.unitType || "").trim().slice(0, 60),
+        monthlyRent: Math.max(0, Number(d.monthlyRent) || 0),
+        serviceCharge: Math.max(0, Number(d.serviceCharge) || 0),
+        securityDeposit: Math.max(0, Number(d.securityDeposit) || 0),
+        dueDay: Math.min(28, Math.max(1, Math.round(Number(d.dueDay) || 10))),
+        status: d.status === "OCCUPIED" ? "OCCUPIED" : "VACANT",
+        tenantName: String(d.tenantName || "").trim().slice(0, 100),
+        tenantPhone: String(d.tenantPhone || "").trim().slice(0, 40),
+        tenantEmail: String(d.tenantEmail || "").trim().slice(0, 120),
+        leaseStart: String(d.leaseStart || "").trim().slice(0, 20),
+        leaseEnd: String(d.leaseEnd || "").trim().slice(0, 20),
+        emergencyContact: String(d.emergencyContact || "").trim().slice(0, 120),
+        notes: String(d.notes || "").trim().slice(0, 600),
+        updatedAt: serverTimestamp()
+      };
+      state.formBusy = true; state.formError = ""; render();
+      try {
+        const before = d.id ? state.units.find(u => u.id === d.id) : null;
+        let docId = d.id;
+        if (docId) {
+          await updateDoc(doc(db, "users", wsId, "units", docId), payload);
+        } else {
+          const ref = doc(collection(db, "users", wsId, "units"));
+          docId = ref.id;
+          await setDoc(ref, { ...payload, userId: wsId, createdAt: serverTimestamp() });
+        }
+        const diff = computeDiff(before, payload, [
+          ["unitNumber", "Unit"], ["monthlyRent", "Rent"], ["serviceCharge", "Service"],
+          ["securityDeposit", "Deposit"], ["dueDay", "DueDay"], ["status", "Status"],
+          ["tenantName", "Tenant"], ["tenantPhone", "Phone"], ["floor", "Floor"],
+          ["leaseStart", "LeaseStart"], ["leaseEnd", "LeaseEnd"], ["notes", "Notes"]
+        ]);
+        logActivityWeb({
+          action: before ? "UPDATE" : "CREATE",
+          entityType: "UNIT",
+          entityId: docId,
+          entityLabel: `${unitNumber}${payload.tenantName ? " • " + payload.tenantName : ""}`,
+          summary: before ? `Updated unit ${unitNumber}` : `Added unit ${unitNumber}`,
+          changes: diff
+        });
+        state.modalUnitForm = null;
+        showToast(t("savedToast"));
+      } catch (err) {
+        state.formError = err?.message || "Failed to save unit.";
+      } finally {
+        state.formBusy = false; render();
+      }
+    }
+
+    async function deleteUnitWeb(unit) {
+      const wsId = state.activeWorkspaceId || state.user?.uid;
+      if (!wsId || !unit?.id) return;
+      if (!window.confirm(t("unitDelConfirm"))) return;
+      try {
+        await deleteDoc(doc(db, "users", wsId, "units", unit.id));
+        if (state.modalUnitId === unit.id) state.modalUnitId = null;
+        logActivityWeb({
+          action: "DELETE",
+          entityType: "UNIT",
+          entityId: unit.id,
+          entityLabel: `${unit.unitNumber}${unit.tenantName ? " • " + unit.tenantName : ""}`,
+          summary: `Deleted unit ${unit.unitNumber}`,
+          changes: `Rent: ${unit.monthlyRent || 0} | Tenant: ${unit.tenantName || "—"}`
+        });
+        showToast(t("deletedToast"));
+      } catch (err) {
+        state.syncError = err?.message || "Failed to delete unit.";
+        render();
+      }
+    }
+
+    function renderUnitFormModal() {
+      const d = state.modalUnitForm;
+      return el("div", { class: "modal-backdrop", style: { zIndex: 60 }, onClick: e => { if (e.target === e.currentTarget) { state.modalUnitForm = null; render(); } } },
+        el("div", { class: "modal", style: { maxWidth: "680px" } },
+          el("div", { class: "row-between", style: { marginBottom: "14px" } },
+            el("h2", {}, d.id ? t("unitFormEdit") : t("unitFormNew")),
+            el("button", { type: "button", class: "btn btn-outline btn-sm", onClick: () => { state.modalUnitForm = null; render(); } }, t("close"))
+          ),
+          el("div", { class: "form-grid" },
+            genFieldInput(d, t("unitNumberLbl"), "unitNumber"),
+            genFieldSelect(d, t("statusLbl"), "status", [["OCCUPIED", t("occupied")], ["VACANT", t("vacant")]]),
+            genFieldInput(d, t("buildingNameLbl"), "buildingName"),
+            genFieldInput(d, t("floorLbl"), "floor"),
+            genFieldInput(d, t("unitTypeLbl"), "unitType"),
+            genFieldInput(d, t("dueDayLbl"), "dueDay", "number", false, { min: 1, max: 28 }),
+            genFieldInput(d, t("monthlyRentLbl"), "monthlyRent", "number", false, { min: 0 }),
+            genFieldInput(d, t("serviceChargeLbl"), "serviceCharge", "number", false, { min: 0 }),
+            genFieldInput(d, t("securityDepositLbl"), "securityDeposit", "number", false, { min: 0 }),
+            genFieldInput(d, t("tenantNameLbl"), "tenantName"),
+            genFieldInput(d, t("tenantPhoneLbl"), "tenantPhone"),
+            genFieldInput(d, t("tenantEmailLbl"), "tenantEmail", "email"),
+            genFieldInput(d, t("leaseStartLbl"), "leaseStart", "date"),
+            genFieldInput(d, t("leaseEndLbl"), "leaseEnd", "date"),
+            genFieldInput(d, t("emergencyLbl"), "emergencyContact", "text", true),
+            genFieldTextarea(d, t("notesLbl"), "notes", true)
+          ),
+          state.formError ? el("div", { class: "auth-error", style: { marginBottom: "10px" } }, state.formError) : null,
+          el("div", { style: { display: "flex", justifyContent: "flex-end", gap: "10px" } },
+            el("button", { type: "button", class: "btn btn-outline", onClick: () => { state.modalUnitForm = null; render(); } }, t("cancelBtn")),
+            el("button", { type: "button", class: "btn btn-primary", disabled: state.formBusy, onClick: () => saveUnitWeb() }, state.formBusy ? t("saving") : t("saveBtn"))
+          )
+        )
+      );
+    }
+
+    // --- BILLS CRUD ---
+    function openBillForm(existing = null, defaultUnitId = "") {
+      state.formError = "";
+      if (existing) {
+        state.modalBillForm = {
+          id: existing.id,
+          unitId: existing.unitId,
+          unitNumber: existing.unitNumber || "",
+          tenantName: existing.tenantName || "",
+          tenantPhone: existing.tenantPhone || "",
+          billingMonth: existing.billingMonth || state.month,
+          invoiceNumber: existing.invoiceNumber || "",
+          baseRent: String(existing.baseRent ?? 0),
+          utilityCharge: String(existing.utilityCharge ?? 0),
+          serviceCharge: String(existing.serviceCharge ?? 0),
+          otherCharges: String(existing.otherCharges ?? 0),
+          previousArrears: String(existing.previousArrears ?? 0),
+          discount: String(existing.discount ?? 0),
+          paidAmount: String(existing.paidAmount ?? 0),
+          dueDate: existing.dueDate || nextMonthDueDate(state.month, 10),
+          paidDate: existing.paidDate || "",
+          paymentMethod: existing.paymentMethod || "",
+          status: existing.status || "PENDING",
+          notes: existing.notes || ""
+        };
+      } else {
+        const unit = state.units.find(u => u.id === defaultUnitId) || state.units.find(u => u.status === "OCCUPIED") || state.units[0];
+        const mk = state.month;
+        state.modalBillForm = {
+          id: "",
+          unitId: unit?.id || "",
+          unitNumber: unit?.unitNumber || "",
+          tenantName: unit?.tenantName || "",
+          tenantPhone: unit?.tenantPhone || "",
+          billingMonth: mk,
+          invoiceNumber: `INV-${mk.replace("-", "")}-${(unit?.unitNumber || "U").replace(/[^a-zA-Z0-9]/g, "").slice(0, 6)}`,
+          baseRent: String(unit?.monthlyRent ?? 0),
+          utilityCharge: "0",
+          serviceCharge: String(unit?.serviceCharge ?? 0),
+          otherCharges: "0",
+          previousArrears: "0",
+          discount: "0",
+          paidAmount: "0",
+          dueDate: nextMonthDueDate(mk, unit?.dueDay),
+          paidDate: "",
+          paymentMethod: "",
+          status: "PENDING",
+          notes: ""
+        };
+      }
+      render();
+    }
+
+    async function saveBillWeb() {
+      const d = state.modalBillForm;
+      const wsId = state.activeWorkspaceId || state.user?.uid;
+      if (!d || !wsId) return;
+      const unitId = String(d.unitId || "").trim();
+      const unitNumber = String(d.unitNumber || "").trim().slice(0, 40);
+      const tenantName = String(d.tenantName || "").trim().slice(0, 100);
+      if (!unitId || !unitNumber || !tenantName) { state.formError = t("billReqErr"); render(); return; }
+      const billingMonth = isMonthKey(d.billingMonth) ? d.billingMonth.trim() : state.month;
+      const dueDate = isIsoDate(d.dueDate) ? d.dueDate.trim() : nextMonthDueDate(billingMonth, 10);
+      const baseRent = Math.max(0, Number(d.baseRent) || 0);
+      const utilityCharge = Math.max(0, Number(d.utilityCharge) || 0);
+      const serviceCharge = Math.max(0, Number(d.serviceCharge) || 0);
+      const otherCharges = Math.max(0, Number(d.otherCharges) || 0);
+      const previousArrears = Math.max(0, Number(d.previousArrears) || 0);
+      const discount = Math.max(0, Number(d.discount) || 0);
+      const totalAmount = Math.max(0, baseRent + utilityCharge + serviceCharge + otherCharges + previousArrears - discount);
+      const paidAmount = Math.min(totalAmount, Math.max(0, Number(d.paidAmount) || 0));
+      let status = ["PENDING", "PAID", "PARTIAL", "OVERDUE"].includes(d.status) ? d.status : "PENDING";
+      if (totalAmount > 0 && paidAmount >= totalAmount) status = "PAID";
+      else if (paidAmount > 0) status = "PARTIAL";
+
+      const payload = {
+        unitNumber,
+        tenantName,
+        tenantPhone: String(d.tenantPhone || "").trim().slice(0, 40),
+        billingMonth,
+        invoiceNumber: String(d.invoiceNumber || `INV-${billingMonth.replace("-", "")}`).trim().slice(0, 40),
+        baseRent,
+        utilityCharge,
+        serviceCharge,
+        otherCharges,
+        previousArrears,
+        discount,
+        totalAmount,
+        paidAmount,
+        dueDate,
+        status,
+        notes: String(d.notes || "").trim().slice(0, 500),
+        updatedAt: serverTimestamp()
+      };
+      if (String(d.paidDate || "").trim()) payload.paidDate = String(d.paidDate).trim().slice(0, 20);
+      if (["CASH", "BANK", "MOBILE", "CHECK"].includes(d.paymentMethod)) payload.paymentMethod = d.paymentMethod;
+
+      state.formBusy = true; state.formError = ""; render();
+      try {
+        const before = d.id ? state.bills.find(b => b.id === d.id) : null;
+        let docId = d.id;
+        if (docId) {
+          await updateDoc(doc(db, "users", wsId, "bills", docId), payload);
+        } else {
+          const ref = doc(collection(db, "users", wsId, "bills"));
+          docId = ref.id;
+          await setDoc(ref, { ...payload, userId: wsId, unitId, createdAt: serverTimestamp() });
+        }
+        const diff = computeDiff(before, payload, [
+          ["tenantName", "Tenant"], ["billingMonth", "Month"], ["baseRent", "Rent"],
+          ["utilityCharge", "Utility"], ["serviceCharge", "Service"], ["otherCharges", "Other"],
+          ["previousArrears", "Arrears"], ["discount", "Discount"], ["totalAmount", "Total"],
+          ["paidAmount", "Paid"], ["dueDate", "Due"], ["status", "Status"], ["notes", "Notes"]
+        ]);
+        logActivityWeb({
+          action: before ? "UPDATE" : "CREATE",
+          entityType: "BILL",
+          entityId: docId,
+          entityLabel: `${payload.invoiceNumber} (${unitNumber})`,
+          summary: before ? `Updated bill ${payload.invoiceNumber}` : `Created bill ${payload.invoiceNumber} for ${unitNumber}`,
+          changes: diff
+        });
+        state.modalBillForm = null;
+        showToast(t("savedToast"));
+      } catch (err) {
+        state.formError = err?.message || "Failed to save bill.";
+      } finally {
+        state.formBusy = false; render();
+      }
+    }
+
+    async function autoGenerateBillsWeb() {
+      const wsId = state.activeWorkspaceId || state.user?.uid;
+      if (!wsId) return;
+      const occupied = state.units.filter(u => u.status === "OCCUPIED");
+      const existingUnitIds = new Set(state.bills.filter(b => b.billingMonth === state.month).map(b => b.unitId));
+      const targets = occupied.filter(u => !existingUnitIds.has(u.id));
+      if (targets.length === 0) {
+        showToast(t("autoBillNone"));
+        return;
+      }
+      let created = 0;
+      for (const u of targets) {
+        const ref = doc(collection(db, "users", wsId, "bills"));
+        const baseRent = Math.max(0, Number(u.monthlyRent) || 0);
+        const serviceCharge = Math.max(0, Number(u.serviceCharge) || 0);
+        const total = baseRent + serviceCharge;
+        const inv = `INV-${state.month.replace("-", "")}-${(u.unitNumber || "U").replace(/[^a-zA-Z0-9]/g, "").slice(0, 8)}`;
+        const dueDate = nextMonthDueDate(state.month, u.dueDay);
+        try {
+          await setDoc(ref, {
+            userId: wsId,
+            unitId: u.id,
+            unitNumber: u.unitNumber,
+            tenantName: (u.tenantName || "Tenant").slice(0, 100),
+            tenantPhone: (u.tenantPhone || "").slice(0, 40),
+            billingMonth: state.month,
+            invoiceNumber: inv.slice(0, 40),
+            baseRent,
+            utilityCharge: 0,
+            serviceCharge,
+            otherCharges: 0,
+            previousArrears: 0,
+            discount: 0,
+            totalAmount: total,
+            paidAmount: 0,
+            dueDate,
+            status: "PENDING",
+            notes: "Auto-generated from Web",
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp()
+          });
+          created++;
+          logActivityWeb({
+            action: "CREATE",
+            entityType: "BILL",
+            entityId: ref.id,
+            entityLabel: `${inv} (${u.unitNumber})`,
+            summary: `Auto-generated bill for ${u.unitNumber} (${state.month})`,
+            changes: `Total: ${total} | Due: ${dueDate}`
+          });
+        } catch (err) {
+          state.syncError = err?.message || "Failed to generate bill.";
+        }
+      }
+      showToast((I18N[state.lang]?.autoBillDone || I18N.en.autoBillDone)(created));
+    }
+
+    function openPaymentModal(bill) {
+      const bal = Math.max(0, (Number(bill.totalAmount) || 0) - (Number(bill.paidAmount) || 0));
+      state.formError = "";
+      state.modalPaymentBill = {
+        bill,
+        amount: String(bal > 0 ? bal : (Number(bill.totalAmount) || 0)),
+        paidDate: todayIso(),
+        paymentMethod: bill.paymentMethod || "CASH",
+        recordInLedger: true
+      };
+      render();
+    }
+
+    async function recordBillPaymentWeb() {
+      const p = state.modalPaymentBill;
+      const wsId = state.activeWorkspaceId || state.user?.uid;
+      if (!p?.bill || !wsId) return;
+      const amt = Number(p.amount) || 0;
+      if (amt <= 0) { state.formError = t("payReqErr"); render(); return; }
+      const b = p.bill;
+      const paidDate = isIsoDate(p.paidDate) ? p.paidDate.trim() : todayIso();
+      const method = ["CASH", "BANK", "MOBILE", "CHECK"].includes(p.paymentMethod) ? p.paymentMethod : "CASH";
+      const total = Number(b.totalAmount) || 0;
+      const newPaid = Math.min(Math.max(total, amt), (Number(b.paidAmount) || 0) + amt);
+      const newStatus = newPaid >= total ? "PAID" : "PARTIAL";
+
+      state.formBusy = true; state.formError = ""; render();
+      try {
+        await updateDoc(doc(db, "users", wsId, "bills", b.id), {
+          paidAmount: newPaid,
+          paidDate,
+          paymentMethod: method,
+          status: newStatus,
+          updatedAt: serverTimestamp()
+        });
+        if (p.recordInLedger) {
+          const txRef = doc(collection(db, "users", wsId, "transactions"));
+          const mk = paidDate.slice(0, 7);
+          await setDoc(txRef, {
+            userId: wsId,
+            type: "INCOME",
+            category: "Rent",
+            title: `Rent - ${b.unitNumber} (${b.billingMonth})`.slice(0, 120),
+            amount: amt,
+            date: paidDate,
+            monthKey: mk,
+            unitId: b.unitId || "",
+            unitNumber: b.unitNumber || "",
+            billId: b.id,
+            paymentMethod: method,
+            notes: `Paid by ${b.tenantName}`.slice(0, 500),
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp()
+          });
+        }
+        logActivityWeb({
+          action: "PAYMENT",
+          entityType: "BILL",
+          entityId: b.id,
+          entityLabel: `${b.invoiceNumber} (${b.unitNumber})`,
+          summary: `Recorded payment of ${fmtMoney(amt)} via ${method}`,
+          changes: `Paid: ${b.paidAmount || 0} → ${newPaid} | Status: ${b.status} → ${newStatus} | Date: ${paidDate}`
+        });
+        state.modalPaymentBill = null;
+        showToast(t("savedToast"));
+      } catch (err) {
+        state.formError = err?.message || "Failed to record payment.";
+      } finally {
+        state.formBusy = false; render();
+      }
+    }
+
+    async function deleteBillWeb(bill) {
+      const wsId = state.activeWorkspaceId || state.user?.uid;
+      if (!wsId || !bill?.id) return;
+      if (!window.confirm(t("billDelConfirm"))) return;
+      try {
+        await deleteDoc(doc(db, "users", wsId, "bills", bill.id));
+        if (state.modalBillId === bill.id) state.modalBillId = null;
+        logActivityWeb({
+          action: "DELETE",
+          entityType: "BILL",
+          entityId: bill.id,
+          entityLabel: `${bill.invoiceNumber} (${bill.unitNumber})`,
+          summary: `Deleted bill ${bill.invoiceNumber}`,
+          changes: `Total: ${bill.totalAmount || 0} | Month: ${bill.billingMonth || ""}`
+        });
+        showToast(t("deletedToast"));
+      } catch (err) {
+        state.syncError = err?.message || "Failed to delete bill.";
+        render();
+      }
+    }
+
+    function renderBillFormModal() {
+      const d = state.modalBillForm;
+      const unitOpts = state.units.map(u => [u.id, `${u.unitNumber}${u.tenantName ? " • " + u.tenantName : ""}`]);
+      return el("div", { class: "modal-backdrop", style: { zIndex: 60 }, onClick: e => { if (e.target === e.currentTarget) { state.modalBillForm = null; render(); } } },
+        el("div", { class: "modal", style: { maxWidth: "680px" } },
+          el("div", { class: "row-between", style: { marginBottom: "14px" } },
+            el("h2", {}, d.id ? t("billFormEdit") : t("billFormNew")),
+            el("button", { type: "button", class: "btn btn-outline btn-sm", onClick: () => { state.modalBillForm = null; render(); } }, t("close"))
+          ),
+          el("div", { class: "form-grid" },
+            genFieldSelect(d, t("selectUnitLbl"), "unitId", unitOpts, true, Boolean(d.id), uid => {
+              const u = state.units.find(x => x.id === uid);
+              if (u) {
+                d.unitNumber = u.unitNumber || "";
+                d.tenantName = u.tenantName || "";
+                d.tenantPhone = u.tenantPhone || "";
+                d.baseRent = String(u.monthlyRent ?? 0);
+                d.serviceCharge = String(u.serviceCharge ?? 0);
+                d.dueDate = nextMonthDueDate(d.billingMonth || state.month, u.dueDay);
+                if (!d.id) d.invoiceNumber = `INV-${(d.billingMonth || state.month).replace("-", "")}-${(u.unitNumber || "U").replace(/[^a-zA-Z0-9]/g, "").slice(0, 6)}`;
+                render();
+              }
+            }),
+            genFieldInput(d, t("invoiceNoLbl"), "invoiceNumber"),
+            genFieldInput(d, t("billingMonthLbl"), "billingMonth", "month"),
+            genFieldInput(d, t("tenantNameLbl"), "tenantName"),
+            genFieldInput(d, t("tenantPhoneLbl"), "tenantPhone"),
+            genFieldInput(d, t("dueDateLbl"), "dueDate", "date"),
+            genFieldSelect(d, t("statusLbl"), "status", [["PENDING", t("pending")], ["PARTIAL", "PARTIAL"], ["PAID", t("paid")], ["OVERDUE", t("overdue")]]),
+            genFieldInput(d, t("baseRentLbl"), "baseRent", "number", false, { min: 0 }),
+            genFieldInput(d, t("serviceChargeLbl"), "serviceCharge", "number", false, { min: 0 }),
+            genFieldInput(d, t("utilityLbl"), "utilityCharge", "number", false, { min: 0 }),
+            genFieldInput(d, t("otherChargesLbl"), "otherCharges", "number", false, { min: 0 }),
+            genFieldInput(d, t("arrearsLbl"), "previousArrears", "number", false, { min: 0 }),
+            genFieldInput(d, t("discountLbl"), "discount", "number", false, { min: 0 }),
+            genFieldInput(d, t("paidAmtLbl"), "paidAmount", "number", false, { min: 0 }),
+            genFieldTextarea(d, t("notesLbl"), "notes", true)
+          ),
+          state.formError ? el("div", { class: "auth-error", style: { marginBottom: "10px" } }, state.formError) : null,
+          el("div", { style: { display: "flex", justifyContent: "flex-end", gap: "10px" } },
+            el("button", { type: "button", class: "btn btn-outline", onClick: () => { state.modalBillForm = null; render(); } }, t("cancelBtn")),
+            el("button", { type: "button", class: "btn btn-primary", disabled: state.formBusy, onClick: () => saveBillWeb() }, state.formBusy ? t("saving") : t("saveBtn"))
+          )
+        )
+      );
+    }
+
+    function renderPaymentModal() {
+      const p = state.modalPaymentBill;
+      const b = p.bill;
+      const bal = Math.max(0, (Number(b.totalAmount) || 0) - (Number(b.paidAmount) || 0));
+      return el("div", { class: "modal-backdrop", style: { zIndex: 65 }, onClick: e => { if (e.target === e.currentTarget) { state.modalPaymentBill = null; render(); } } },
+        el("div", { class: "modal", style: { maxWidth: "460px" } },
+          el("div", { class: "row-between", style: { marginBottom: "10px" } },
+            el("h2", {}, t("payModalTitle")),
+            el("button", { type: "button", class: "btn btn-outline btn-sm", onClick: () => { state.modalPaymentBill = null; render(); } }, t("close"))
+          ),
+          el("div", { class: "invoice-box", style: { marginBottom: "12px" } },
+            el("strong", {}, `${b.invoiceNumber} • ${b.unitNumber}`),
+            el("div", { class: "kpi-sub" }, `${b.tenantName} • Balance: ${fmtMoney(bal, true)}`)
+          ),
+          el("div", { class: "form-grid" },
+            genFieldInput(p, t("payAmountLbl"), "amount", "number", true, { min: 1 }),
+            genFieldInput(p, t("payDateLbl"), "paidDate", "date"),
+            genFieldSelect(p, t("payMethodLbl"), "paymentMethod", [["CASH", "CASH"], ["MOBILE", "MOBILE (bKash/Nagad)"], ["BANK", "BANK"], ["CHECK", "CHECK"]])
+          ),
+          el("label", { style: { display: "flex", alignItems: "center", gap: "8px", fontSize: "13px", marginBottom: "12px", cursor: "pointer" } },
+            el("input", {
+              type: "checkbox",
+              ...(p.recordInLedger ? { checked: true } : {}),
+              onChange: e => { p.recordInLedger = e.target.checked; }
+            }),
+            t("recordInLedgerLbl")
+          ),
+          state.formError ? el("div", { class: "auth-error", style: { marginBottom: "10px" } }, state.formError) : null,
+          el("div", { style: { display: "flex", justifyContent: "flex-end", gap: "10px" } },
+            el("button", { type: "button", class: "btn btn-outline", onClick: () => { state.modalPaymentBill = null; render(); } }, t("cancelBtn")),
+            el("button", { type: "button", class: "btn btn-primary", disabled: state.formBusy, onClick: () => recordBillPaymentWeb() }, state.formBusy ? t("saving") : t("confirmPayBtn"))
+          )
+        )
+      );
+    }
+
+    // --- TRANSACTIONS CRUD ---
+    function openTxForm(existing = null, defaultType = "EXPENSE") {
+      state.formError = "";
+      state.modalTxForm = existing ? {
+        id: existing.id,
+        type: existing.type === "INCOME" ? "INCOME" : "EXPENSE",
+        category: existing.category || "General",
+        title: existing.title || "",
+        amount: String(existing.amount ?? ""),
+        date: existing.date || todayIso(),
+        unitId: existing.unitId || "",
+        unitNumber: existing.unitNumber || "",
+        paymentMethod: existing.paymentMethod || "CASH",
+        notes: existing.notes || ""
+      } : {
+        id: "",
+        type: defaultType,
+        category: defaultType === "INCOME" ? "Rent" : "Repairs",
+        title: "",
+        amount: "",
+        date: todayIso(),
+        unitId: "",
+        unitNumber: "",
+        paymentMethod: "CASH",
+        notes: ""
+      };
+      render();
+    }
+
+    async function saveTxWeb() {
+      const d = state.modalTxForm;
+      const wsId = state.activeWorkspaceId || state.user?.uid;
+      if (!d || !wsId) return;
+      const title = String(d.title || "").trim().slice(0, 120);
+      const amount = Number(d.amount) || 0;
+      if (!title || amount <= 0) { state.formError = t("txReqErr"); render(); return; }
+      const date = isIsoDate(d.date) ? d.date.trim() : todayIso();
+      const monthKey = date.slice(0, 7);
+      const u = d.unitId ? state.units.find(x => x.id === d.unitId) : null;
+      const payload = {
+        type: d.type === "INCOME" ? "INCOME" : "EXPENSE",
+        category: String(d.category || "General").trim().slice(0, 50) || "General",
+        title,
+        amount,
+        date,
+        monthKey,
+        unitId: (u?.id || d.unitId || "").slice(0, 128),
+        unitNumber: (u?.unitNumber || d.unitNumber || "").slice(0, 40),
+        paymentMethod: ["CASH", "BANK", "MOBILE", "CHECK"].includes(d.paymentMethod) ? d.paymentMethod : "CASH",
+        notes: String(d.notes || "").trim().slice(0, 500),
+        updatedAt: serverTimestamp()
+      };
+      state.formBusy = true; state.formError = ""; render();
+      try {
+        const before = d.id ? state.transactions.find(x => x.id === d.id) : null;
+        let docId = d.id;
+        if (docId) {
+          await updateDoc(doc(db, "users", wsId, "transactions", docId), payload);
+        } else {
+          const ref = doc(collection(db, "users", wsId, "transactions"));
+          docId = ref.id;
+          await setDoc(ref, { ...payload, userId: wsId, createdAt: serverTimestamp() });
+        }
+        const diff = computeDiff(before, payload, [
+          ["type", "Type"], ["title", "Title"], ["category", "Category"],
+          ["amount", "Amount"], ["date", "Date"], ["unitNumber", "Unit"], ["paymentMethod", "Method"], ["notes", "Notes"]
+        ]);
+        logActivityWeb({
+          action: before ? "UPDATE" : "CREATE",
+          entityType: "TRANSACTION",
+          entityId: docId,
+          entityLabel: `${payload.title} (${fmtMoney(payload.amount)})`,
+          summary: before ? `Updated ${payload.type.toLowerCase()} entry` : `Added ${payload.type.toLowerCase()} entry: ${payload.title}`,
+          changes: diff
+        });
+        state.modalTxForm = null;
+        showToast(t("savedToast"));
+      } catch (err) {
+        state.formError = err?.message || "Failed to save entry.";
+      } finally {
+        state.formBusy = false; render();
+      }
+    }
+
+    async function deleteTxWeb(tx) {
+      const wsId = state.activeWorkspaceId || state.user?.uid;
+      if (!wsId || !tx?.id) return;
+      if (!window.confirm(t("txDelConfirm"))) return;
+      try {
+        await deleteDoc(doc(db, "users", wsId, "transactions", tx.id));
+        logActivityWeb({
+          action: "DELETE",
+          entityType: "TRANSACTION",
+          entityId: tx.id,
+          entityLabel: `${tx.title} (${fmtMoney(tx.amount)})`,
+          summary: `Deleted ${tx.type.toLowerCase()} entry: ${tx.title}`,
+          changes: `Amount: ${tx.amount} | Date: ${tx.date}`
+        });
+        showToast(t("deletedToast"));
+      } catch (err) {
+        state.syncError = err?.message || "Failed to delete entry.";
+        render();
+      }
+    }
+
+    function renderTxFormModal() {
+      const d = state.modalTxForm;
+      const unitOpts = [["", t("txGeneralOpt")], ...state.units.map(u => [u.id, u.unitNumber])];
+      return el("div", { class: "modal-backdrop", style: { zIndex: 60 }, onClick: e => { if (e.target === e.currentTarget) { state.modalTxForm = null; render(); } } },
+        el("div", { class: "modal", style: { maxWidth: "560px" } },
+          el("div", { class: "row-between", style: { marginBottom: "14px" } },
+            el("h2", {}, d.id ? t("txFormEdit") : t("txFormNew")),
+            el("button", { type: "button", class: "btn btn-outline btn-sm", onClick: () => { state.modalTxForm = null; render(); } }, t("close"))
+          ),
+          el("div", { class: "form-grid" },
+            genFieldSelect(d, t("txTypeLbl"), "type", [["INCOME", t("income")], ["EXPENSE", t("expenses")]]),
+            genFieldInput(d, t("txCatLbl"), "category", "text", false, { placeholder: "Rent / Repairs / Utility" }),
+            genFieldInput(d, t("txTitleLbl"), "title", "text", true),
+            genFieldInput(d, t("txAmountLbl"), "amount", "number", false, { min: 1 }),
+            genFieldInput(d, t("txDateLbl"), "date", "date"),
+            genFieldSelect(d, t("payMethodLbl"), "paymentMethod", [["CASH", "CASH"], ["MOBILE", "MOBILE"], ["BANK", "BANK"], ["CHECK", "CHECK"]]),
+            genFieldSelect(d, t("txUnitOptLbl"), "unitId", unitOpts, false, false, uid => {
+              const u = state.units.find(x => x.id === uid);
+              d.unitNumber = u?.unitNumber || "";
+            }),
+            genFieldTextarea(d, t("notesLbl"), "notes", true)
+          ),
+          state.formError ? el("div", { class: "auth-error", style: { marginBottom: "10px" } }, state.formError) : null,
+          el("div", { style: { display: "flex", justifyContent: "flex-end", gap: "10px" } },
+            el("button", { type: "button", class: "btn btn-outline", onClick: () => { state.modalTxForm = null; render(); } }, t("cancelBtn")),
+            el("button", { type: "button", class: "btn btn-primary", disabled: state.formBusy, onClick: () => saveTxWeb() }, state.formBusy ? t("saving") : t("saveBtn"))
+          )
+        )
+      );
+    }
+
+    // --- MAINTENANCE CRUD ---
+    function openMntForm(existing = null, defaultUnitId = "") {
+      state.formError = "";
+      if (existing) {
+        state.modalMntForm = {
+          id: existing.id,
+          unitId: existing.unitId,
+          unitNumber: existing.unitNumber || "",
+          title: existing.title || "",
+          description: existing.description || "",
+          priority: existing.priority || "MEDIUM",
+          status: existing.status || "OPEN",
+          estimatedCost: String(existing.estimatedCost ?? 0),
+          actualCost: String(existing.actualCost ?? 0),
+          reportedDate: existing.reportedDate || todayIso(),
+          resolvedDate: existing.resolvedDate || "",
+          vendorName: existing.vendorName || "",
+          recordExpense: false
+        };
+      } else {
+        const u = state.units.find(x => x.id === defaultUnitId) || state.units[0];
+        state.modalMntForm = {
+          id: "",
+          unitId: u?.id || "",
+          unitNumber: u?.unitNumber || "",
+          title: "",
+          description: "",
+          priority: "MEDIUM",
+          status: "OPEN",
+          estimatedCost: "0",
+          actualCost: "0",
+          reportedDate: todayIso(),
+          resolvedDate: "",
+          vendorName: "",
+          recordExpense: false
+        };
+      }
+      render();
+    }
+
+    async function saveMntWeb() {
+      const d = state.modalMntForm;
+      const wsId = state.activeWorkspaceId || state.user?.uid;
+      if (!d || !wsId) return;
+      const title = String(d.title || "").trim().slice(0, 120);
+      if (!d.unitId || !title) { state.formError = t("mntReqErr"); render(); return; }
+      const u = state.units.find(x => x.id === d.unitId);
+      const unitNumber = String(u?.unitNumber || d.unitNumber || "Unit").trim().slice(0, 40);
+      const actualCost = Math.max(0, Number(d.actualCost) || 0);
+      const reportedDate = isIsoDate(d.reportedDate) ? d.reportedDate.trim() : todayIso();
+      const payload = {
+        unitNumber,
+        title,
+        description: String(d.description || "").trim().slice(0, 800),
+        priority: ["LOW", "MEDIUM", "HIGH", "URGENT"].includes(d.priority) ? d.priority : "MEDIUM",
+        status: ["OPEN", "IN_PROGRESS", "RESOLVED"].includes(d.status) ? d.status : "OPEN",
+        estimatedCost: Math.max(0, Number(d.estimatedCost) || 0),
+        actualCost,
+        reportedDate,
+        resolvedDate: String(d.resolvedDate || "").trim().slice(0, 20),
+        vendorName: String(d.vendorName || "").trim().slice(0, 100),
+        updatedAt: serverTimestamp()
+      };
+      state.formBusy = true; state.formError = ""; render();
+      try {
+        const before = d.id ? state.maintenance.find(x => x.id === d.id) : null;
+        let docId = d.id;
+        if (docId) {
+          await updateDoc(doc(db, "users", wsId, "maintenance", docId), payload);
+        } else {
+          const ref = doc(collection(db, "users", wsId, "maintenance"));
+          docId = ref.id;
+          await setDoc(ref, { ...payload, userId: wsId, unitId: d.unitId, createdAt: serverTimestamp() });
+        }
+        if (d.recordExpense && actualCost > 0) {
+          const expDate = isIsoDate(payload.resolvedDate) ? payload.resolvedDate : reportedDate;
+          const txRef = doc(collection(db, "users", wsId, "transactions"));
+          await setDoc(txRef, {
+            userId: wsId,
+            type: "EXPENSE",
+            category: "Repairs",
+            title: `Repair - ${unitNumber}: ${title}`.slice(0, 120),
+            amount: actualCost,
+            date: expDate,
+            monthKey: expDate.slice(0, 7),
+            unitId: d.unitId,
+            unitNumber,
+            maintenanceId: docId,
+            paymentMethod: "CASH",
+            notes: payload.vendorName.slice(0, 500),
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp()
+          });
+        }
+        const diff = computeDiff(before, payload, [
+          ["title", "Title"], ["priority", "Priority"], ["status", "Status"],
+          ["estimatedCost", "EstCost"], ["actualCost", "ActCost"], ["vendorName", "Vendor"], ["resolvedDate", "Resolved"]
+        ]);
+        logActivityWeb({
+          action: before ? "UPDATE" : "CREATE",
+          entityType: "MAINTENANCE",
+          entityId: docId,
+          entityLabel: `${unitNumber} • ${title}`,
+          summary: before ? `Updated repair: ${title}` : `Logged repair: ${title} (${unitNumber})`,
+          changes: diff
+        });
+        state.modalMntForm = null;
+        showToast(t("savedToast"));
+      } catch (err) {
+        state.formError = err?.message || "Failed to save maintenance.";
+      } finally {
+        state.formBusy = false; render();
+      }
+    }
+
+    async function deleteMntWeb(tk) {
+      const wsId = state.activeWorkspaceId || state.user?.uid;
+      if (!wsId || !tk?.id) return;
+      if (!window.confirm(t("mntDelConfirm"))) return;
+      try {
+        await deleteDoc(doc(db, "users", wsId, "maintenance", tk.id));
+        logActivityWeb({
+          action: "DELETE",
+          entityType: "MAINTENANCE",
+          entityId: tk.id,
+          entityLabel: `${tk.unitNumber} • ${tk.title}`,
+          summary: `Deleted repair ticket: ${tk.title}`
+        });
+        showToast(t("deletedToast"));
+      } catch (err) {
+        state.syncError = err?.message || "Failed to delete repair ticket.";
+        render();
+      }
+    }
+
+    function renderMntFormModal() {
+      const d = state.modalMntForm;
+      const unitOpts = state.units.map(u => [u.id, u.unitNumber]);
+      return el("div", { class: "modal-backdrop", style: { zIndex: 65 }, onClick: e => { if (e.target === e.currentTarget) { state.modalMntForm = null; render(); } } },
+        el("div", { class: "modal", style: { maxWidth: "600px" } },
+          el("div", { class: "row-between", style: { marginBottom: "14px" } },
+            el("h2", {}, d.id ? t("mntFormEdit") : t("mntFormNew")),
+            el("button", { type: "button", class: "btn btn-outline btn-sm", onClick: () => { state.modalMntForm = null; render(); } }, t("close"))
+          ),
+          el("div", { class: "form-grid" },
+            genFieldSelect(d, t("selectUnitLbl"), "unitId", unitOpts, false, Boolean(d.id), uid => {
+              const u = state.units.find(x => x.id === uid);
+              d.unitNumber = u?.unitNumber || "";
+            }),
+            genFieldSelect(d, t("statusLbl"), "status", [["OPEN", "OPEN"], ["IN_PROGRESS", "IN PROGRESS"], ["RESOLVED", "RESOLVED"]]),
+            genFieldInput(d, t("mntTitleLbl"), "title", "text", true),
+            genFieldSelect(d, t("mntPriorityLbl"), "priority", [["LOW", "LOW"], ["MEDIUM", "MEDIUM"], ["HIGH", "HIGH"], ["URGENT", "URGENT"]]),
+            genFieldInput(d, t("mntVendorLbl"), "vendorName"),
+            genFieldInput(d, t("mntEstCostLbl"), "estimatedCost", "number", false, { min: 0 }),
+            genFieldInput(d, t("mntActCostLbl"), "actualCost", "number", false, { min: 0 }),
+            genFieldInput(d, t("mntReportedLbl"), "reportedDate", "date"),
+            genFieldInput(d, t("mntResolvedLbl"), "resolvedDate", "date"),
+            genFieldTextarea(d, t("mntDescLbl"), "description", true)
+          ),
+          el("label", { style: { display: "flex", alignItems: "center", gap: "8px", fontSize: "13px", marginBottom: "12px", cursor: "pointer" } },
+            el("input", {
+              type: "checkbox",
+              ...(d.recordExpense ? { checked: true } : {}),
+              onChange: e => { d.recordExpense = e.target.checked; }
+            }),
+            t("mntRecordExpLbl")
+          ),
+          state.formError ? el("div", { class: "auth-error", style: { marginBottom: "10px" } }, state.formError) : null,
+          el("div", { style: { display: "flex", justifyContent: "flex-end", gap: "10px" } },
+            el("button", { type: "button", class: "btn btn-outline", onClick: () => { state.modalMntForm = null; render(); } }, t("cancelBtn")),
+            el("button", { type: "button", class: "btn btn-primary", disabled: state.formBusy, onClick: () => saveMntWeb() }, state.formBusy ? t("saving") : t("saveBtn"))
+          )
+        )
+      );
+    }
+
+    // --- SETTINGS & REMINDERS ---
+    function openSettingsForm() {
+      const p = state.profile || {};
+      state.formError = "";
+      state.modalSettingsForm = {
+        propertyName: p.propertyName || "Kazi Villa",
+        landlordName: p.landlordName || "",
+        landlordPhone: p.landlordPhone || "",
+        landlordEmail: p.landlordEmail || "",
+        propertyAddress: p.propertyAddress || "",
+        currencySymbol: p.currencySymbol || "৳",
+        paymentInstructions: p.paymentInstructions || "",
+        reminderEnabled: p.reminderEnabled !== false,
+        reminderDayOfMonth: String(p.reminderDayOfMonth || 1),
+        defaultChannel: p.defaultChannel || "BOTH",
+        rentReminderTemplate: p.rentReminderTemplate || "",
+        overdueTemplate: p.overdueTemplate || "",
+        receiptTemplate: p.receiptTemplate || ""
+      };
+      render();
+    }
+
+    async function saveSettingsWeb() {
+      const d = state.modalSettingsForm;
+      const wsId = state.activeWorkspaceId || state.user?.uid;
+      if (!d || !wsId) return;
+      const propertyName = String(d.propertyName || "Kazi Villa").trim().slice(0, 100) || "Kazi Villa";
+      const payload = {
+        propertyName,
+        landlordName: String(d.landlordName || "").trim().slice(0, 100),
+        landlordPhone: String(d.landlordPhone || "").trim().slice(0, 40),
+        landlordEmail: String(d.landlordEmail || "").trim().slice(0, 120),
+        propertyAddress: String(d.propertyAddress || "").trim().slice(0, 250),
+        currencySymbol: String(d.currencySymbol || "৳").trim().slice(0, 8) || "৳",
+        paymentInstructions: String(d.paymentInstructions || "").trim().slice(0, 400),
+        reminderEnabled: Boolean(d.reminderEnabled),
+        reminderDayOfMonth: Math.min(28, Math.max(1, Math.round(Number(d.reminderDayOfMonth) || 1))),
+        reminderHour: Math.min(23, Math.max(0, Math.round(Number(state.profile.reminderHour ?? 9)))),
+        reminderMinute: Math.min(59, Math.max(0, Math.round(Number(state.profile.reminderMinute ?? 0)))),
+        defaultChannel: ["BOTH", "WHATSAPP", "IMO"].includes(d.defaultChannel) ? d.defaultChannel : "BOTH",
+        rentReminderTemplate: String(d.rentReminderTemplate || "").trim().slice(0, 800),
+        overdueTemplate: String(d.overdueTemplate || "").trim().slice(0, 800),
+        receiptTemplate: String(d.receiptTemplate || "").trim().slice(0, 800),
+        updatedAt: serverTimestamp()
+      };
+      state.formBusy = true; state.formError = ""; render();
+      try {
+        const before = { ...state.profile };
+        const ref = doc(db, "users", wsId);
+        if (state.profile.userId) {
+          await updateDoc(ref, payload);
+        } else {
+          await setDoc(ref, { ...payload, userId: wsId, createdAt: serverTimestamp() });
+        }
+        const diff = computeDiff(before, payload, [
+          ["propertyName", "Property"], ["landlordName", "Landlord"], ["landlordPhone", "Phone"],
+          ["propertyAddress", "Address"], ["currencySymbol", "Currency"], ["reminderEnabled", "AutoReminder"],
+          ["reminderDayOfMonth", "RemDay"], ["defaultChannel", "Channel"]
+        ]);
+        logActivityWeb({
+          action: "SETTINGS",
+          entityType: "SETTINGS",
+          entityId: wsId,
+          entityLabel: propertyName,
+          summary: `Updated property & reminder settings`,
+          changes: diff
+        });
+        state.modalSettingsForm = null;
+        showToast(t("savedToast"));
+      } catch (err) {
+        state.formError = err?.message || "Failed to save settings.";
+      } finally {
+        state.formBusy = false; render();
+      }
+    }
+
+    function renderSettingsModal() {
+      const d = state.modalSettingsForm;
+      return el("div", { class: "modal-backdrop", style: { zIndex: 60 }, onClick: e => { if (e.target === e.currentTarget) { state.modalSettingsForm = null; render(); } } },
+        el("div", { class: "modal", style: { maxWidth: "680px" } },
+          el("div", { class: "row-between", style: { marginBottom: "14px" } },
+            el("h2", {}, t("settingsModalTitle")),
+            el("button", { type: "button", class: "btn btn-outline btn-sm", onClick: () => { state.modalSettingsForm = null; render(); } }, t("close"))
+          ),
+          el("div", { class: "form-grid" },
+            genFieldInput(d, t("propNameLbl"), "propertyName"),
+            genFieldInput(d, t("currencyLbl"), "currencySymbol"),
+            genFieldInput(d, t("landlordNameLbl"), "landlordName"),
+            genFieldInput(d, t("landlordPhoneLbl"), "landlordPhone"),
+            genFieldInput(d, t("landlordEmailLbl"), "landlordEmail", "email"),
+            genFieldInput(d, t("propAddrLbl"), "propertyAddress"),
+            genFieldInput(d, t("remDayLbl"), "reminderDayOfMonth", "number", false, { min: 1, max: 28 }),
+            genFieldSelect(d, t("remChannelLbl"), "defaultChannel", [["BOTH", "BOTH"], ["WHATSAPP", "WHATSAPP"], ["IMO", "IMO"]]),
+            genFieldTextarea(d, t("payInstrLbl"), "paymentInstructions", true),
+            genFieldTextarea(d, t("rentTplLbl"), "rentReminderTemplate", true),
+            genFieldTextarea(d, t("overdueTplLbl"), "overdueTemplate", true),
+            genFieldTextarea(d, t("receiptTplLbl"), "receiptTemplate", true)
+          ),
+          el("label", { style: { display: "flex", alignItems: "center", gap: "8px", fontSize: "13px", marginBottom: "12px", cursor: "pointer" } },
+            el("input", {
+              type: "checkbox",
+              ...(d.reminderEnabled ? { checked: true } : {}),
+              onChange: e => { d.reminderEnabled = e.target.checked; }
+            }),
+            t("remEnabledLbl")
+          ),
+          state.formError ? el("div", { class: "auth-error", style: { marginBottom: "10px" } }, state.formError) : null,
+          el("div", { style: { display: "flex", justifyContent: "flex-end", gap: "10px" } },
+            el("button", { type: "button", class: "btn btn-outline", onClick: () => { state.modalSettingsForm = null; render(); } }, t("cancelBtn")),
+            el("button", { type: "button", class: "btn btn-primary", disabled: state.formBusy, onClick: () => saveSettingsWeb() }, state.formBusy ? t("saving") : t("saveBtn"))
+          )
+        )
+      );
+    }
+
+    async function logReminderWeb(bill, channel, msg) {
+      const wsId = state.activeWorkspaceId || state.user?.uid;
+      if (!wsId || !bill) return;
+      try {
+        const ref = doc(collection(db, "users", wsId, "reminders"));
+        await setDoc(ref, {
+          userId: wsId,
+          unitId: bill.unitId || "unit",
+          unitNumber: (bill.unitNumber || "").slice(0, 40),
+          tenantName: (bill.tenantName || "Tenant").slice(0, 100),
+          tenantPhone: (bill.tenantPhone || "").slice(0, 40),
+          billingMonth: isMonthKey(bill.billingMonth) ? bill.billingMonth : state.month,
+          channel,
+          reminderType: bill.status === "PAID" ? "RECEIPT" : (bill.status === "OVERDUE" ? "OVERDUE" : "MONTHLY_DUE"),
+          messageBody: String(msg || "").slice(0, 1200),
+          status: "SENT",
+          createdAt: serverTimestamp()
+        });
+        logActivityWeb({
+          action: "REMINDER",
+          entityType: "REMINDER",
+          entityId: ref.id,
+          entityLabel: `${bill.unitNumber} • ${channel}`,
+          summary: `Sent ${channel} reminder to ${bill.tenantName} (${bill.unitNumber})`
+        });
+      } catch (_) {}
+    }
+
+    // --- EDIT HISTORY TAB ---
+    function actionLabel(a) {
+      const map = {
+        CREATE: t("actionCreate"), UPDATE: t("actionUpdate"), DELETE: t("actionDelete"),
+        PAYMENT: t("actionPayment"), SIGN: t("actionSign"), SETTINGS: t("actionSettings"),
+        REMINDER: t("actionReminder")
+      };
+      return map[a] || a;
+    }
+
+    function entityTypeLabel(e) {
+      const map = {
+        UNIT: t("entUnit"), BILL: t("entBill"), TRANSACTION: t("entTx"),
+        MAINTENANCE: t("entMnt"), AGREEMENT: t("entAgr"), SETTINGS: t("entSettings"),
+        REMINDER: t("entReminder"), ACCESS: t("entAccess")
+      };
+      return map[e] || e;
+    }
+
+    function actionBadgeClass(a) {
+      if (a === "CREATE") return "badge-create";
+      if (a === "DELETE") return "badge-delete";
+      if (a === "PAYMENT") return "badge-payment";
+      if (a === "SIGN") return "badge-sign";
+      if (a === "SETTINGS" || a === "REMINDER") return "badge-settings";
+      return "badge-update";
+    }
+
+    function fmtLogTime(ts) {
+      if (!ts?.seconds) return "Just now";
+      try {
+        return new Date(ts.seconds * 1000).toLocaleString(state.lang === "bn" ? "bn-BD" : "en-US", {
+          year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit"
+        });
+      } catch (_) {
+        return new Date(ts.seconds * 1000).toISOString().slice(0, 16).replace("T", " ");
+      }
+    }
+
+    async function deleteActivityLogWeb(logId) {
+      const wsId = state.activeWorkspaceId || state.user?.uid;
+      if (!wsId || !logId || wsId !== state.user?.uid) return;
+      if (!window.confirm(t("histDeleteConfirm"))) return;
+      try {
+        await deleteDoc(doc(db, "users", wsId, "activity_logs", logId));
+        showToast(t("deletedToast"));
+      } catch (err) {
+        state.syncError = err?.message || "Failed to delete log.";
+        render();
+      }
+    }
+
+    function renderHistory() {
+      const logs = state.activityLogs || [];
+      const isOwnWs = state.activeWorkspaceId === state.user?.uid;
+      const actorsMap = new Map();
+      let webCount = 0; let androidCount = 0;
+      for (const l of logs) {
+        if (l.source === "ANDROID") androidCount++; else webCount++;
+        if (l.actorUid && !actorsMap.has(l.actorUid)) {
+          actorsMap.set(l.actorUid, l.actorName || l.actorEmail || l.actorUid.slice(0, 8));
+        }
+      }
+      const q = state.histSearch.trim().toLowerCase();
+      const filtered = logs.filter(l => {
+        if (state.histTypeFilter !== "ALL" && l.entityType !== state.histTypeFilter) return false;
+        if (state.histActionFilter !== "ALL" && l.action !== state.histActionFilter) return false;
+        if (state.histActorFilter !== "ALL" && l.actorUid !== state.histActorFilter) return false;
+        if (!q) return true;
+        return [l.id, l.entityId, l.entityLabel, l.actorEmail, l.actorName, l.actorUid, l.summary, l.changes]
+          .some(v => String(v || "").toLowerCase().includes(q));
+      });
+      const typeKeys = ["ALL", "UNIT", "BILL", "TRANSACTION", "MAINTENANCE", "AGREEMENT", "SETTINGS", "REMINDER", "ACCESS"];
+      const actKeys = ["ALL", "CREATE", "UPDATE", "PAYMENT", "SIGN", "DELETE", "SETTINGS", "REMINDER"];
+
+      return el("div", {},
+        el("div", { class: "kpi-grid" },
+          kpi(t("histTotal"), String(logs.length), t("live")),
+          kpi(t("histEditors"), String(actorsMap.size), "UID / Gmail"),
+          kpi(t("histWeb"), String(webCount), "WEB"),
+          kpi(t("histAndroid"), String(androidCount), "ANDROID")
+        ),
+        el("div", { class: "card", style: { padding: "12px 16px" } },
+          el("div", { class: "row-between", style: { flexWrap: "wrap", gap: "10px" } },
+            el("span", { class: "kpi-sub", style: { fontSize: "12.5px" } }, `🔒 ${t("histOwnerOnlyNote")}`),
+            el("button", { class: "btn btn-outline btn-sm no-print", onClick: () => {
+              document.body.classList.add("print-main");
+              const cleanup = () => {
+                document.body.classList.remove("print-main");
+                window.removeEventListener("afterprint", cleanup);
+              };
+              window.addEventListener("afterprint", cleanup);
+              window.print();
+              setTimeout(cleanup, 1200);
+            } }, `🖨️ ${t("printPdf")}`)
+          )
+        ),
+        el("div", { class: "filter-row" },
+          el("input", {
+            id: "hist_search_input",
+            class: "search-input",
+            placeholder: t("histSearchPh"),
+            value: state.histSearch,
+            onInput: e => { state.histSearch = e.target.value; render(); }
+          }),
+          el("select", {
+            class: "search-input",
+            style: { flex: "0 1 220px" },
+            onChange: e => { state.histActorFilter = e.target.value; render(); }
+          },
+            el("option", { value: "ALL", selected: state.histActorFilter === "ALL" }, t("histAllActors")),
+            ...[...actorsMap.entries()].map(([uid, name]) =>
+              el("option", { value: uid, selected: state.histActorFilter === uid }, `${name} (${uid.slice(0, 6)})`)
+            )
+          )
+        ),
+        el("div", { class: "filter-row" },
+          ...typeKeys.map(k =>
+            el("button", { class: `chip ${state.histTypeFilter === k ? "active" : ""}`, onClick: () => { state.histTypeFilter = k; render(); } },
+              k === "ALL" ? t("all") : entityTypeLabel(k))
+          )
+        ),
+        el("div", { class: "filter-row" },
+          ...actKeys.map(k =>
+            el("button", { class: `chip ${state.histActionFilter === k ? "active" : ""}`, onClick: () => { state.histActionFilter = k; render(); } },
+              k === "ALL" ? t("all") : actionLabel(k))
+          )
+        ),
+        el("div", { class: "card" },
+          filtered.length === 0 ? el("div", { class: "empty" }, t("histEmpty")) :
+          el("div", { class: "table-wrap" },
+            el("table", {},
+              el("thead", {}, el("tr", {},
+                el("th", {}, t("histColTime")),
+                el("th", {}, t("histColActor")),
+                el("th", {}, t("histColSource")),
+                el("th", {}, t("histColAction")),
+                el("th", {}, t("histColTarget")),
+                el("th", {}, t("histColChanges")),
+                isOwnWs ? el("th", { class: "no-print" }, "") : null
+              )),
+              el("tbody", {}, filtered.map(l =>
+                el("tr", {},
+                  el("td", { style: { whiteSpace: "nowrap", fontSize: "12.5px" } },
+                    el("div", {}, fmtLogTime(l.createdAt)),
+                    el("div", { class: "id-pill", style: { marginTop: "4px", fontSize: "10px" } }, `Log: ${l.id.slice(0, 8)}`)
+                  ),
+                  el("td", { style: { fontSize: "12.5px" } },
+                    el("strong", {}, l.actorName || l.actorEmail || "User"),
+                    l.actorEmail ? el("div", { class: "kpi-sub" }, l.actorEmail) : null,
+                    el("div", { class: "id-pill", style: { marginTop: "3px", fontSize: "10px" } }, `UID: ${(l.actorUid || "").slice(0, 10)}`)
+                  ),
+                  el("td", {}, el("span", { class: `badge ${l.source === "ANDROID" ? "badge-android" : "badge-web"}` }, l.source || "WEB")),
+                  el("td", {}, el("span", { class: `badge ${actionBadgeClass(l.action)}` }, actionLabel(l.action))),
+                  el("td", { style: { minWidth: "180px" } },
+                    el("div", { style: { display: "flex", gap: "6px", alignItems: "center", flexWrap: "wrap" } },
+                      badge(entityTypeLabel(l.entityType), "neutral"),
+                      el("strong", { style: { fontSize: "13px" } }, l.entityLabel || "")
+                    ),
+                    el("div", { class: "id-pill", style: { marginTop: "4px" } }, `ID: ${l.entityId || "—"}`)
+                  ),
+                  el("td", { style: { minWidth: "220px", maxWidth: "360px" } },
+                    el("div", { style: { fontWeight: 600, fontSize: "13px" } }, l.summary || ""),
+                    l.changes ? el("div", { class: "diff-box" }, l.changes) : null
+                  ),
+                  isOwnWs ? el("td", { class: "no-print" },
+                    el("button", { class: "btn btn-danger btn-sm", onClick: () => deleteActivityLogWeb(l.id) }, t("deleteBtn"))
+                  ) : null
+                )
+              ))
+            )
+          )
+        )
+      );
+    }
+
     function renderOverview(s) {
       const today = todayIso();
       const dueBills = s.monthBills.filter(b => b.status !== "PAID").slice(0, 6);
-      const activeMnt = state.maintenance.filter(t => t.status !== "RESOLVED").slice(0, 5);
+      const mntList = state.mntShowAll
+        ? state.maintenance.slice(0, 30)
+        : state.maintenance.filter(tk => tk.status !== "RESOLVED").slice(0, 15);
       return el("div", {},
         el("div", { class: "kpi-grid" },
           kpi(t("collected"), fmtMoney(s.collected), `${s.occupied}/${s.totalUnits} ${t("occupied")}`),
@@ -1462,7 +3100,10 @@
           el("div", { class: "progress-track" }, el("div", { class: "progress-fill", style: { width: `${s.rate}%` } }))
         ),
         el("div", { class: "card" },
-          el("h3", { style: { marginBottom: "12px" } }, t("dueBills")),
+          el("div", { class: "row-between", style: { marginBottom: "12px", flexWrap: "wrap" } },
+            el("h3", {}, t("dueBills")),
+            el("button", { class: "btn btn-primary btn-sm", onClick: () => openBillForm(null) }, t("addBillBtn"))
+          ),
           dueBills.length === 0 ? el("div", { class: "empty" }, t("noUnpaid")) :
           el("div", { class: "table-wrap" },
             el("table", {},
@@ -1475,23 +3116,38 @@
                   el("td", {}, b.dueDate || "—"),
                   el("td", {}, el("strong", {}, fmtMoney(bal))),
                   el("td", {}, badge(over ? t("overdue") : t("pending"), over ? "overdue" : "pending")),
-                  el("td", {}, el("button", { class: "btn btn-outline btn-sm", onClick: () => { state.modalBillId = b.id; render(); } }, t("viewPdf")))
+                  el("td", {}, el("div", { class: "action-group" },
+                    el("button", { class: "btn btn-primary btn-sm", onClick: () => openPaymentModal(b) }, t("payBtn")),
+                    el("button", { class: "btn btn-outline btn-sm", onClick: () => { state.modalBillId = b.id; render(); } }, t("viewPdf"))
+                  ))
                 );
               }))
             )
           )
         ),
         el("div", { class: "card" },
-          el("h3", { style: { marginBottom: "12px" } }, t("activeMnt")),
-          activeMnt.length === 0 ? el("div", { class: "empty" }, t("allResolved")) :
+          el("div", { class: "row-between", style: { marginBottom: "12px", flexWrap: "wrap", gap: "8px" } },
+            el("h3", {}, t("activeMnt")),
+            el("div", { class: "action-group" },
+              el("button", { class: "btn btn-outline btn-sm", onClick: () => { state.mntShowAll = !state.mntShowAll; render(); } },
+                state.mntShowAll ? t("showActiveTickets") : t("showAllTickets")),
+              el("button", { class: "btn btn-primary btn-sm", onClick: () => openMntForm(null) }, t("addMntBtn"))
+            )
+          ),
+          mntList.length === 0 ? el("div", { class: "empty" }, t("allResolved")) :
           el("div", { class: "table-wrap" },
             el("table", {},
-              el("thead", {}, el("tr", {}, el("th", {}, "Unit"), el("th", {}, "Issue"), el("th", {}, "Priority"), el("th", {}, "Status"))),
-              el("tbody", {}, activeMnt.map(tk => el("tr", {},
+              el("thead", {}, el("tr", {}, el("th", {}, "Unit"), el("th", {}, "Issue"), el("th", {}, "Priority"), el("th", {}, "Status"), el("th", {}, "Cost"), el("th", {}, "Actions"))),
+              el("tbody", {}, mntList.map(tk => el("tr", {},
                 el("td", {}, el("strong", {}, tk.unitNumber)),
                 el("td", {}, tk.title),
                 el("td", {}, badge(tk.priority, ["HIGH","URGENT"].includes(tk.priority) ? "overdue" : "pending")),
-                el("td", {}, badge(tk.status.replace("_", " "), "neutral"))
+                el("td", {}, badge(tk.status.replace("_", " "), tk.status === "RESOLVED" ? "paid" : "neutral")),
+                el("td", {}, fmtMoney(tk.actualCost || tk.estimatedCost)),
+                el("td", {}, el("div", { class: "action-group" },
+                  el("button", { class: "btn btn-outline btn-sm", onClick: () => openMntForm(tk) }, t("editBtn")),
+                  el("button", { class: "btn btn-danger btn-sm", onClick: () => deleteMntWeb(tk) }, t("deleteBtn"))
+                ))
               )))
             )
           )
@@ -1515,19 +3171,23 @@
         return !q || (u.unitNumber || "").toLowerCase().includes(q) || (u.tenantName || "").toLowerCase().includes(q);
       });
       return el("div", {},
-        el("div", { class: "filter-row" },
-          el("input", {
-            class: "search-input",
-            placeholder: t("searchPlaceholder"),
-            value: state.unitSearch,
-            onInput: e => { state.unitSearch = e.target.value; render(); }
-          }),
-          ...["ALL", "OCCUPIED", "VACANT"].map(k =>
-            el("button", { class: `chip ${state.unitFilter === k ? "active" : ""}`, onClick: () => { state.unitFilter = k; render(); } },
-              k === "ALL" ? t("all") : k === "OCCUPIED" ? t("occupied") : t("vacant"))
-          )
+        el("div", { class: "row-between", style: { flexWrap: "wrap", gap: "10px", marginBottom: "14px" } },
+          el("div", { class: "filter-row", style: { marginBottom: 0, flex: 1 } },
+            el("input", {
+              id: "unit_search_input",
+              class: "search-input",
+              placeholder: t("searchPlaceholder"),
+              value: state.unitSearch,
+              onInput: e => { state.unitSearch = e.target.value; render(); }
+            }),
+            ...["ALL", "OCCUPIED", "VACANT"].map(k =>
+              el("button", { class: `chip ${state.unitFilter === k ? "active" : ""}`, onClick: () => { state.unitFilter = k; render(); } },
+                k === "ALL" ? t("all") : k === "OCCUPIED" ? t("occupied") : t("vacant"))
+            )
+          ),
+          el("button", { class: "btn btn-primary", onClick: () => openUnitForm(null) }, t("addUnitBtn"))
         ),
-        list.length === 0 ? el("div", { class: "card empty" }, "No units found. Add units in your Android app and they appear here instantly.") :
+        list.length === 0 ? el("div", { class: "card empty" }, t("noUnitsHint")) :
         el("div", { class: "unit-grid" }, list.map(u => {
           const msg = renderTpl(state.profile.rentReminderTemplate, u.tenantName, u.unitNumber, state.month, fmtMoney((Number(u.monthlyRent) || 0) + (Number(u.serviceCharge) || 0)), nextMonthDueDate(state.month, u.dueDay));
           return el("div", { class: "card unit-card", style: { marginBottom: 0 }, onClick: () => { state.modalUnitId = u.id; render(); } },
@@ -1552,7 +3212,11 @@
                 rel: "noopener",
                 onClick: e => e.stopPropagation()
               }, "WhatsApp")
-            ) : null
+            ) : null,
+            el("div", { style: { display: "flex", gap: "6px", marginTop: "12px", paddingTop: "10px", borderTop: "1px solid var(--border)", justifyContent: "flex-end" } },
+              el("button", { class: "btn btn-outline btn-sm", onClick: e => { e.stopPropagation(); openUnitForm(u); } }, t("editBtn")),
+              el("button", { class: "btn btn-danger btn-sm", onClick: e => { e.stopPropagation(); deleteUnitWeb(u); } }, t("deleteBtn"))
+            )
           );
         }))
       );
@@ -1576,14 +3240,20 @@
         el("div", { class: "card", style: { background: "var(--paid-bg)", borderColor: "var(--emerald-deep)", padding: "12px 16px", fontSize: "13px", color: "var(--emerald-deep)", fontWeight: 600 } },
           cycleBannerText
         ),
-        el("div", { class: "filter-row" },
-          ...["ALL", "PENDING", "PAID", "OVERDUE"].map(k =>
-            el("button", { class: `chip ${state.billFilter === k ? "active" : ""}`, onClick: () => { state.billFilter = k; render(); } },
-              k === "ALL" ? t("all") : k === "PENDING" ? t("pending") : k === "PAID" ? t("paid") : t("overdue"))
+        el("div", { class: "row-between", style: { flexWrap: "wrap", gap: "10px", marginBottom: "14px" } },
+          el("div", { class: "filter-row", style: { marginBottom: 0 } },
+            ...["ALL", "PENDING", "PAID", "OVERDUE"].map(k =>
+              el("button", { class: `chip ${state.billFilter === k ? "active" : ""}`, onClick: () => { state.billFilter = k; render(); } },
+                k === "ALL" ? t("all") : k === "PENDING" ? t("pending") : k === "PAID" ? t("paid") : t("overdue"))
+            )
+          ),
+          el("div", { class: "action-group" },
+            el("button", { class: "btn btn-outline", onClick: () => autoGenerateBillsWeb() }, `⚡ ${t("autoBillBtn")}`),
+            el("button", { class: "btn btn-primary", onClick: () => openBillForm(null) }, t("addBillBtn"))
           )
         ),
         el("div", { class: "card" },
-          list.length === 0 ? el("div", { class: "empty" }, `No rent bills found for ${monthLabel(state.month)}.`) :
+          list.length === 0 ? el("div", { class: "empty" }, (I18N[state.lang]?.noBillsHint || I18N.en.noBillsHint)(monthLabel(state.month))) :
           el("div", { class: "table-wrap" },
             el("table", {},
               el("thead", {}, el("tr", {}, el("th", {}, "Invoice"), el("th", {}, "Unit / Tenant"), el("th", {}, "Total"), el("th", {}, "Balance"), el("th", {}, "Status"), el("th", {}, "Actions"))),
@@ -1598,9 +3268,12 @@
                   el("td", {}, fmtMoney(b.totalAmount)),
                   el("td", {}, el("strong", {}, fmtMoney(bal))),
                   el("td", {}, badge(over ? t("overdue") : isPaid ? t("paid") : t("pending"), isPaid ? "paid" : over ? "overdue" : "pending")),
-                  el("td", {}, el("div", { style: { display: "flex", gap: "6px" } },
+                  el("td", {}, el("div", { class: "action-group" },
+                    !isPaid ? el("button", { class: "btn btn-primary btn-sm", onClick: () => openPaymentModal(b) }, t("payBtn")) : null,
                     el("button", { class: "btn btn-outline btn-sm", onClick: () => { state.modalBillId = b.id; render(); } }, t("pdfPrint")),
-                    el("a", { class: "btn btn-whatsapp btn-sm", href: waLink(b.tenantPhone, msg), target: "_blank", rel: "noopener" }, "WhatsApp")
+                    el("button", { class: "btn btn-outline btn-sm", onClick: () => openBillForm(b) }, t("editBtn")),
+                    el("button", { class: "btn btn-danger btn-sm", onClick: () => deleteBillWeb(b) }, t("deleteBtn")),
+                    el("a", { class: "btn btn-whatsapp btn-sm", href: waLink(b.tenantPhone, msg), target: "_blank", rel: "noopener", onClick: () => logReminderWeb(b, "WHATSAPP", msg) }, "WA")
                   ))
                 );
               }))
@@ -1612,7 +3285,7 @@
 
     function renderFinances(s) {
       const maxBar = Math.max(100, ...s.chart.flatMap(c => [c.income, c.expense]));
-      const list = s.monthTxs.filter(t => state.txFilter === "ALL" || t.type === state.txFilter);
+      const list = s.monthTxs.filter(tx => state.txFilter === "ALL" || tx.type === state.txFilter);
       return el("div", {},
         el("div", { class: "card hero-card" },
           el("div", { class: "row-between", style: { alignItems: "flex-start", gap: "12px", flexWrap: "wrap" } },
@@ -1624,11 +3297,14 @@
                 el("span", {}, `${t("expenses")}: ${fmtMoney(s.expense)}`)
               )
             ),
-            el("button", {
-              class: "btn btn-outline",
-              style: { background: "rgba(255,255,255,0.14)", color: "#fff", borderColor: "rgba(255,255,255,0.35)" },
-              onClick: () => { state.modalStatement = true; render(); }
-            }, `📄 ${t("statementPdfBtn")}`)
+            el("div", { class: "action-group" },
+              el("button", { class: "btn btn-accent", onClick: () => openTxForm(null, "INCOME") }, t("addTxBtn")),
+              el("button", {
+                class: "btn btn-outline",
+                style: { background: "rgba(255,255,255,0.14)", color: "#fff", borderColor: "rgba(255,255,255,0.35)" },
+                onClick: () => { state.modalStatement = true; render(); }
+              }, `📄 ${t("statementPdfBtn")}`)
+            )
           )
         ),
         el("div", { class: "card" },
@@ -1654,23 +3330,30 @@
             );
           })
         ) : null,
-        el("div", { class: "filter-row" },
-          ...["ALL", "INCOME", "EXPENSE"].map(k =>
-            el("button", { class: `chip ${state.txFilter === k ? "active" : ""}`, onClick: () => { state.txFilter = k; render(); } },
-              k === "ALL" ? t("all") : k === "INCOME" ? t("income") : t("expenses"))
-          )
+        el("div", { class: "row-between", style: { flexWrap: "wrap", gap: "10px", marginBottom: "14px" } },
+          el("div", { class: "filter-row", style: { marginBottom: 0 } },
+            ...["ALL", "INCOME", "EXPENSE"].map(k =>
+              el("button", { class: `chip ${state.txFilter === k ? "active" : ""}`, onClick: () => { state.txFilter = k; render(); } },
+                k === "ALL" ? t("all") : k === "INCOME" ? t("income") : t("expenses"))
+            )
+          ),
+          el("button", { class: "btn btn-primary btn-sm", onClick: () => openTxForm(null, state.txFilter === "INCOME" ? "INCOME" : "EXPENSE") }, t("addTxBtn"))
         ),
         el("div", { class: "card" },
-          list.length === 0 ? el("div", { class: "empty" }, "No ledger entries for this month.") :
+          list.length === 0 ? el("div", { class: "empty" }, t("noTxHint")) :
           el("div", { class: "table-wrap" },
             el("table", {},
-              el("thead", {}, el("tr", {}, el("th", {}, "Date"), el("th", {}, "Title"), el("th", {}, "Category"), el("th", {}, "Unit"), el("th", {}, "Amount"))),
-              el("tbody", {}, list.map(t => el("tr", {},
-                el("td", {}, t.date),
-                el("td", {}, el("strong", {}, t.title)),
-                el("td", {}, t.category),
-                el("td", {}, t.unitNumber || "General"),
-                el("td", { class: t.type === "INCOME" ? "amount-pos" : "amount-neg" }, `${t.type === "INCOME" ? "+" : "-"}${fmtMoney(t.amount)}`)
+              el("thead", {}, el("tr", {}, el("th", {}, "Date"), el("th", {}, "Title"), el("th", {}, "Category"), el("th", {}, "Unit"), el("th", {}, "Amount"), el("th", {}, "Actions"))),
+              el("tbody", {}, list.map(tx => el("tr", {},
+                el("td", {}, tx.date),
+                el("td", {}, el("strong", {}, tx.title)),
+                el("td", {}, tx.category),
+                el("td", {}, tx.unitNumber || "General"),
+                el("td", { class: tx.type === "INCOME" ? "amount-pos" : "amount-neg" }, `${tx.type === "INCOME" ? "+" : "-"}${fmtMoney(tx.amount)}`),
+                el("td", {}, el("div", { class: "action-group" },
+                  el("button", { class: "btn btn-outline btn-sm", onClick: () => openTxForm(tx) }, t("editBtn")),
+                  el("button", { class: "btn btn-danger btn-sm", onClick: () => deleteTxWeb(tx) }, t("deleteBtn"))
+                ))
               )))
             )
           )
@@ -1682,14 +3365,17 @@
       const queue = s.monthBills.filter(b => b.status !== "PAID");
       return el("div", {},
         el("div", { class: "card" },
-          el("div", { class: "row-between" },
+          el("div", { class: "row-between", style: { flexWrap: "wrap", gap: "10px" } },
             el("div", {},
               el("h3", {}, t("autoSchedule")),
               el("div", { class: "kpi-sub" }, state.profile.reminderEnabled
                 ? `Enabled • Day ${state.profile.reminderDayOfMonth || 1} of every month • Channel: ${state.profile.defaultChannel || "BOTH"}`
-                : "Paused — update in your Android app settings.")
+                : "Paused — click Edit Settings to enable.")
             ),
-            badge(state.profile.reminderEnabled ? t("active") : t("paused"), state.profile.reminderEnabled ? "paid" : "neutral")
+            el("div", { class: "action-group" },
+              badge(state.profile.reminderEnabled ? t("active") : t("paused"), state.profile.reminderEnabled ? "paid" : "neutral"),
+              el("button", { class: "btn btn-primary btn-sm", onClick: () => openSettingsForm() }, `⚙️ ${t("editSettingsBtn")}`)
+            )
           )
         ),
         el("div", { class: "card" },
@@ -1705,9 +3391,13 @@
                   el("td", {}, el("strong", {}, `${b.unitNumber} • ${b.tenantName}`)),
                   el("td", {}, fmtMoney(bal)),
                   el("td", {}, b.dueDate),
-                  el("td", {}, el("div", { style: { display: "flex", gap: "6px" } },
-                    el("a", { class: "btn btn-whatsapp btn-sm", href: waLink(b.tenantPhone, msg), target: "_blank", rel: "noopener" }, "WhatsApp"),
-                    el("button", { class: "btn btn-outline btn-sm", onClick: () => { navigator.clipboard?.writeText(msg); } }, t("copyImo"))
+                  el("td", {}, el("div", { class: "action-group" },
+                    el("a", { class: "btn btn-whatsapp btn-sm", href: waLink(b.tenantPhone, msg), target: "_blank", rel: "noopener", onClick: () => logReminderWeb(b, "WHATSAPP", msg) }, "WhatsApp"),
+                    el("button", { class: "btn btn-outline btn-sm", onClick: () => {
+                      navigator.clipboard?.writeText(msg).catch(() => {});
+                      logReminderWeb(b, "IMO", msg);
+                      showToast(t("copiedToast"));
+                    } }, t("copyImo"))
                   ))
                 );
               }))
@@ -1784,9 +3474,16 @@
             )
           ),
           state.profile.paymentInstructions ? el("p", { style: { marginTop: "14px", fontSize: "12.5px", color: "var(--ink-secondary)" } }, `Payment Instructions: ${state.profile.paymentInstructions}`) : null,
-          el("div", { class: "no-print", style: { display: "flex", justifyContent: "flex-end", gap: "10px", marginTop: "20px" } },
-            el("button", { class: "btn btn-outline", onClick: () => { state.modalBillId = null; render(); } }, t("close")),
-            el("button", { class: "btn btn-primary", onClick: () => window.print() }, t("printPdf"))
+          el("div", { class: "no-print", style: { display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "10px", marginTop: "20px" } },
+            el("div", { class: "action-group" },
+              bill.status !== "PAID" ? el("button", { class: "btn btn-primary btn-sm", onClick: () => openPaymentModal(bill) }, t("payBtn")) : null,
+              el("button", { class: "btn btn-outline btn-sm", onClick: () => { state.modalBillId = null; openBillForm(bill); } }, t("editBtn")),
+              el("button", { class: "btn btn-danger btn-sm", onClick: () => deleteBillWeb(bill) }, t("deleteBtn"))
+            ),
+            el("div", { class: "action-group" },
+              el("button", { class: "btn btn-outline", onClick: () => { state.modalBillId = null; render(); } }, t("close")),
+              el("button", { class: "btn btn-primary", onClick: () => window.print() }, t("printPdf"))
+            )
           )
         )
       );
@@ -1794,7 +3491,7 @@
 
     function renderUnitModal(unit) {
       const bills = state.bills.filter(b => b.unitId === unit.id);
-      const tickets = state.maintenance.filter(t => t.unitId === unit.id);
+      const tickets = state.maintenance.filter(tk => tk.unitId === unit.id);
       return el("div", { class: "modal-backdrop", onClick: e => { if (e.target === e.currentTarget) { state.modalUnitId = null; render(); } } },
         el("div", { class: "modal" },
           el("div", { class: "row-between", style: { marginBottom: "14px" } },
@@ -1802,35 +3499,47 @@
               el("h2", {}, unit.unitNumber),
               el("div", { class: "kpi-sub" }, `${unit.buildingName || "Kazi Villa"} • ${unit.unitType || "Rental Unit"}`)
             ),
-            badge(unit.status === "OCCUPIED" ? "Occupied" : "Vacant", unit.status === "OCCUPIED" ? "paid" : "neutral")
+            el("div", { class: "action-group" },
+              badge(unit.status === "OCCUPIED" ? t("occupied") : t("vacant"), unit.status === "OCCUPIED" ? "paid" : "neutral"),
+              el("button", { class: "btn btn-outline btn-sm", onClick: () => { state.modalUnitId = null; openUnitForm(unit); } }, t("editBtn")),
+              el("button", { class: "btn btn-danger btn-sm", onClick: () => deleteUnitWeb(unit) }, t("deleteBtn"))
+            )
           ),
           el("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "10px", marginBottom: "16px" } },
             el("div", { class: "invoice-box" }, el("div", { class: "kpi-label" }, "Tenant"), el("strong", {}, unit.tenantName || "Vacant"), el("div", { class: "kpi-sub" }, unit.tenantPhone || "—")),
             el("div", { class: "invoice-box" }, el("div", { class: "kpi-label" }, "Rent / Fee"), el("strong", {}, fmtMoney(unit.monthlyRent)), el("div", { class: "kpi-sub" }, `Service: ${fmtMoney(unit.serviceCharge)}`)),
             el("div", { class: "invoice-box" }, el("div", { class: "kpi-label" }, "Lease"), el("strong", {}, unit.leaseStart || "—"), el("div", { class: "kpi-sub" }, `To: ${unit.leaseEnd || "Open"}`))
           ),
-          el("h3", { style: { marginBottom: "8px" } }, t("payHistory")),
+          el("div", { class: "row-between", style: { marginBottom: "8px" } },
+            el("h3", {}, t("payHistory")),
+            el("button", { class: "btn btn-outline btn-sm", onClick: () => openBillForm(null, unit.id) }, t("addBillBtn"))
+          ),
           bills.length === 0 ? el("p", { class: "kpi-sub", style: { marginBottom: "14px" } }, "No bills yet.") :
           el("div", { class: "table-wrap", style: { marginBottom: "16px" } },
             el("table", {},
-              el("thead", {}, el("tr", {}, el("th", {}, "Month"), el("th", {}, "Total"), el("th", {}, "Paid"), el("th", {}, "Status"))),
+              el("thead", {}, el("tr", {}, el("th", {}, "Month"), el("th", {}, "Total"), el("th", {}, "Paid"), el("th", {}, "Status"), el("th", {}, ""))),
               el("tbody", {}, bills.map(b => el("tr", {},
                 el("td", {}, monthLabel(b.billingMonth)),
                 el("td", {}, fmtMoney(b.totalAmount)),
                 el("td", {}, fmtMoney(b.paidAmount)),
-                el("td", {}, badge(b.status, b.status === "PAID" ? "paid" : b.status === "OVERDUE" ? "overdue" : "pending"))
+                el("td", {}, badge(b.status, b.status === "PAID" ? "paid" : b.status === "OVERDUE" ? "overdue" : "pending")),
+                el("td", {}, el("button", { class: "btn btn-outline btn-sm", onClick: () => { state.modalUnitId = null; state.modalBillId = b.id; render(); } }, t("viewPdf")))
               )))
             )
           ),
-          el("h3", { style: { marginBottom: "8px" } }, t("mntRecords")),
+          el("div", { class: "row-between", style: { marginBottom: "8px" } },
+            el("h3", {}, t("mntRecords")),
+            el("button", { class: "btn btn-outline btn-sm", onClick: () => openMntForm(null, unit.id) }, t("addMntBtn"))
+          ),
           tickets.length === 0 ? el("p", { class: "kpi-sub" }, "No maintenance tickets logged.") :
           el("table", {},
-            el("thead", {}, el("tr", {}, el("th", {}, "Issue"), el("th", {}, "Priority"), el("th", {}, "Status"), el("th", {}, "Cost"))),
+            el("thead", {}, el("tr", {}, el("th", {}, "Issue"), el("th", {}, "Priority"), el("th", {}, "Status"), el("th", {}, "Cost"), el("th", {}, ""))),
             el("tbody", {}, tickets.map(tk => el("tr", {},
               el("td", {}, tk.title),
               el("td", {}, tk.priority),
               el("td", {}, tk.status),
-              el("td", {}, fmtMoney(tk.actualCost || tk.estimatedCost))
+              el("td", {}, fmtMoney(tk.actualCost || tk.estimatedCost)),
+              el("td", {}, el("button", { class: "btn btn-outline btn-sm", onClick: () => openMntForm(tk) }, t("editBtn")))
             )))
           ),
           el("div", { style: { display: "flex", justifyContent: "flex-end", marginTop: "18px" } },
@@ -2369,17 +4078,40 @@
       state.agrFormError = "";
       render();
       try {
-        if (d.id) {
-          await updateDoc(doc(db, "users", wsId, "agreements", d.id), mutablePayload);
+        const before = d.id ? state.agreements.find(a => a.id === d.id) : null;
+        let docId = d.id;
+        if (docId) {
+          await updateDoc(doc(db, "users", wsId, "agreements", docId), mutablePayload);
         } else {
           const newRef = doc(collection(db, "users", wsId, "agreements"));
+          docId = newRef.id;
           await setDoc(newRef, {
             ...mutablePayload,
             userId: wsId,
             createdAt: serverTimestamp()
           });
         }
+        const newlySigned = Boolean(
+          (!before?.landlordSignatureBase64 && mutablePayload.landlordSignatureBase64) ||
+          (!before?.tenantSignatureBase64 && mutablePayload.tenantSignatureBase64)
+        );
+        const diff = computeDiff(before, mutablePayload, [
+          ["unitNumber", "Unit"], ["tenantName", "Tenant"], ["landlordName", "Landlord"],
+          ["monthlyRent", "Rent"], ["serviceCharge", "Service"], ["securityDeposit", "Deposit"],
+          ["durationMonths", "Months"], ["status", "Status"], ["language", "Lang"],
+          ["landlordSignatureBase64", "LandlordSign"], ["tenantSignatureBase64", "TenantSign"],
+          ["tenantNidFrontBase64", "NIDFront"], ["tenantNidBackBase64", "NIDBack"]
+        ]);
+        logActivityWeb({
+          action: newlySigned ? "SIGN" : (before ? "UPDATE" : "CREATE"),
+          entityType: "AGREEMENT",
+          entityId: docId,
+          entityLabel: `${unitNumber} • ${tenantName}`,
+          summary: newlySigned ? `Signed rent agreement for ${unitNumber}` : (before ? `Updated rent agreement for ${unitNumber}` : `Created rent agreement for ${unitNumber}`),
+          changes: diff
+        });
         state.modalAgreementForm = null;
+        showToast(t("savedToast"));
       } catch (err) {
         state.agrFormError = err?.message || "Failed to save agreement.";
       } finally {
@@ -2393,11 +4125,19 @@
       if (!wsId || !agreementId) return;
       if (!window.confirm(t("agrDeleteConfirm"))) return;
       try {
+        const before = state.agreements.find(a => a.id === agreementId);
         await deleteDoc(doc(db, "users", wsId, "agreements", agreementId));
         if (state.modalAgreementPreviewId === agreementId) {
           state.modalAgreementPreviewId = null;
         }
-        render();
+        logActivityWeb({
+          action: "DELETE",
+          entityType: "AGREEMENT",
+          entityId: agreementId,
+          entityLabel: before ? `${before.unitNumber} • ${before.tenantName}` : agreementId,
+          summary: `Deleted rent agreement ${before ? before.unitNumber : ""}`
+        });
+        showToast(t("deletedToast"));
       } catch (err) {
         state.syncError = err?.message || "Failed to delete agreement.";
         render();
@@ -2838,6 +4578,10 @@
     }
 
     function render() {
+      const prevActive = document.activeElement;
+      const keepFocusId = (prevActive && (prevActive.id === "hist_search_input" || prevActive.id === "unit_search_input")) ? prevActive.id : null;
+      const keepSelStart = keepFocusId ? prevActive.selectionStart : null;
+      const keepSelEnd = keepFocusId ? prevActive.selectionEnd : null;
       const root = document.getElementById("root");
       root.replaceChildren();
 
@@ -2854,7 +4598,8 @@
         ["bills", t("navBills")],
         ["finances", t("navFinances")],
         ["reminders", t("navReminders")],
-        ["agreements", t("navAgreements")]
+        ["agreements", t("navAgreements")],
+        ["history", t("navHistory")]
       ];
 
       const view = state.tab === "overview" ? renderOverview(s)
@@ -2862,6 +4607,7 @@
         : state.tab === "bills" ? renderBills(s)
         : state.tab === "finances" ? renderFinances(s)
         : state.tab === "agreements" ? renderAgreements()
+        : state.tab === "history" ? renderHistory()
         : renderReminders(s);
 
       root.appendChild(
@@ -2936,8 +4682,38 @@
       if (state.modalAgreementForm) {
         root.appendChild(renderAgreementFormModal());
       }
+      if (state.modalUnitForm) {
+        root.appendChild(renderUnitFormModal());
+      }
+      if (state.modalBillForm) {
+        root.appendChild(renderBillFormModal());
+      }
+      if (state.modalPaymentBill) {
+        root.appendChild(renderPaymentModal());
+      }
+      if (state.modalTxForm) {
+        root.appendChild(renderTxFormModal());
+      }
+      if (state.modalMntForm) {
+        root.appendChild(renderMntFormModal());
+      }
+      if (state.modalSettingsForm) {
+        root.appendChild(renderSettingsModal());
+      }
       if (state.sigModal) {
         root.appendChild(renderSigModal());
+      }
+      if (state.toastMsg) {
+        root.appendChild(el("div", { class: "toast-bar" }, state.toastMsg));
+      }
+      if (keepFocusId) {
+        const nextInput = document.getElementById(keepFocusId);
+        if (nextInput) {
+          nextInput.focus();
+          if (keepSelStart !== null && keepSelEnd !== null) {
+            try { nextInput.setSelectionRange(keepSelStart, keepSelEnd); } catch (_) {}
+          }
+        }
       }
     }
 
