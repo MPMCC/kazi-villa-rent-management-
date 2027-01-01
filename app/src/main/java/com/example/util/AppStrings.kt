@@ -111,6 +111,7 @@ interface AppStrings {
     val overdueCountText: (Int) -> String
     val netCashFlow: String
     val expenseShort: (String) -> String
+    val prevSavedAndExpenseShort: (String, String) -> String
     val maintenance: String
     val openRequests: String
     val quickAddUnit: String
@@ -247,6 +248,10 @@ interface AppStrings {
     val financialLedgerSubtitle: String
     val netOperatingIncome: String
     val incomeLabel: String
+    val rentIncomeLabel: String
+    val prevMonthSavedLabel: String
+    val thisMonthSurplusLabel: String
+    val rentAutoIncomeNote: (String) -> String
     val expensesLabel: String
     val cashFlowTitle: String
     val peakLabel: (String) -> String
@@ -436,6 +441,7 @@ object EnglishStrings : AppStrings {
     override val overdueCountText: (Int) -> String = { n -> "$n overdue" }
     override val netCashFlow = "Net Cash Flow"
     override val expenseShort: (String) -> String = { exp -> "Exp: $exp" }
+    override val prevSavedAndExpenseShort: (String, String) -> String = { saved, exp -> "Prev saved: $saved • Exp: $exp" }
     override val maintenance = "Maintenance"
     override val openRequests = "Open requests"
     override val quickAddUnit = "Add Unit"
@@ -574,8 +580,12 @@ object EnglishStrings : AppStrings {
 
     override val financialLedgerTitle = "Financial Ledger"
     override val financialLedgerSubtitle = "Monthly income, expenses & net cash flow (৳)"
-    override val netOperatingIncome = "NET OPERATING INCOME"
-    override val incomeLabel = "Income"
+    override val netOperatingIncome = "NET INCOME (WITH CARRY-FORWARD)"
+    override val incomeLabel = "Rent Income"
+    override val rentIncomeLabel = "House Rent"
+    override val prevMonthSavedLabel = "Prev. Month Saved"
+    override val thisMonthSurplusLabel = "This Month (Rent - Exp)"
+    override val rentAutoIncomeNote: (String) -> String = { amt -> "Collected house rent ($amt) is automatically counted as income." }
     override val expensesLabel = "Expenses"
     override val cashFlowTitle = "6-Month Cash Flow"
     override val peakLabel: (String) -> String = { p -> "Peak: $p" }
@@ -762,6 +772,7 @@ object BanglaStrings : AppStrings {
     override val overdueCountText: (Int) -> String = { n -> "$n টি মেয়াদোত্তীর্ণ" }
     override val netCashFlow = "নিট আয় (নগদ)"
     override val expenseShort: (String) -> String = { exp -> "খরচ: $exp" }
+    override val prevSavedAndExpenseShort: (String, String) -> String = { saved, exp -> "আগের সেভ: $saved • খরচ: $exp" }
     override val maintenance = "মেরামত"
     override val openRequests = "চলমান অভিযোগ"
     override val quickAddUnit = "ফ্ল্যাট যোগ"
@@ -900,8 +911,12 @@ object BanglaStrings : AppStrings {
 
     override val financialLedgerTitle = "আয় ও ব্যয়ের হিসাব"
     override val financialLedgerSubtitle = "মাসিক আয়, খরচ ও নিট নগদ হিসাব (৳)"
-    override val netOperatingIncome = "নিট আয় (মাসিক)"
-    override val incomeLabel = "মোট আয়"
+    override val netOperatingIncome = "নিট আয় (আগের সেভসহ)"
+    override val incomeLabel = "বাসা ভাড়া আয়"
+    override val rentIncomeLabel = "বাসা ভাড়া"
+    override val prevMonthSavedLabel = "আগের মাসের সেভ"
+    override val thisMonthSurplusLabel = "এই মাসের (ভাড়া - খরচ)"
+    override val rentAutoIncomeNote: (String) -> String = { amt -> "এই মাসে আদায়কৃত বাসা ভাড়া ($amt) স্বয়ংক্রিয়ভাবে মোট আয়ে যুক্ত হয়েছে।" }
     override val expensesLabel = "মোট খরচ"
     override val cashFlowTitle = "৬ মাসের আয়-ব্যয় চিত্র"
     override val peakLabel: (String) -> String = { p -> "সর্বোচ্চ: $p" }

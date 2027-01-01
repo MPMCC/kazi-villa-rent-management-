@@ -241,7 +241,35 @@ fun FinancesScreen(
                             color = Color.White,
                             fontWeight = FontWeight.Bold,
                         )
-                        Spacer(Modifier.height(16.dp))
+                        if (summary.previousMonthSavings > 0.0) {
+                            Spacer(Modifier.height(10.dp))
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = GoldAccent.copy(alpha = 0.2f),
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = s.prevMonthSavedLabel,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = GoldAccent,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    Text(
+                                        text = "+${FormatUtils.currencyExact(summary.previousMonthSavings, currency)}",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = Color.White,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(14.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -270,6 +298,15 @@ fun FinancesScreen(
                                             color = Color.White,
                                             fontWeight = FontWeight.Bold,
                                         )
+                                        if (summary.extraIncome > 0.0) {
+                                            Text(
+                                                "${s.rentIncomeLabel}: ${FormatUtils.currency(summary.rentIncome, currency)}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = Color.White.copy(alpha = 0.72f),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -301,6 +338,14 @@ fun FinancesScreen(
                                 }
                             }
                         }
+                        if (summary.previousMonthSavings > 0.0) {
+                            Spacer(Modifier.height(10.dp))
+                            Text(
+                                text = "${s.thisMonthSurplusLabel}: ${FormatUtils.currency(summary.monthlyNetBalance, currency)}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = Color.White.copy(alpha = 0.82f),
+                            )
+                        }
                     }
                 }
             }
@@ -317,6 +362,25 @@ fun FinancesScreen(
                     categories = summary.expenseBreakdown,
                     currencySymbol = currency,
                 )
+            }
+
+            if (summary.rentIncome > 0.0) {
+                item {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
+                    ) {
+                        Text(
+                            text = s.rentAutoIncomeNote(FormatUtils.currency(summary.rentIncome, currency)),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        )
+                    }
+                }
             }
 
             item {

@@ -71,6 +71,10 @@ data class DashboardSummary(
     val overdueCount: Int,
     val openMaintenanceCount: Int,
     val monthIncome: Double,
+    val rentIncome: Double = 0.0,
+    val extraIncome: Double = 0.0,
+    val previousMonthSavings: Double = 0.0,
+    val monthlyNetBalance: Double = 0.0,
     val monthExpense: Double,
     val netOperatingIncome: Double,
     val collectionRate: Float,
@@ -254,18 +258,19 @@ class RentViewModel(
         val openMnt = maintenance.count { it.statusEnum != MaintenanceStatus.RESOLVED }
 
         val monthTxs = txs.filter { it.monthKey == month }
-        val monthIncome = monthTxs.filter { it.typeEnum == TransactionType.INCOME }.sumOf { it.amount }
-        val monthExpense = monthTxs.filter { it.typeEnum == TransactionType.EXPENSE }.sumOf { it.amount }
-        val noi = monthIncome - monthExpense
+        val rollup = FormatUtils.computeMonthlyFinanceRollup(bills, txs, month)
+        val monthIncome = rollup.totalIncome
+        val monthExpense = rollup.totalExpense
+        val noi = rollup.netIncome
         val rate = if (expectedRent > 0.0) (collectedRent / expectedRent).toFloat().coerceIn(0f, 1f) else 0f
 
         val chartPoints = FormatUtils.recentMonthKeys(month, 6).map { mk ->
-            val mTx = txs.filter { it.monthKey == mk }
+            val pointRollup = FormatUtils.computeMonthlyFinanceRollup(bills, txs, mk)
             MonthlyChartPoint(
                 monthKey = mk,
                 label = FormatUtils.monthShortLabel(mk),
-                income = mTx.filter { it.typeEnum == TransactionType.INCOME }.sumOf { it.amount },
-                expense = mTx.filter { it.typeEnum == TransactionType.EXPENSE }.sumOf { it.amount },
+                income = pointRollup.totalIncome,
+                expense = pointRollup.totalExpense,
             )
         }
 
@@ -295,6 +300,10 @@ class RentViewModel(
             overdueCount = overdueCount,
             openMaintenanceCount = openMnt,
             monthIncome = monthIncome,
+            rentIncome = rollup.rentIncome,
+            extraIncome = rollup.extraIncome,
+            previousMonthSavings = rollup.previousSavedCarry,
+            monthlyNetBalance = rollup.monthlyBalance,
             monthExpense = monthExpense,
             netOperatingIncome = noi,
             collectionRate = rate,

@@ -58,13 +58,11 @@ object MonthlyStatementPdfGenerator {
                 .filter { it.monthKey == monthKey }
                 .sortedWith(compareBy<LedgerTransaction> { it.date }.thenBy { it.type })
 
-            val totalIncome = monthTxs
-                .filter { it.typeEnum == TransactionType.INCOME }
-                .sumOf { it.amount }
-            val totalExpense = monthTxs
-                .filter { it.typeEnum == TransactionType.EXPENSE }
-                .sumOf { it.amount }
-            val netBalance = totalIncome - totalExpense
+            val rollup = FormatUtils.computeMonthlyFinanceRollup(bills, transactions, monthKey)
+            val totalIncome = rollup.totalIncome
+            val totalExpense = rollup.totalExpense
+            val previousSavedCarry = rollup.previousSavedCarry
+            val netBalance = rollup.netIncome
 
             val expectedRent = monthBills.sumOf { it.totalAmount }
             val collectedRent = monthBills.sumOf { it.paidAmount }
@@ -229,23 +227,31 @@ object MonthlyStatementPdfGenerator {
                 canvas.drawText(truncate(sub, 20), left + 10f, y + 52f, subP)
             }
 
-            val incCount = monthTxs.count { it.typeEnum == TransactionType.INCOME }
             val expCount = monthTxs.count { it.typeEnum == TransactionType.EXPENSE }
-            drawKpi(0, "TOTAL INCOME", FormatUtils.currency(totalIncome, currency), "$incCount income entries", c.paidSoft, c.paidColor)
+            val incSub = if (rollup.extraIncome > 0.0) {
+                "Rent: ${FormatUtils.currency(rollup.rentIncome, currency)} + Extra"
+            } else {
+                "House rent collected"
+            }
+            drawKpi(0, "RENT & INCOME", FormatUtils.currency(totalIncome, currency), incSub, c.paidSoft, c.paidColor)
             drawKpi(1, "TOTAL EXPENSE", FormatUtils.currency(totalExpense, currency), "$expCount expense entries", c.amberSoft, c.amber)
             drawKpi(
                 2,
-                "NET BALANCE",
+                "NET INCOME",
                 FormatUtils.currency(netBalance, currency),
-                if (netBalance >= 0) "Net surplus" else "Net deficit",
+                when {
+                    previousSavedCarry > 0.0 -> "Incl. prev saved ${FormatUtils.currency(previousSavedCarry, currency)}"
+                    netBalance >= 0 -> "Net surplus"
+                    else -> "Net deficit"
+                },
                 if (netBalance >= 0) c.emeraldLight else c.overdueSoft,
                 if (netBalance >= 0) c.emerald else c.overdueColor,
             )
             drawKpi(
                 3,
-                "RENT COLLECTED",
-                FormatUtils.currency(collectedRent, currency),
-                "Due: ${FormatUtils.currency(pendingRent, currency)}",
+                if (previousSavedCarry > 0.0) "PREV SAVED" else "RENT COLLECTED",
+                FormatUtils.currency(if (previousSavedCarry > 0.0) previousSavedCarry else collectedRent, currency),
+                if (previousSavedCarry > 0.0) "Carried from prior mo" else "Due: ${FormatUtils.currency(pendingRent, currency)}",
                 c.warmBg,
                 c.ink,
             )
@@ -398,9 +404,11 @@ object MonthlyStatementPdfGenerator {
             }
 
             // ---- FINAL NET SUMMARY BOX & SIGNATURES ----
-            ensureSpace(125f, "Summary")
+            val hasCarry = previousSavedCarry > 0.0
+            val sumBoxH = if (hasCarry) 102f else 84f
+            ensureSpace(sumBoxH + 40f, "Summary")
             y += 14f
-            val sumRect = RectF(PAGE_WIDTH - MARGIN - 255f, y, PAGE_WIDTH - MARGIN, y + 84f)
+            val sumRect = RectF(PAGE_WIDTH - MARGIN - 270f, y, PAGE_WIDTH - MARGIN, y + sumBoxH)
             canvas.drawRoundRect(sumRect, 10f, 10f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = c.emerald })
             val sumLbl = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(220, 255, 255, 255); textSize = 9.5f }
             val sumVal = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -409,28 +417,36 @@ object MonthlyStatementPdfGenerator {
                 typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                 textAlign = Paint.Align.RIGHT
             }
-            canvas.drawText("Total Monthly Income", sumRect.left + 14f, sumRect.top + 22f, sumLbl)
-            canvas.drawText(FormatUtils.currencyExact(totalIncome, currency), sumRect.right - 14f, sumRect.top + 22f, sumVal)
-            canvas.drawText("Total Monthly Expense", sumRect.left + 14f, sumRect.top + 40f, sumLbl)
-            canvas.drawText("-${FormatUtils.currencyExact(totalExpense, currency)}", sumRect.right - 14f, sumRect.top + 40f, sumVal)
+            var sy = sumRect.top + 22f
+            if (hasCarry) {
+                canvas.drawText("Previous Month Saved", sumRect.left + 14f, sy, sumLbl)
+                canvas.drawText("+${FormatUtils.currencyExact(previousSavedCarry, currency)}", sumRect.right - 14f, sy, sumVal)
+                sy += 18f
+            }
+            canvas.drawText("House Rent & Income", sumRect.left + 14f, sy, sumLbl)
+            canvas.drawText(FormatUtils.currencyExact(totalIncome, currency), sumRect.right - 14f, sy, sumVal)
+            sy += 18f
+            canvas.drawText("Total Monthly Expense", sumRect.left + 14f, sy, sumLbl)
+            canvas.drawText("-${FormatUtils.currencyExact(totalExpense, currency)}", sumRect.right - 14f, sy, sumVal)
+            val divY = sy + 10f
             canvas.drawLine(
                 sumRect.left + 14f,
-                sumRect.top + 50f,
+                divY,
                 sumRect.right - 14f,
-                sumRect.top + 50f,
+                divY,
                 Paint().apply { color = Color.argb(90, 255, 255, 255); strokeWidth = 0.9f },
             )
-            canvas.drawText("NET BALANCE", sumRect.left + 14f, sumRect.top + 70f, Paint(sumLbl).apply {
+            canvas.drawText("NET INCOME", sumRect.left + 14f, divY + 20f, Paint(sumLbl).apply {
                 color = c.gold
                 textSize = 11f
                 typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
             })
-            canvas.drawText(FormatUtils.currencyExact(netBalance, currency), sumRect.right - 14f, sumRect.top + 71f, Paint(sumVal).apply {
+            canvas.drawText(FormatUtils.currencyExact(netBalance, currency), sumRect.right - 14f, divY + 21f, Paint(sumVal).apply {
                 textSize = 14f
             })
 
             // Signature area left of summary box
-            val sigY = y + 62f
+            val sigY = y + (sumBoxH - 22f)
             canvas.drawLine(MARGIN, sigY, MARGIN + 135f, sigY, paintLine)
             canvas.drawText("Prepared By", MARGIN, sigY + 13f, paintMuted)
             canvas.drawLine(MARGIN + 155f, sigY, MARGIN + 290f, sigY, paintLine)

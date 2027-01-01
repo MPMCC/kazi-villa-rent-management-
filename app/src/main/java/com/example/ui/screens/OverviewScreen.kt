@@ -408,7 +408,14 @@ fun OverviewScreen(
                     KpiCard(
                         label = s.netCashFlow,
                         value = FormatUtils.currency(summary.netOperatingIncome, currency),
-                        subtitle = s.expenseShort(FormatUtils.currency(summary.monthExpense, currency)),
+                        subtitle = if (summary.previousMonthSavings > 0.0) {
+                            s.prevSavedAndExpenseShort(
+                                FormatUtils.currency(summary.previousMonthSavings, currency),
+                                FormatUtils.currency(summary.monthExpense, currency),
+                            )
+                        } else {
+                            s.expenseShort(FormatUtils.currency(summary.monthExpense, currency))
+                        },
                         icon = Icons.Rounded.TrendingUp,
                         modifier = Modifier.weight(1f),
                     )

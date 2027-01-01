@@ -200,4 +200,108 @@ class ExampleUnitTest {
             0.01,
         )
     }
+
+    @Test
+    fun computeMonthlyFinanceRollup_usesHouseRentAsIncomeAndCarriesPositiveSavings() {
+        val bills = listOf(
+            // Oct: 10,000 rent collected, 4,000 expense -> 6,000 saved
+            com.example.data.RentBill(id = "b_oct", billingMonth = "2026-10", totalAmount = 10000.0, paidAmount = 10000.0),
+            // Nov: 5,000 rent collected, 7,000 expense -> net this month -2,000, but 6,000 saved -> 4,000 remains
+            com.example.data.RentBill(id = "b_nov", billingMonth = "2026-11", totalAmount = 8000.0, paidAmount = 5000.0),
+            // Dec: 12,000 rent collected, 2,000 expense -> 4,000 carried + 10,000 = 14,000 net income
+            com.example.data.RentBill(id = "b_dec", billingMonth = "2026-12", totalAmount = 12000.0, paidAmount = 12000.0),
+        )
+        val txs = listOf(
+            // Bill-linked income (even if logged in wrong calendar monthKey!) must NOT double count
+            com.example.data.LedgerTransaction(
+                id = "tx_rent_oct",
+                type = com.example.data.TransactionType.INCOME.name,
+                category = "Rent",
+                amount = 10000.0,
+                monthKey = "2026-10",
+                billId = "b_oct",
+            ),
+            com.example.data.LedgerTransaction(
+                id = "tx_rent_dec_late",
+                type = com.example.data.TransactionType.INCOME.name,
+                category = "Rent",
+                amount = 12000.0,
+                monthKey = "2027-01",
+                billId = "b_dec",
+            ),
+            // Extra manual income without billId SHOULD add
+            com.example.data.LedgerTransaction(
+                id = "tx_parking_dec",
+                type = com.example.data.TransactionType.INCOME.name,
+                category = "Parking",
+                amount = 1000.0,
+                monthKey = "2026-12",
+                billId = "",
+            ),
+            com.example.data.LedgerTransaction(
+                id = "tx_exp_oct",
+                type = com.example.data.TransactionType.EXPENSE.name,
+                category = "Repairs",
+                amount = 4000.0,
+                monthKey = "2026-10",
+            ),
+            com.example.data.LedgerTransaction(
+                id = "tx_exp_nov",
+                type = com.example.data.TransactionType.EXPENSE.name,
+                category = "Utilities",
+                amount = 7000.0,
+                monthKey = "2026-11",
+            ),
+            com.example.data.LedgerTransaction(
+                id = "tx_exp_dec",
+                type = com.example.data.TransactionType.EXPENSE.name,
+                category = "Cleaning",
+                amount = 2000.0,
+                monthKey = "2026-12",
+            ),
+        )
+
+        val oct = com.example.util.FormatUtils.computeMonthlyFinanceRollup(bills, txs, "2026-10")
+        assertEquals(0.0, oct.previousSavedCarry, 0.01)
+        assertEquals(10000.0, oct.totalIncome, 0.01)
+        assertEquals(4000.0, oct.totalExpense, 0.01)
+        assertEquals(6000.0, oct.netIncome, 0.01)
+
+        val nov = com.example.util.FormatUtils.computeMonthlyFinanceRollup(bills, txs, "2026-11")
+        assertEquals(6000.0, nov.previousSavedCarry, 0.01)
+        assertEquals(5000.0, nov.totalIncome, 0.01)
+        assertEquals(7000.0, nov.totalExpense, 0.01)
+        assertEquals(-2000.0, nov.monthlyBalance, 0.01)
+        assertEquals(4000.0, nov.netIncome, 0.01)
+
+        val dec = com.example.util.FormatUtils.computeMonthlyFinanceRollup(bills, txs, "2026-12")
+        assertEquals(4000.0, dec.previousSavedCarry, 0.01)
+        assertEquals(12000.0, dec.rentIncome, 0.01)
+        assertEquals(1000.0, dec.extraIncome, 0.01)
+        assertEquals(13000.0, dec.totalIncome, 0.01)
+        assertEquals(2000.0, dec.totalExpense, 0.01)
+        assertEquals(15000.0, dec.netIncome, 0.01)
+
+        // Jan has no Dec bill double-counting; carries 15,000 from Dec
+        val jan = com.example.util.FormatUtils.computeMonthlyFinanceRollup(bills, txs, "2027-01")
+        assertEquals(15000.0, jan.previousSavedCarry, 0.01)
+        assertEquals(0.0, jan.totalIncome, 0.01)
+        assertEquals(15000.0, jan.netIncome, 0.01)
+
+        // Unrelated deficit month before any savings should NOT carry negative balance forward
+        val deficitFirst = com.example.util.FormatUtils.computeMonthlyFinanceRollup(
+            bills = emptyList(),
+            transactions = listOf(
+                com.example.data.LedgerTransaction(
+                    id = "d1",
+                    type = com.example.data.TransactionType.EXPENSE.name,
+                    amount = 3000.0,
+                    monthKey = "2026-08",
+                )
+            ),
+            monthKey = "2026-09",
+        )
+        assertEquals(0.0, deficitFirst.previousSavedCarry, 0.01)
+    }
 }
+

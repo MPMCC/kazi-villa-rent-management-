@@ -299,4 +299,84 @@ object FormatUtils {
         }
         return totalArrears.coerceAtLeast(0.0)
     }
+
+    data class MonthlyFinanceRollup(
+        val rentIncome: Double,
+        val extraIncome: Double,
+        val totalIncome: Double,
+        val totalExpense: Double,
+        val previousSavedCarry: Double,
+        val monthlyBalance: Double,
+        val netIncome: Double,
+    )
+
+    /**
+     * Computes monthly income, expenses, and cumulative positive savings carry-forward for [monthKey].
+     * - House rent collected (`bills.filter { it.billingMonth == mk }.sumOf { it.paidAmount }`) is the core income.
+     * - Non-bill manual `INCOME` ledger entries (`tx.billId.isBlank()`) are added as extra income without double-counting.
+     * - All `EXPENSE` ledger entries in the month are deducted.
+     * - Any positive saved surplus from prior months carries forward into the next month's net income;
+     *   deficits do not carry forward negative savings (`coerceAtLeast(0.0)`).
+     */
+    fun computeMonthlyFinanceRollup(
+        bills: List<com.example.data.RentBill>,
+        transactions: List<com.example.data.LedgerTransaction>,
+        monthKey: String,
+    ): MonthlyFinanceRollup {
+        val normalizedTarget = monthKey.trim().take(7)
+
+        fun rentIncomeFor(mk: String): Double = bills
+            .filter { it.billingMonth.trim().take(7) == mk }
+            .sumOf { it.paidAmount.coerceAtLeast(0.0) }
+
+        fun extraIncomeFor(mk: String): Double = transactions
+            .filter {
+                it.monthKey.trim().take(7) == mk &&
+                    it.typeEnum == com.example.data.TransactionType.INCOME &&
+                    it.billId.isBlank()
+            }
+            .sumOf { it.amount.coerceAtLeast(0.0) }
+
+        fun expenseFor(mk: String): Double = transactions
+            .filter {
+                it.monthKey.trim().take(7) == mk &&
+                    it.typeEnum == com.example.data.TransactionType.EXPENSE
+            }
+            .sumOf { it.amount.coerceAtLeast(0.0) }
+
+        val priorMonths = (
+            bills.map { it.billingMonth.trim() } +
+                transactions.map { it.monthKey.trim() }
+            )
+            .filter { MONTH_PREFIX_REGEX.containsMatchIn(it) }
+            .map { it.take(7) }
+            .distinct()
+            .filter { MONTH_PREFIX_REGEX.containsMatchIn(normalizedTarget) && it < normalizedTarget }
+            .sorted()
+
+        var runningSaved = 0.0
+        for (mk in priorMonths) {
+            val inc = rentIncomeFor(mk) + extraIncomeFor(mk)
+            val exp = expenseFor(mk)
+            runningSaved = (runningSaved + inc - exp).coerceAtLeast(0.0)
+        }
+
+        val rentInc = rentIncomeFor(normalizedTarget)
+        val extraInc = extraIncomeFor(normalizedTarget)
+        val totalInc = rentInc + extraInc
+        val totalExp = expenseFor(normalizedTarget)
+        val monthlyBalance = totalInc - totalExp
+        val netInc = runningSaved + monthlyBalance
+
+        return MonthlyFinanceRollup(
+            rentIncome = rentInc,
+            extraIncome = extraInc,
+            totalIncome = totalInc,
+            totalExpense = totalExp,
+            previousSavedCarry = runningSaved,
+            monthlyBalance = monthlyBalance,
+            netIncome = netInc,
+        )
+    }
 }
+

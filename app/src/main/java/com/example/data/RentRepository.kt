@@ -807,7 +807,8 @@ class RentRepository(
             ).await()
 
             if (recordInLedger && safeAmount > 0.0) {
-                val monthKey = if (paidDate.length >= 7) paidDate.substring(0, 7) else bill.billingMonth
+                val monthKey = bill.billingMonth.trim().takeIf { it.length >= 7 }?.take(7)
+                    ?: if (paidDate.length >= 7) paidDate.substring(0, 7) else bill.billingMonth
                 transactionsCol(workspaceId).document().set(
                     mapOf(
                         "userId" to workspaceId,
