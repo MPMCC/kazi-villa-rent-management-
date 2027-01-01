@@ -32,6 +32,7 @@ import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -80,7 +81,10 @@ import com.example.ui.components.StatusBadge
 import com.example.ui.components.Tone
 import com.example.ui.theme.ImoBlue
 import com.example.ui.theme.WhatsAppGreen
+import com.example.BuildConfig
+import com.example.util.AppLanguage
 import com.example.util.FormatUtils
+import com.example.util.LocalAppLanguage
 import com.example.util.appStrings
 import kotlinx.coroutines.launch
 
@@ -546,6 +550,7 @@ fun PropertySettingsSheet(
     onSave: (LandlordProfile) -> Unit,
     sharedMemberCount: Int = 0,
     onOpenSharedAccess: (() -> Unit)? = null,
+    onCheckForUpdate: (() -> Unit)? = null,
 ) {
     val s = appStrings()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -625,6 +630,60 @@ fun PropertySettingsSheet(
                         }
                         Text(
                             text = s.switchWorkspaceBtn,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
+            }
+
+            if (onCheckForUpdate != null) {
+                val isBangla = LocalAppLanguage.current == AppLanguage.BANGLA
+                Surface(
+                    onClick = onCheckForUpdate,
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.background,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("settings_check_update_button"),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.SystemUpdate,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                            Column {
+                                Text(
+                                    text = if (isBangla) "অ্যাপ আপডেট" else "App Update",
+                                    style = MaterialTheme.typography.titleSmall,
+                                )
+                                Text(
+                                    text = if (isBangla) {
+                                        "বর্তমান ভার্সন v${BuildConfig.VERSION_NAME}"
+                                    } else {
+                                        "Current version v${BuildConfig.VERSION_NAME}"
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        Text(
+                            text = if (isBangla) "চেক করুন" else "Check",
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.SemiBold,

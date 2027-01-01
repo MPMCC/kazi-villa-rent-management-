@@ -16,8 +16,11 @@ android {
     applicationId = "com.aistudio.rentledger.bqrkvn"
     minSdk = 24
     targetSdk = 37
-    versionCode = 1
-    versionName = "1.0"
+    val ciVersionCode = (project.findProperty("versionCode") as String?)?.toIntOrNull() ?: 1
+    val ciVersionName = (project.findProperty("versionName") as String?)?.takeIf { it.isNotBlank() } ?: "1.0"
+    versionCode = ciVersionCode
+    versionName = ciVersionName
+    buildConfigField("String", "UPDATE_REPO", "\"mahadi1993/kazi-villa-rent-management\"")
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

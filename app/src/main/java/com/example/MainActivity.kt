@@ -1,6 +1,7 @@
 package com.example
 
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -68,6 +69,7 @@ import com.example.notifications.ReminderScheduler
 import com.example.ui.auth.AuthScreen
 import com.example.ui.auth.signOutUser
 import com.example.ui.components.EmptyStatePanel
+import com.example.ui.components.UpdateAvailableDialog
 import com.example.ui.screens.AgreementsScreen
 import com.example.ui.screens.BillsScreen
 import com.example.ui.screens.FinancesScreen
@@ -86,9 +88,14 @@ import com.example.util.EnglishStrings
 import com.example.util.LanguagePreferences
 import com.example.util.LocalAppLanguage
 import com.example.util.LocalAppStrings
+import com.example.util.AppUpdateChecker
+import com.example.util.AppUpdateInfo
 import com.example.util.LocalSetAppLanguage
+import com.example.util.UpdateCheckResult
+import com.example.util.UpdatePreferences
 import com.example.util.WorkspacePreferences
 import com.example.util.appStrings
+import kotlinx.coroutines.launch
 import com.example.viewmodel.RentViewModel
 import com.example.viewmodel.UiState
 import com.google.firebase.Firebase
@@ -146,11 +153,70 @@ private fun AppTab.label(s: AppStrings): String = when (this) {
 @Composable
 private fun RentLedgerApp() {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val isBangla = LocalAppLanguage.current == AppLanguage.BANGLA
+    var pendingUpdate by remember { mutableStateOf<AppUpdateInfo?>(null) }
+
+    LaunchedEffect(Unit) {
+        val found = AppUpdateChecker.checkForUpdate()
+        if (found != null && found.tagName != UpdatePreferences.getDismissedTag(context)) {
+            pendingUpdate = found
+        }
+    }
+
+    val runManualUpdateCheck: () -> Unit = {
+        scope.launch {
+            when (val result = AppUpdateChecker.checkForUpdateResult()) {
+                is UpdateCheckResult.Available -> {
+                    pendingUpdate = result.info
+                }
+
+                is UpdateCheckResult.UpToDate -> {
+                    Toast.makeText(
+                        context,
+                        if (isBangla) {
+                            "আপনার অ্যাপটি সর্বশেষ ভার্সনে আছে (v${BuildConfig.VERSION_NAME})"
+                        } else {
+                            "You are on the latest version (v${BuildConfig.VERSION_NAME})"
+                        },
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
+
+                is UpdateCheckResult.Unavailable -> {
+                    Toast.makeText(
+                        context,
+                        if (isBangla) {
+                            "এই মুহূর্তে আপডেট চেক করা যাচ্ছে না। ইন্টারনেট সংযোগ যাচাই করুন।"
+                        } else {
+                            "Could not check for updates right now. Please check your connection."
+                        },
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
+            }
+        }
+    }
+
+    pendingUpdate?.let { info ->
+        UpdateAvailableDialog(
+            updateInfo = info,
+            onDownload = {
+                AppUpdateChecker.openUpdateDownload(context, info.downloadUrl)
+                pendingUpdate = null
+            },
+            onLater = { pendingUpdate = null },
+            onSkipVersion = {
+                UpdatePreferences.setDismissedTag(context, info.tagName)
+                pendingUpdate = null
+            },
+        )
+    }
+
     val isFirebaseReady = remember(context) {
         FirebaseApp.getApps(context).isNotEmpty() || FirebaseApp.initializeApp(context) != null
     }
     if (!isFirebaseReady) {
-        val isBangla = LocalAppLanguage.current == AppLanguage.BANGLA
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -190,6 +256,7 @@ private fun RentLedgerApp() {
                 displayName = user.displayName,
                 email = user.email,
                 onSignedOut = { currentUser = null },
+                onCheckForUpdate = runManualUpdateCheck,
             )
         }
     }
@@ -201,6 +268,7 @@ private fun AuthenticatedShell(
     displayName: String?,
     email: String?,
     onSignedOut: () -> Unit,
+    onCheckForUpdate: () -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -524,6 +592,7 @@ private fun AuthenticatedShell(
                 showSettingsSheet = false
                 showSharedAccessSheet = true
             },
+            onCheckForUpdate = onCheckForUpdate,
         )
     }
 

@@ -10,6 +10,8 @@ on:
 jobs:
   build-debug-apk:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout repository
@@ -61,7 +63,7 @@ jobs:
         run: chmod +x gradlew
 
       - name: Build Debug APK
-        run: ./gradlew assembleDebug --no-daemon
+        run: ./gradlew assembleDebug --no-daemon -PversionCode=${{ github.run_number }} -PversionName=1.0.${{ github.run_number }}
 
       - name: Upload Debug APK artifact
         uses: actions/upload-artifact@v4
@@ -70,3 +72,24 @@ jobs:
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish GitHub Release for in-app update check
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v1.0.${{ github.run_number }}
+        run: |
+          SRC_APK=$(ls app/build/outputs/apk/debug/*.apk | head -n 1)
+          RELEASE_APK="KaziVilla-${TAG}.apk"
+          cp "$SRC_APK" "$RELEASE_APK"
+          COMMIT_MSG=$(git log -1 --pretty=%s)
+          NOTES="Automated Android APK build #${{ github.run_number }}\nLatest change: ${COMMIT_MSG}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$RELEASE_APK" --clobber
+          else
+            gh release create "$TAG" "$RELEASE_APK" \
+              --title "Kazi Villa ${TAG}" \
+              --notes "$(printf '%b' "$NOTES")" \
+              --latest
+          fi
+
