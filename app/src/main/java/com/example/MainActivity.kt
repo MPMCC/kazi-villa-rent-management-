@@ -345,6 +345,7 @@ private fun AuthenticatedShell(
     val selectedMonth by viewModel.selectedMonth.collectAsStateWithLifecycle()
     val activeWorkspaceId by viewModel.activeWorkspaceId.collectAsStateWithLifecycle()
     val isViewingOwnWorkspace by viewModel.isViewingOwnWorkspace.collectAsStateWithLifecycle()
+    val canEditWorkspace by viewModel.canEditWorkspace.collectAsStateWithLifecycle()
     val ownedInvites by viewModel.ownedInvitesState.collectAsStateWithLifecycle()
     val sharedWorkspaces by viewModel.sharedWorkspacesState.collectAsStateWithLifecycle()
     val isBusy by viewModel.isBusy.collectAsStateWithLifecycle()
@@ -381,6 +382,7 @@ private fun AuthenticatedShell(
             maintenance = maintenance,
             reminders = reminders,
             selectedMonth = selectedMonth,
+            canEdit = canEditWorkspace,
             onBack = { selectedUnitId = null },
             onSaveUnit = { updated, effMonth, done -> viewModel.saveUnit(updated, effMonth) { done() } },
             onDeleteUnit = { unitId, done -> viewModel.deleteUnit(unitId, done) },
@@ -520,6 +522,7 @@ private fun AuthenticatedShell(
                                         signOutUser(credentialManager, scope, onSignedOut)
                                     },
                                     isViewingOwnWorkspace = isViewingOwnWorkspace,
+                                    canEdit = canEditWorkspace,
                                     onOpenSharedAccess = { showSharedAccessSheet = true },
                                 )
 
@@ -527,6 +530,7 @@ private fun AuthenticatedShell(
                                     units = units,
                                     profile = profile,
                                     selectedMonth = selectedMonth,
+                                    canEdit = canEditWorkspace,
                                     onPreviousMonth = { viewModel.shiftSelectedMonth(-1) },
                                     onNextMonth = { viewModel.shiftSelectedMonth(1) },
                                     onUnitClick = { id -> selectedUnitId = id },
@@ -551,6 +555,7 @@ private fun AuthenticatedShell(
                                     transactions = transactions,
                                     bills = bills,
                                     units = units,
+                                    canEdit = canEditWorkspace,
                                     onPreviousMonth = { viewModel.shiftSelectedMonth(-1) },
                                     onNextMonth = { viewModel.shiftSelectedMonth(1) },
                                     onSaveTransaction = { tx, done -> viewModel.saveTransaction(tx, done) },
@@ -562,6 +567,7 @@ private fun AuthenticatedShell(
                                     units = units,
                                     bills = bills,
                                     profile = profile,
+                                    canEdit = canEditWorkspace,
                                     onPreviousMonth = { viewModel.shiftSelectedMonth(-1) },
                                     onNextMonth = { viewModel.shiftSelectedMonth(1) },
                                     onGenerateMonthlyBills = {
@@ -594,6 +600,7 @@ private fun AuthenticatedShell(
                                     units = units,
                                     profile = profile,
                                     isBusy = isBusy,
+                                    canEdit = canEditWorkspace,
                                     onSaveAgreement = { agr, done -> viewModel.saveAgreement(agr) { done() } },
                                     onDeleteAgreement = { viewModel.deleteAgreement(it) },
                                 )
@@ -604,6 +611,7 @@ private fun AuthenticatedShell(
                                     units = units,
                                     bills = bills,
                                     reminders = reminders,
+                                    canEdit = canEditWorkspace,
                                     onSaveProfile = { updated, done -> viewModel.saveProfile(updated, selectedMonth) { done() } },
                                     onLogReminder = { uId, uNum, tName, tPhone, mKey, ch, type, body ->
                                         viewModel.logReminderSent(uId, uNum, tName, tPhone, mKey, ch, type, body)
@@ -619,7 +627,7 @@ private fun AuthenticatedShell(
         }
     }
 
-    if (showAddUnitSheet) {
+    if (showAddUnitSheet && canEditWorkspace) {
         val resolvedProfileForAdd = FormatUtils.resolveProfileForMonth(profile, selectedMonth)
         UnitFormSheet(
             initialUnit = RentalUnit(buildingName = resolvedProfileForAdd.propertyName),
@@ -633,6 +641,7 @@ private fun AuthenticatedShell(
         PropertySettingsSheet(
             profile = profile,
             initialEffectiveMonth = selectedMonth,
+            canEdit = canEditWorkspace,
             onDismiss = { showSettingsSheet = false },
             onSave = { updated, effMonth -> viewModel.saveProfile(updated, effMonth) { showSettingsSheet = false } },
             sharedMemberCount = ownedInvites.size,
@@ -655,11 +664,19 @@ private fun AuthenticatedShell(
             isBusy = isBusy,
             onDismiss = { showSharedAccessSheet = false },
             onSelectWorkspace = { wsId -> viewModel.selectWorkspace(wsId) },
-            onGrantAccess = { memberEmail, onDone ->
+            onGrantAccess = { memberEmail, role, onDone ->
                 viewModel.inviteSharedMember(
                     memberEmail = memberEmail,
                     ownerName = profile.propertyName.ifBlank { displayName ?: "Kazi Villa" },
+                    role = role,
                     onSuccess = onDone,
+                )
+            },
+            onUpdateRole = { invite, newRole ->
+                viewModel.updateSharedMemberRole(
+                    invite = invite,
+                    ownerName = profile.propertyName.ifBlank { displayName ?: "Kazi Villa" },
+                    newRole = newRole,
                 )
             },
             onRevokeInvite = { invite -> viewModel.revokeSharedMember(invite) },

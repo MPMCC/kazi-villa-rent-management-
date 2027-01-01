@@ -261,8 +261,14 @@ class RentRepository(
         ownerName: String,
         ownerEmail: String?,
         memberEmail: String,
+        role: String = WorkspaceRole.VIEWER.name,
     ): Result<Unit> {
         val cleanEmail = memberEmail.trim().lowercase().take(120)
+        val safeRole = if (role.equals(WorkspaceRole.MANAGER.name, ignoreCase = true)) {
+            WorkspaceRole.MANAGER.name
+        } else {
+            WorkspaceRole.VIEWER.name
+        }
         val inviteId = "${ownerId}_$cleanEmail"
         val path = "workspace_invites/$inviteId"
         return try {
@@ -278,7 +284,7 @@ class RentRepository(
                 "ownerName" to ownerName.trim().ifBlank { "Kazi Villa" }.take(100),
                 "ownerEmail" to ownerEmail.orEmpty().trim().lowercase().take(120),
                 "memberEmail" to cleanEmail,
-                "role" to "MANAGER",
+                "role" to safeRole,
                 "createdAt" to FieldValue.serverTimestamp(),
             )
             invitesCol().document(inviteId).set(payload).await()
@@ -288,13 +294,53 @@ class RentRepository(
                 entityType = "ACCESS",
                 entityId = inviteId.replace(Regex("[^a-zA-Z0-9_\\-]"), "_").take(128),
                 entityLabel = cleanEmail,
-                summary = "Granted shared access to $cleanEmail",
+                summary = "Granted $safeRole access to $cleanEmail",
             )
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.WRITE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun updateSharedMemberRole(
+        ownerId: String,
+        ownerName: String,
+        ownerEmail: String?,
+        inviteId: String,
+        memberEmail: String,
+        newRole: String,
+    ): Result<Unit> {
+        val safeRole = if (newRole.equals(WorkspaceRole.MANAGER.name, ignoreCase = true)) {
+            WorkspaceRole.MANAGER.name
+        } else {
+            WorkspaceRole.VIEWER.name
+        }
+        val path = "workspace_invites/$inviteId"
+        return try {
+            requireSignedInUserId(ownerId)
+            require(inviteId.isNotBlank()) { "Invite ID is required." }
+            val payload = mapOf(
+                "role" to safeRole,
+                "ownerName" to ownerName.trim().ifBlank { "Kazi Villa" }.take(100),
+                "ownerEmail" to ownerEmail.orEmpty().trim().lowercase().take(120),
+            )
+            invitesCol().document(inviteId).update(payload).await()
+            logActivity(
+                workspaceId = ownerId,
+                action = "UPDATE",
+                entityType = "ACCESS",
+                entityId = inviteId.replace(Regex("[^a-zA-Z0-9_\\-]"), "_").take(128),
+                entityLabel = memberEmail,
+                summary = "Changed access role for $memberEmail to $safeRole",
+            )
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
             Result.failure(e)
         }
     }

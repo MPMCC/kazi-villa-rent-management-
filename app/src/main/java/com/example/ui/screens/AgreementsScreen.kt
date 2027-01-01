@@ -87,6 +87,7 @@ fun AgreementsScreen(
     units: List<RentalUnit>,
     profile: LandlordProfile,
     isBusy: Boolean,
+    canEdit: Boolean = true,
     onSaveAgreement: (RentAgreement, () -> Unit) -> Unit,
     onDeleteAgreement: (String) -> Unit,
 ) {
@@ -111,13 +112,15 @@ fun AgreementsScreen(
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         floatingActionButton = {
-            FloatingActionButton(
-                onClick = { showCreateForm = true },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.testTag("add_agreement_fab"),
-            ) {
-                Icon(Icons.Rounded.Add, contentDescription = s.newAgreementBtn)
+            if (canEdit) {
+                FloatingActionButton(
+                    onClick = { showCreateForm = true },
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.testTag("add_agreement_fab"),
+                ) {
+                    Icon(Icons.Rounded.Add, contentDescription = s.newAgreementBtn)
+                }
             }
         },
     ) { innerPadding ->
@@ -143,16 +146,18 @@ fun AgreementsScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    Spacer(Modifier.width(8.dp))
-                    Button(
-                        onClick = { showCreateForm = true },
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("add_agreement_button"),
-                    ) {
-                        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(s.newAgreementBtn)
+                    if (canEdit) {
+                        Spacer(Modifier.width(8.dp))
+                        Button(
+                            onClick = { showCreateForm = true },
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("add_agreement_button"),
+                        ) {
+                            Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(s.newAgreementBtn)
+                        }
                     }
                 }
             }
@@ -188,8 +193,8 @@ fun AgreementsScreen(
                         icon = Icons.Rounded.Description,
                         title = s.noAgreementsTitle,
                         message = s.noAgreementsDesc,
-                        actionLabel = s.newAgreementBtn,
-                        onAction = { showCreateForm = true },
+                        actionLabel = if (canEdit) s.newAgreementBtn else null,
+                        onAction = if (canEdit) ({ showCreateForm = true }) else null,
                         actionTag = "empty_new_agreement_button",
                     )
                 }
@@ -286,26 +291,28 @@ fun AgreementsScreen(
                                     Spacer(Modifier.width(6.dp))
                                     Text(s.viewAgreementBtn, maxLines = 1)
                                 }
-                                Button(
-                                    onClick = { editingAgreement = agr },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .heightIn(min = 48.dp)
-                                        .testTag("edit_agreement_${agr.id}"),
-                                ) {
-                                    Icon(Icons.Rounded.Draw, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(s.signAndEditBtn, maxLines = 1)
-                                }
-                                IconButton(
-                                    onClick = { deleteTarget = agr },
-                                    modifier = Modifier.testTag("delete_agreement_${agr.id}"),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Delete,
-                                        contentDescription = s.delete,
-                                        tint = MaterialTheme.colorScheme.error,
-                                    )
+                                if (canEdit) {
+                                    Button(
+                                        onClick = { editingAgreement = agr },
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 48.dp)
+                                            .testTag("edit_agreement_${agr.id}"),
+                                    ) {
+                                        Icon(Icons.Rounded.Draw, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(s.signAndEditBtn, maxLines = 1)
+                                    }
+                                    IconButton(
+                                        onClick = { deleteTarget = agr },
+                                        modifier = Modifier.testTag("delete_agreement_${agr.id}"),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Delete,
+                                            contentDescription = s.delete,
+                                            tint = MaterialTheme.colorScheme.error,
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -315,7 +322,7 @@ fun AgreementsScreen(
         }
     }
 
-    if (showCreateForm || editingAgreement != null) {
+    if (canEdit && (showCreateForm || editingAgreement != null)) {
         AgreementFormSheet(
             initial = editingAgreement,
             profile = profile,

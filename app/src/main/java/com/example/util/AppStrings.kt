@@ -342,6 +342,15 @@ interface AppStrings {
     val leaveWorkspaceBtn: String
     val sharedModeBanner: (String) -> String
     val switchToMineBtn: String
+    val inviteRoleLabel: String
+    val roleViewer: String
+    val roleManager: String
+    val roleViewerDesc: String
+    val roleManagerDesc: String
+    val viewOnlyBanner: String
+    val viewOnlySettingsHint: String
+    val viewOnlyBlockedMsg: String
+    val sharedModeRoleBanner: (String, String) -> String
 
     // Agreements
     val agreementsTitle: String
@@ -700,6 +709,15 @@ object EnglishStrings : AppStrings {
     override val leaveWorkspaceBtn = "Leave"
     override val sharedModeBanner: (String) -> String = { name -> "Shared workspace: $name" }
     override val switchToMineBtn = "Switch"
+    override val inviteRoleLabel = "Access Level"
+    override val roleViewer = "View Only"
+    override val roleManager = "Full Edit"
+    override val roleViewerDesc = "Can view everything, cannot add or edit"
+    override val roleManagerDesc = "Can add, edit, record payments & delete"
+    override val viewOnlyBanner = "View-Only Access: You can see everything, editing and adding are disabled."
+    override val viewOnlySettingsHint = "Property settings are locked in View-Only mode. Language and app updates remain available."
+    override val viewOnlyBlockedMsg = "View-Only access: adding or editing is disabled."
+    override val sharedModeRoleBanner: (String, String) -> String = { name, role -> "Shared: $name • $role" }
 
     override val agreementsTitle = "House Rent Agreements"
     override val agreementsSubtitle = "Bilingual (Bangla & English), digital signatures & NID copies"
@@ -1057,6 +1075,15 @@ object BanglaStrings : AppStrings {
     override val leaveWorkspaceBtn = "ছেড়ে দিন"
     override val sharedModeBanner: (String) -> String = { name -> "শেয়ার্ড হিসাব: $name" }
     override val switchToMineBtn = "বদলান"
+    override val inviteRoleLabel = "এক্সেসের ধরন"
+    override val roleViewer = "শুধু দেখা"
+    override val roleManager = "এডিট ও অ্যাড"
+    override val roleViewerDesc = "সব দেখতে পারবে, অ্যাড বা এডিট করতে পারবে না"
+    override val roleManagerDesc = "অ্যাড, এডিট, পেমেন্ট ও ডিলিট সব করতে পারবে"
+    override val viewOnlyBanner = "শুধু দেখার অনুমতি (View Only): সব তথ্য দেখা যাবে, তবে এডিট বা অ্যাড করা যাবে না।"
+    override val viewOnlySettingsHint = "শুধু দেখার অনুমতিতে বাড়ির তথ্য পরিবর্তন করা যাবে না। ভাষা ও অ্যাপ আপডেট ব্যবহার করতে পারবেন।"
+    override val viewOnlyBlockedMsg = "শুধু দেখার অনুমতি (View Only): এডিট বা অ্যাড করা যাবে না।"
+    override val sharedModeRoleBanner: (String, String) -> String = { name, role -> "শেয়ার্ড: $name • $role" }
 
     override val agreementsTitle = "বাড়ি ভাড়ার চুক্তিপত্র"
     override val agreementsSubtitle = "বাংলা ও ইংরেজি চুক্তি, ডিজিটাল স্বাক্ষর ও NID সংযুক্তি"

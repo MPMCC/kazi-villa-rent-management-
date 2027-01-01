@@ -102,6 +102,7 @@ fun RemindersScreen(
     units: List<RentalUnit>,
     bills: List<RentBill>,
     reminders: List<ReminderLog>,
+    canEdit: Boolean = true,
     onSaveProfile: (LandlordProfile, () -> Unit) -> Unit,
     onLogReminder: (String, String, String, String, String, LogChannel, ReminderType, String) -> Unit,
     onDeleteLog: (String) -> Unit,
@@ -226,7 +227,8 @@ fun RemindersScreen(
                         }
                         Switch(
                             checked = enabled,
-                            onCheckedChange = { enabled = it },
+                            onCheckedChange = { if (canEdit) enabled = it },
+                            enabled = canEdit,
                             modifier = Modifier.testTag("auto_reminder_switch"),
                         )
                     }
@@ -238,13 +240,15 @@ fun RemindersScreen(
                             label = { Text(s.dayShortLabel) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             singleLine = true,
+                            enabled = canEdit,
                             modifier = Modifier.width(120.dp),
                         )
                         SingleChoiceSegmentedButtonRow(modifier = Modifier.weight(1f)) {
                             ReminderChannel.entries.forEachIndexed { idx, ch ->
                                 SegmentedButton(
                                     selected = channel == ch,
-                                    onClick = { channel = ch },
+                                    onClick = { if (canEdit) channel = ch },
+                                    enabled = canEdit,
                                     shape = SegmentedButtonDefaults.itemShape(idx, ReminderChannel.entries.size),
                                 ) {
                                     Text(
@@ -260,40 +264,42 @@ fun RemindersScreen(
                         }
                     }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(
-                            onClick = { showTemplates = true },
-                            modifier = Modifier.weight(1f).testTag("edit_templates_button"),
-                        ) {
-                            Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(s.templatesBtn)
-                        }
-                        Button(
-                            onClick = {
-                                val day = (dayOfMonth.toIntOrNull() ?: 1).coerceIn(1, 28)
-                                val updated = profile.copy(
-                                    reminderEnabled = enabled,
-                                    reminderDayOfMonth = day.toLong(),
-                                    defaultChannel = channel.name,
-                                )
-                                onSaveProfile(updated) {
-                                    ReminderScheduler.saveAndSchedule(
-                                        context = context,
-                                        enabled = enabled,
-                                        dayOfMonth = day,
-                                        hour = updated.reminderHour.toInt(),
-                                        minute = updated.reminderMinute.toInt(),
+                    if (canEdit) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(
+                                onClick = { showTemplates = true },
+                                modifier = Modifier.weight(1f).testTag("edit_templates_button"),
+                            ) {
+                                Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(s.templatesBtn)
+                            }
+                            Button(
+                                onClick = {
+                                    val day = (dayOfMonth.toIntOrNull() ?: 1).coerceIn(1, 28)
+                                    val updated = profile.copy(
+                                        reminderEnabled = enabled,
+                                        reminderDayOfMonth = day.toLong(),
                                         defaultChannel = channel.name,
                                     )
-                                    if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                        permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    onSaveProfile(updated) {
+                                        ReminderScheduler.saveAndSchedule(
+                                            context = context,
+                                            enabled = enabled,
+                                            dayOfMonth = day,
+                                            hour = updated.reminderHour.toInt(),
+                                            minute = updated.reminderMinute.toInt(),
+                                            defaultChannel = channel.name,
+                                        )
+                                        if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                        }
                                     }
-                                }
-                            },
-                            modifier = Modifier.weight(1f).testTag("save_reminder_schedule_button"),
-                        ) {
-                            Text(s.saveScheduleBtn)
+                                },
+                                modifier = Modifier.weight(1f).testTag("save_reminder_schedule_button"),
+                            ) {
+                                Text(s.saveScheduleBtn)
+                            }
                         }
                     }
                 }
@@ -385,12 +391,14 @@ fun RemindersScreen(
                             Button(
                                 onClick = {
                                     MessagingDispatcher.sendViaWhatsApp(context, item.tenantPhone, message, pdfFile = null)
-                                    onLogReminder(
-                                        item.unitId, item.unitNumber, item.tenantName, item.tenantPhone,
-                                        monthKey, LogChannel.WHATSAPP,
-                                        if (item.isOverdue) ReminderType.OVERDUE else ReminderType.MONTHLY_DUE,
-                                        message,
-                                    )
+                                    if (canEdit) {
+                                        onLogReminder(
+                                            item.unitId, item.unitNumber, item.tenantName, item.tenantPhone,
+                                            monthKey, LogChannel.WHATSAPP,
+                                            if (item.isOverdue) ReminderType.OVERDUE else ReminderType.MONTHLY_DUE,
+                                            message,
+                                        )
+                                    }
                                 },
                                 shape = RoundedCornerShape(12.dp),
                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
@@ -411,12 +419,14 @@ fun RemindersScreen(
                             OutlinedButton(
                                 onClick = {
                                     MessagingDispatcher.sendViaImo(context, message, pdfFile = null)
-                                    onLogReminder(
-                                        item.unitId, item.unitNumber, item.tenantName, item.tenantPhone,
-                                        monthKey, LogChannel.IMO,
-                                        if (item.isOverdue) ReminderType.OVERDUE else ReminderType.MONTHLY_DUE,
-                                        message,
-                                    )
+                                    if (canEdit) {
+                                        onLogReminder(
+                                            item.unitId, item.unitNumber, item.tenantName, item.tenantPhone,
+                                            monthKey, LogChannel.IMO,
+                                            if (item.isOverdue) ReminderType.OVERDUE else ReminderType.MONTHLY_DUE,
+                                            message,
+                                        )
+                                    }
                                 },
                                 shape = RoundedCornerShape(12.dp),
                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
@@ -565,8 +575,10 @@ fun RemindersScreen(
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
-                        IconButton(onClick = { onDeleteLog(log.id) }) {
-                            Icon(Icons.Rounded.Delete, contentDescription = "Remove log", modifier = Modifier.size(18.dp))
+                        if (canEdit) {
+                            IconButton(onClick = { onDeleteLog(log.id) }) {
+                                Icon(Icons.Rounded.Delete, contentDescription = "Remove log", modifier = Modifier.size(18.dp))
+                            }
                         }
                     }
                 }
@@ -574,7 +586,7 @@ fun RemindersScreen(
         }
     }
 
-    if (showTemplates) {
+    if (showTemplates && canEdit) {
         TemplateEditorSheet(
             profile = profile,
             onDismiss = { showTemplates = false },
@@ -690,6 +702,7 @@ private fun TemplateEditorSheet(
 fun PropertySettingsSheet(
     profile: LandlordProfile,
     initialEffectiveMonth: String = FormatUtils.defaultBillingMonthKey(),
+    canEdit: Boolean = true,
     onDismiss: () -> Unit,
     onSave: (LandlordProfile, String) -> Unit,
     sharedMemberCount: Int = 0,
@@ -840,61 +853,80 @@ fun PropertySettingsSheet(
                 }
             }
 
-            EffectiveMonthSelectorCard(
-                anchorMonth = initialEffectiveMonth,
-                chosenMonth = effectiveMonth,
-                onMonthChanged = { effectiveMonth = it },
-                hintText = s.profileEffectiveMonthHint(FormatUtils.monthLabel(effectiveMonth)),
-            )
-
-            OutlinedTextField(value = propertyName, onValueChange = { propertyName = it }, label = { Text(s.propertyNameLabel) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(value = landlordName, onValueChange = { landlordName = it }, label = { Text(s.ownerManagerLabel) }, singleLine = true, modifier = Modifier.weight(1f))
-                OutlinedTextField(value = currency, onValueChange = { currency = it }, label = { Text(s.currencyLabel) }, singleLine = true, modifier = Modifier.width(120.dp))
-            }
-
-            // Quick currency picker chips defaulting to Taka (৳)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("৳", "$", "€", "£", "₹").forEach { sym ->
-                    FilterChip(
-                        selected = currency.trim() == sym,
-                        onClick = { currency = sym },
-                        label = { Text(if (sym == "৳") "৳ BDT" else sym) },
-                        modifier = Modifier.testTag("currency_chip_$sym"),
+            if (!canEdit) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.4f)),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = s.viewOnlySettingsHint,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.padding(14.dp),
                     )
                 }
-            }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = onDismiss) { Text(s.close) }
+                }
+            } else {
+                EffectiveMonthSelectorCard(
+                    anchorMonth = initialEffectiveMonth,
+                    chosenMonth = effectiveMonth,
+                    onMonthChanged = { effectiveMonth = it },
+                    hintText = s.profileEffectiveMonthHint(FormatUtils.monthLabel(effectiveMonth)),
+                )
 
-            OutlinedTextField(value = landlordPhone, onValueChange = { landlordPhone = it }, label = { Text(s.contactPhoneLabel) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(value = landlordEmail, onValueChange = { landlordEmail = it }, label = { Text(s.contactEmailLabel) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(value = address, onValueChange = { address = it }, label = { Text(s.propertyAddressLabel) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(
-                value = paymentInfo,
-                onValueChange = { paymentInfo = it },
-                label = { Text(s.paymentInstructionsLabel) },
-                minLines = 3,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = onDismiss) { Text(s.cancel) }
-                Spacer(Modifier.width(8.dp))
-                Button(
-                    onClick = {
-                        onSave(
-                            profile.copy(
-                                propertyName = propertyName.trim().ifBlank { "Kazi Villa" },
-                                landlordName = landlordName.trim(),
-                                landlordPhone = landlordPhone.trim(),
-                                landlordEmail = landlordEmail.trim(),
-                                propertyAddress = address.trim(),
-                                currencySymbol = currency.trim().ifBlank { "৳" },
-                                paymentInstructions = paymentInfo.trim(),
-                            ),
-                            effectiveMonth,
+                OutlinedTextField(value = propertyName, onValueChange = { propertyName = it }, label = { Text(s.propertyNameLabel) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(value = landlordName, onValueChange = { landlordName = it }, label = { Text(s.ownerManagerLabel) }, singleLine = true, modifier = Modifier.weight(1f))
+                    OutlinedTextField(value = currency, onValueChange = { currency = it }, label = { Text(s.currencyLabel) }, singleLine = true, modifier = Modifier.width(120.dp))
+                }
+
+                // Quick currency picker chips defaulting to Taka (৳)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("৳", "$", "€", "£", "₹").forEach { sym ->
+                        FilterChip(
+                            selected = currency.trim() == sym,
+                            onClick = { currency = sym },
+                            label = { Text(if (sym == "৳") "৳ BDT" else sym) },
+                            modifier = Modifier.testTag("currency_chip_$sym"),
                         )
-                    },
-                    modifier = Modifier.testTag("save_settings_button"),
-                ) { Text(s.save) }
+                    }
+                }
+
+                OutlinedTextField(value = landlordPhone, onValueChange = { landlordPhone = it }, label = { Text(s.contactPhoneLabel) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = landlordEmail, onValueChange = { landlordEmail = it }, label = { Text(s.contactEmailLabel) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = address, onValueChange = { address = it }, label = { Text(s.propertyAddressLabel) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(
+                    value = paymentInfo,
+                    onValueChange = { paymentInfo = it },
+                    label = { Text(s.paymentInstructionsLabel) },
+                    minLines = 3,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = onDismiss) { Text(s.cancel) }
+                    Spacer(Modifier.width(8.dp))
+                    Button(
+                        onClick = {
+                            onSave(
+                                profile.copy(
+                                    propertyName = propertyName.trim().ifBlank { "Kazi Villa" },
+                                    landlordName = landlordName.trim(),
+                                    landlordPhone = landlordPhone.trim(),
+                                    landlordEmail = landlordEmail.trim(),
+                                    propertyAddress = address.trim(),
+                                    currencySymbol = currency.trim().ifBlank { "৳" },
+                                    paymentInstructions = paymentInfo.trim(),
+                                ),
+                                effectiveMonth,
+                            )
+                        },
+                        modifier = Modifier.testTag("save_settings_button"),
+                    ) { Text(s.save) }
+                }
             }
         }
     }

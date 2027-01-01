@@ -96,6 +96,7 @@ fun BillsScreen(
     units: List<RentalUnit>,
     bills: List<RentBill>,
     profile: LandlordProfile,
+    canEdit: Boolean = true,
     onPreviousMonth: () -> Unit,
     onNextMonth: () -> Unit,
     onGenerateMonthlyBills: () -> Unit,
@@ -135,13 +136,15 @@ fun BillsScreen(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         floatingActionButton = {
-            FloatingActionButton(
-                onClick = { showCreateBill = true },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.testTag("add_bill_fab"),
-            ) {
-                Icon(Icons.Rounded.Add, contentDescription = "Create rent bill")
+            if (canEdit) {
+                FloatingActionButton(
+                    onClick = { showCreateBill = true },
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.testTag("add_bill_fab"),
+                ) {
+                    Icon(Icons.Rounded.Add, contentDescription = "Create rent bill")
+                }
             }
         },
     ) { innerPadding ->
@@ -166,14 +169,16 @@ fun BillsScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    Button(
-                        onClick = onGenerateMonthlyBills,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.testTag("generate_monthly_bills_button"),
-                    ) {
-                        Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(s.autoBill)
+                    if (canEdit) {
+                        Button(
+                            onClick = onGenerateMonthlyBills,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.testTag("generate_monthly_bills_button"),
+                        ) {
+                            Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(s.autoBill)
+                        }
                     }
                 }
             }
@@ -242,19 +247,21 @@ fun BillsScreen(
                                 color = MaterialTheme.colorScheme.onSecondaryContainer,
                                 fontWeight = FontWeight.SemiBold,
                             )
-                            Button(
-                                onClick = onSyncPreviousArrears,
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = MaterialTheme.colorScheme.secondary,
-                                    contentColor = MaterialTheme.colorScheme.onSecondary,
-                                ),
-                                shape = RoundedCornerShape(10.dp),
-                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .testTag("sync_previous_arrears_button"),
-                            ) {
-                                Text(s.syncArrearsBtn)
+                            if (canEdit) {
+                                Button(
+                                    onClick = onSyncPreviousArrears,
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = MaterialTheme.colorScheme.secondary,
+                                        contentColor = MaterialTheme.colorScheme.onSecondary,
+                                    ),
+                                    shape = RoundedCornerShape(10.dp),
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("sync_previous_arrears_button"),
+                                ) {
+                                    Text(s.syncArrearsBtn)
+                                }
                             }
                         }
                     }
@@ -289,8 +296,8 @@ fun BillsScreen(
                         icon = Icons.Rounded.ReceiptLong,
                         title = s.noBillsMonthTitle(FormatUtils.monthShortLabel(monthKey)),
                         message = if (hasOccupiedInMonth) s.noBillsMonthDesc else s.noBillsNoUnitsDesc,
-                        actionLabel = if (hasOccupiedInMonth) s.generateMonthlyBills else null,
-                        onAction = if (hasOccupiedInMonth) onGenerateMonthlyBills else null,
+                        actionLabel = if (hasOccupiedInMonth && canEdit) s.generateMonthlyBills else null,
+                        onAction = if (hasOccupiedInMonth && canEdit) onGenerateMonthlyBills else null,
                         actionTag = "bills_empty_generate_button",
                     )
                 }
@@ -426,7 +433,7 @@ fun BillsScreen(
                                             overflow = TextOverflow.Ellipsis,
                                         )
                                     }
-                                    if (!isPaid) {
+                                    if (!isPaid && canEdit) {
                                         Button(
                                             onClick = { payTarget = bill },
                                             shape = RoundedCornerShape(12.dp),
@@ -475,7 +482,9 @@ fun BillsScreen(
                                                     )
                                                     val pdf = RentBillPdfGenerator.generatePdf(context, bill, unit, billProfile).getOrNull()
                                                     MessagingDispatcher.sendViaWhatsApp(context, bill.tenantPhone, msg, pdf)
-                                                    onLogReminder(bill, LogChannel.WHATSAPP, if (isPaid) ReminderType.RECEIPT else if (isOverdue) ReminderType.OVERDUE else ReminderType.MONTHLY_DUE, msg)
+                                                    if (canEdit) {
+                                                        onLogReminder(bill, LogChannel.WHATSAPP, if (isPaid) ReminderType.RECEIPT else if (isOverdue) ReminderType.OVERDUE else ReminderType.MONTHLY_DUE, msg)
+                                                    }
                                                 }
                                             },
                                             colors = ButtonDefaults.textButtonColors(contentColor = WhatsAppGreen),
@@ -510,7 +519,9 @@ fun BillsScreen(
                                                     )
                                                     val pdf = RentBillPdfGenerator.generatePdf(context, bill, unit, billProfile).getOrNull()
                                                     MessagingDispatcher.sendViaImo(context, msg, pdf)
-                                                    onLogReminder(bill, LogChannel.IMO, if (isPaid) ReminderType.RECEIPT else if (isOverdue) ReminderType.OVERDUE else ReminderType.MONTHLY_DUE, msg)
+                                                    if (canEdit) {
+                                                        onLogReminder(bill, LogChannel.IMO, if (isPaid) ReminderType.RECEIPT else if (isOverdue) ReminderType.OVERDUE else ReminderType.MONTHLY_DUE, msg)
+                                                    }
                                                 }
                                             },
                                             colors = ButtonDefaults.textButtonColors(contentColor = ImoBlue),
@@ -532,28 +543,30 @@ fun BillsScreen(
                                             )
                                         }
                                     }
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        IconButton(
-                                            onClick = { editTarget = bill },
-                                            modifier = Modifier.testTag("bill_edit_${bill.invoiceNumber}"),
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.Edit,
-                                                contentDescription = s.edit,
-                                                tint = MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.size(20.dp),
-                                            )
-                                        }
-                                        IconButton(
-                                            onClick = { deleteTarget = bill },
-                                            modifier = Modifier.testTag("bill_delete_${bill.invoiceNumber}"),
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.Delete,
-                                                contentDescription = "Delete bill",
-                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                modifier = Modifier.size(20.dp),
-                                            )
+                                    if (canEdit) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            IconButton(
+                                                onClick = { editTarget = bill },
+                                                modifier = Modifier.testTag("bill_edit_${bill.invoiceNumber}"),
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Edit,
+                                                    contentDescription = s.edit,
+                                                    tint = MaterialTheme.colorScheme.primary,
+                                                    modifier = Modifier.size(20.dp),
+                                                )
+                                            }
+                                            IconButton(
+                                                onClick = { deleteTarget = bill },
+                                                modifier = Modifier.testTag("bill_delete_${bill.invoiceNumber}"),
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Delete,
+                                                    contentDescription = "Delete bill",
+                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    modifier = Modifier.size(20.dp),
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -565,7 +578,7 @@ fun BillsScreen(
         }
     }
 
-    if (showCreateBill) {
+    if (showCreateBill && canEdit) {
         if (resolvedUnits.isEmpty()) {
             showCreateBill = false
             Toast.makeText(context, "Add a rental unit before creating a bill.", Toast.LENGTH_SHORT).show()

@@ -159,7 +159,7 @@
         "ownerName": { "type": "string" },
         "ownerEmail": { "type": "string" },
         "memberEmail": { "type": "string" },
-        "role": { "type": "string", "enum": ["MANAGER"] },
+        "role": { "type": "string", "enum": ["MANAGER", "VIEWER"] },
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["ownerId", "ownerName", "memberEmail", "role", "createdAt"]

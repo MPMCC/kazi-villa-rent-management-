@@ -89,6 +89,7 @@ fun UnitsScreen(
     units: List<RentalUnit>,
     profile: LandlordProfile,
     selectedMonth: String,
+    canEdit: Boolean = true,
     onPreviousMonth: () -> Unit = {},
     onNextMonth: () -> Unit = {},
     onUnitClick: (String) -> Unit,
@@ -125,13 +126,15 @@ fun UnitsScreen(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         floatingActionButton = {
-            FloatingActionButton(
-                onClick = { showAddDialog = true },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.testTag("add_unit_fab"),
-            ) {
-                Icon(Icons.Rounded.Add, contentDescription = "Add rental unit")
+            if (canEdit) {
+                FloatingActionButton(
+                    onClick = { showAddDialog = true },
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.testTag("add_unit_fab"),
+                ) {
+                    Icon(Icons.Rounded.Add, contentDescription = "Add rental unit")
+                }
             }
         },
     ) { innerPadding ->
@@ -269,8 +272,8 @@ fun UnitsScreen(
                         drawableRes = R.drawable.img_empty_units,
                         title = if (units.isEmpty()) s.noUnitsTitle else s.noUnitsMatchTitle,
                         message = if (units.isEmpty()) s.noUnitsDesc else s.noUnitsMatchDesc,
-                        actionLabel = if (units.isEmpty()) s.addUnit else null,
-                        onAction = if (units.isEmpty()) ({ showAddDialog = true }) else null,
+                        actionLabel = if (units.isEmpty() && canEdit) s.addUnit else null,
+                        onAction = if (units.isEmpty() && canEdit) ({ showAddDialog = true }) else null,
                         actionTag = "units_empty_add_button",
                     )
                 }

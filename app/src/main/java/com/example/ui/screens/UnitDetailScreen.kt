@@ -107,6 +107,7 @@ fun UnitDetailScreen(
     maintenance: List<MaintenanceRecord>,
     reminders: List<ReminderLog>,
     selectedMonth: String,
+    canEdit: Boolean = true,
     onBack: () -> Unit,
     onSaveUnit: (RentalUnit, String, () -> Unit) -> Unit,
     onDeleteUnit: (String, () -> Unit) -> Unit,
@@ -159,34 +160,38 @@ fun UnitDetailScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = { showEditUnit = true }, modifier = Modifier.testTag("unit_detail_edit")) {
-                        Icon(Icons.Rounded.Edit, contentDescription = "Edit unit")
-                    }
-                    IconButton(onClick = { showDeleteUnit = true }, modifier = Modifier.testTag("unit_detail_delete")) {
-                        Icon(Icons.Rounded.Delete, contentDescription = "Delete unit")
+                    if (canEdit) {
+                        IconButton(onClick = { showEditUnit = true }, modifier = Modifier.testTag("unit_detail_edit")) {
+                            Icon(Icons.Rounded.Edit, contentDescription = "Edit unit")
+                        }
+                        IconButton(onClick = { showDeleteUnit = true }, modifier = Modifier.testTag("unit_detail_delete")) {
+                            Icon(Icons.Rounded.Delete, contentDescription = "Delete unit")
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
         },
         floatingActionButton = {
-            when (activeTab) {
-                1 -> if (occupiedInMonth) {
-                    FloatingActionButton(
-                        onClick = { showCreateBill = true },
-                        modifier = Modifier.testTag("unit_add_bill_fab"),
-                    ) { Icon(Icons.Rounded.Add, contentDescription = "Create bill") }
+            if (canEdit) {
+                when (activeTab) {
+                    1 -> if (occupiedInMonth) {
+                        FloatingActionButton(
+                            onClick = { showCreateBill = true },
+                            modifier = Modifier.testTag("unit_add_bill_fab"),
+                        ) { Icon(Icons.Rounded.Add, contentDescription = "Create bill") }
+                    }
+                    2 -> FloatingActionButton(
+                        onClick = {
+                            editTicket = MaintenanceRecord(
+                                unitId = resolvedUnit.id,
+                                unitNumber = resolvedUnit.unitNumber,
+                                reportedDate = FormatUtils.todayIso(),
+                            )
+                        },
+                        modifier = Modifier.testTag("unit_add_repair_fab"),
+                    ) { Icon(Icons.Rounded.Add, contentDescription = "Log maintenance") }
                 }
-                2 -> FloatingActionButton(
-                    onClick = {
-                        editTicket = MaintenanceRecord(
-                            unitId = resolvedUnit.id,
-                            unitNumber = resolvedUnit.unitNumber,
-                            reportedDate = FormatUtils.todayIso(),
-                        )
-                    },
-                    modifier = Modifier.testTag("unit_add_repair_fab"),
-                ) { Icon(Icons.Rounded.Add, contentDescription = "Log maintenance") }
             }
         },
     ) { innerPadding ->
@@ -246,7 +251,9 @@ fun UnitDetailScreen(
                                     ),
                                 )
                                 MessagingDispatcher.sendViaWhatsApp(context, resolvedUnit.tenantPhone, msg)
-                                onLogReminder(LogChannel.WHATSAPP, ReminderType.MONTHLY_DUE, msg)
+                                if (canEdit) {
+                                    onLogReminder(LogChannel.WHATSAPP, ReminderType.MONTHLY_DUE, msg)
+                                }
                             },
                         ) {
                             Icon(Icons.Rounded.Chat, contentDescription = "WhatsApp", tint = WhatsAppGreen)
@@ -266,7 +273,9 @@ fun UnitDetailScreen(
                                     ),
                                 )
                                 MessagingDispatcher.sendViaImo(context, msg)
-                                onLogReminder(LogChannel.IMO, ReminderType.MONTHLY_DUE, msg)
+                                if (canEdit) {
+                                    onLogReminder(LogChannel.IMO, ReminderType.MONTHLY_DUE, msg)
+                                }
                             },
                         ) {
                             Icon(Icons.Rounded.Send, contentDescription = "Imo", tint = ImoBlue)
@@ -350,8 +359,8 @@ fun UnitDetailScreen(
                                     } else {
                                         s.vacantMonthNoBillingBanner(FormatUtils.monthLabel(selectedMonth))
                                     },
-                                    actionLabel = if (canBillSelectedMonth) s.createMonthlyBill else null,
-                                    onAction = if (canBillSelectedMonth) ({ showCreateBill = true }) else null,
+                                    actionLabel = if (canBillSelectedMonth && canEdit) s.createMonthlyBill else null,
+                                    onAction = if (canBillSelectedMonth && canEdit) ({ showCreateBill = true }) else null,
                                     actionTag = "unit_empty_create_bill",
                                 )
                             }
@@ -362,6 +371,7 @@ fun UnitDetailScreen(
                                 UnitBillCard(
                                     bill = bill,
                                     currency = billProfile.currencySymbol.ifBlank { currency },
+                                    canEdit = canEdit,
                                     onGeneratePdf = {
                                         scope.launch {
                                             RentBillPdfGenerator.generatePdf(context, bill, billUnit, billProfile)
@@ -382,7 +392,9 @@ fun UnitDetailScreen(
                                             )
                                             val pdf = RentBillPdfGenerator.generatePdf(context, bill, billUnit, billProfile).getOrNull()
                                             MessagingDispatcher.sendViaWhatsApp(context, bill.tenantPhone, msg, pdf)
-                                            onLogReminder(LogChannel.WHATSAPP, if (bill.statusEnum == BillStatus.PAID) ReminderType.RECEIPT else ReminderType.MONTHLY_DUE, msg)
+                                            if (canEdit) {
+                                                onLogReminder(LogChannel.WHATSAPP, if (bill.statusEnum == BillStatus.PAID) ReminderType.RECEIPT else ReminderType.MONTHLY_DUE, msg)
+                                            }
                                         }
                                     },
                                     onMarkPaid = { payTargetBill = bill },
@@ -399,14 +411,14 @@ fun UnitDetailScreen(
                                     icon = Icons.Rounded.Build,
                                     title = s.noRepairsTitle,
                                     message = s.noRepairsDesc,
-                                    actionLabel = s.logRepairTicket,
-                                    onAction = {
+                                    actionLabel = if (canEdit) s.logRepairTicket else null,
+                                    onAction = if (canEdit) ({
                                         editTicket = MaintenanceRecord(
                                             unitId = unit.id,
                                             unitNumber = unit.unitNumber,
                                             reportedDate = FormatUtils.todayIso(),
                                         )
-                                    },
+                                    }) else null,
                                     actionTag = "unit_empty_log_repair",
                                 )
                             }
@@ -415,6 +427,7 @@ fun UnitDetailScreen(
                                 MaintenanceTicketCard(
                                     ticket = ticket,
                                     currency = currency,
+                                    canEdit = canEdit,
                                     onEdit = { editTicket = ticket },
                                     onDelete = { onDeleteMaintenance(ticket.id) },
                                 )
@@ -471,7 +484,7 @@ fun UnitDetailScreen(
         }
     }
 
-    if (showEditUnit) {
+    if (showEditUnit && canEdit) {
         UnitFormSheet(
             initialUnit = resolvedUnit,
             initialEffectiveMonth = selectedMonth,
@@ -480,7 +493,7 @@ fun UnitDetailScreen(
         )
     }
 
-    if (showDeleteUnit) {
+    if (showDeleteUnit && canEdit) {
         ConfirmDeleteDialog(
             title = s.deleteUnitConfirmTitle(resolvedUnit.unitNumber),
             message = s.deleteUnitConfirmMsg,
@@ -492,7 +505,7 @@ fun UnitDetailScreen(
         )
     }
 
-    if (showCreateBill) {
+    if (showCreateBill && canEdit) {
         BillFormSheet(
             units = listOf(resolvedUnit),
             preselectedUnit = resolvedUnit,
@@ -504,42 +517,44 @@ fun UnitDetailScreen(
         )
     }
 
-    editTargetBill?.let { target ->
-        val billMonth = target.billingMonth.ifBlank { selectedMonth }
-        val unitForTarget = FormatUtils.resolveUnitForMonth(unit, billMonth)
-        BillFormSheet(
-            units = listOf(unitForTarget),
-            preselectedUnit = unitForTarget,
-            monthKey = billMonth,
-            initialBill = target,
-            existingBills = bills,
-            currencySymbol = currency,
-            onDismiss = { editTargetBill = null },
-            onSave = { updated -> onSaveBill(updated) { editTargetBill = null } },
-        )
-    }
+    if (canEdit) {
+        editTargetBill?.let { target ->
+            val billMonth = target.billingMonth.ifBlank { selectedMonth }
+            val unitForTarget = FormatUtils.resolveUnitForMonth(unit, billMonth)
+            BillFormSheet(
+                units = listOf(unitForTarget),
+                preselectedUnit = unitForTarget,
+                monthKey = billMonth,
+                initialBill = target,
+                existingBills = bills,
+                currencySymbol = currency,
+                onDismiss = { editTargetBill = null },
+                onSave = { updated -> onSaveBill(updated) { editTargetBill = null } },
+            )
+        }
 
-    payTargetBill?.let { target ->
-        MarkPaidSheet(
-            bill = target,
-            currencySymbol = currency,
-            onDismiss = { payTargetBill = null },
-            onConfirm = { amount, date, method, logToLedger ->
-                onMarkBillPaid(target, amount, date, method, logToLedger) {
-                    payTargetBill = null
-                }
-            },
-        )
-    }
+        payTargetBill?.let { target ->
+            MarkPaidSheet(
+                bill = target,
+                currencySymbol = currency,
+                onDismiss = { payTargetBill = null },
+                onConfirm = { amount, date, method, logToLedger ->
+                    onMarkBillPaid(target, amount, date, method, logToLedger) {
+                        payTargetBill = null
+                    }
+                },
+            )
+        }
 
-    editTicket?.let { ticket ->
-        MaintenanceFormSheet(
-            initial = ticket,
-            onDismiss = { editTicket = null },
-            onSave = { updated, logExpense ->
-                onSaveMaintenance(updated, logExpense) { editTicket = null }
-            },
-        )
+        editTicket?.let { ticket ->
+            MaintenanceFormSheet(
+                initial = ticket,
+                onDismiss = { editTicket = null },
+                onSave = { updated, logExpense ->
+                    onSaveMaintenance(updated, logExpense) { editTicket = null }
+                },
+            )
+        }
     }
 }
 
@@ -573,6 +588,7 @@ private fun DetailInfoCard(
 private fun UnitBillCard(
     bill: RentBill,
     currency: String,
+    canEdit: Boolean = true,
     onGeneratePdf: () -> Unit,
     onShareWhatsApp: () -> Unit,
     onMarkPaid: () -> Unit,
@@ -619,16 +635,18 @@ private fun UnitBillCard(
                             BillStatus.PENDING -> Tone.PENDING
                         },
                     )
-                    IconButton(
-                        onClick = onEdit,
-                        modifier = Modifier.testTag("unit_bill_edit_${bill.invoiceNumber}"),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Edit,
-                            contentDescription = s.edit,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(18.dp),
-                        )
+                    if (canEdit) {
+                        IconButton(
+                            onClick = onEdit,
+                            modifier = Modifier.testTag("unit_bill_edit_${bill.invoiceNumber}"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Edit,
+                                contentDescription = s.edit,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -683,7 +701,7 @@ private fun UnitBillCard(
                 ) {
                     Icon(Icons.Rounded.Chat, contentDescription = "Send via WhatsApp", tint = WhatsAppGreen, modifier = Modifier.size(18.dp))
                 }
-                if (!isPaid) {
+                if (!isPaid && canEdit) {
                     Button(
                         onClick = onMarkPaid,
                         shape = RoundedCornerShape(12.dp),
@@ -704,6 +722,7 @@ private fun UnitBillCard(
 private fun MaintenanceTicketCard(
     ticket: MaintenanceRecord,
     currency: String,
+    canEdit: Boolean = true,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -763,12 +782,14 @@ private fun MaintenanceTicketCard(
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
-                Row {
-                    IconButton(onClick = onEdit) {
-                        Icon(Icons.Rounded.Edit, contentDescription = "Edit ticket", modifier = Modifier.size(18.dp))
-                    }
-                    IconButton(onClick = onDelete) {
-                        Icon(Icons.Rounded.Delete, contentDescription = "Delete ticket", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
+                if (canEdit) {
+                    Row {
+                        IconButton(onClick = onEdit) {
+                            Icon(Icons.Rounded.Edit, contentDescription = "Edit ticket", modifier = Modifier.size(18.dp))
+                        }
+                        IconButton(onClick = onDelete) {
+                            Icon(Icons.Rounded.Delete, contentDescription = "Delete ticket", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
+                        }
                     }
                 }
             }

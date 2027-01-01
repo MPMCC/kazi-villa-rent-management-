@@ -743,5 +743,295 @@ test("Public To-Let listings and house profile: public read, owner/manager write
   await assertSucceeds(aliceDb.collection("public_listings").doc(listingId).delete());
 });
 
+test("Shared access RBAC: VIEWER is read-only, MANAGER can edit, and owner can toggle roles live", async () => {
+  const viewerEmail = "viewer@gmail.com";
+  const managerEmail = "manager@gmail.com";
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID, { email: "alice@gmail.com", email_verified: true }).firestore();
+  const viewerDb = testEnv.authenticatedContext("viewer_uid", { email: viewerEmail, email_verified: true }).firestore();
+  const managerDb = testEnv.authenticatedContext("manager_uid", { email: managerEmail, email_verified: true }).firestore();
+  const created = pastDate(5000);
+
+  // Seed owner profile and workspace documents
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).set({
+      userId: ALICE_UID,
+      propertyName: "Kazi Villa",
+      landlordName: "Alice",
+      currencySymbol: "৳",
+      reminderEnabled: true,
+      reminderDayOfMonth: 1,
+      reminderHour: 9,
+      reminderMinute: 0,
+      defaultChannel: "BOTH",
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("units").doc("u1").set({
+      userId: ALICE_UID,
+      unitNumber: "1-A",
+      monthlyRent: 10000,
+      serviceCharge: 500,
+      securityDeposit: 20000,
+      dueDay: 10,
+      status: "VACANT",
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("bills").doc("b1").set({
+      userId: ALICE_UID,
+      unitId: "u1",
+      unitNumber: "1-A",
+      tenantName: "Test Tenant",
+      invoiceNumber: "INV-001",
+      billingMonth: "2027-01",
+      dueDate: "2027-02-10",
+      baseRent: 10000,
+      utilityCharge: 0,
+      serviceCharge: 500,
+      otherCharges: 0,
+      previousArrears: 0,
+      discount: 0,
+      totalAmount: 10500,
+      paidAmount: 0,
+      status: "PENDING",
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("transactions").doc("t1").set({
+      userId: ALICE_UID,
+      type: "EXPENSE",
+      category: "Utilities",
+      title: "Water Bill",
+      amount: 1000,
+      date: "2027-01-05",
+      monthKey: "2027-01",
+      paymentMethod: "CASH",
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("maintenance").doc("m1").set({
+      userId: ALICE_UID,
+      unitId: "u1",
+      unitNumber: "1-A",
+      title: "Tap Fix",
+      priority: "LOW",
+      status: "OPEN",
+      estimatedCost: 500,
+      actualCost: 0,
+      reportedDate: "2027-01-05",
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("reminders").doc("r1").set({
+      userId: ALICE_UID,
+      unitId: "u1",
+      unitNumber: "1-A",
+      tenantName: "Test Tenant",
+      billingMonth: "2027-01",
+      channel: "WHATSAPP",
+      reminderType: "MONTHLY_DUE",
+      messageBody: "Reminder body",
+      status: "SENT",
+      createdAt: created,
+    })
+  );
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("agreements").doc("a1").set({
+      userId: ALICE_UID,
+      unitId: "u1",
+      unitNumber: "1-A",
+      propertyName: "Kazi Villa",
+      landlordName: "Alice",
+      tenantName: "Test Tenant",
+      language: "BN",
+      monthlyRent: 10000,
+      serviceCharge: 500,
+      securityDeposit: 20000,
+      durationMonths: 12,
+      noticeDays: 30,
+      status: "DRAFT",
+      agreementDate: "2027-01-01",
+      startDate: "2027-01-01",
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("activity_logs").doc("l1").set({
+      userId: ALICE_UID,
+      action: "CREATE",
+      entityType: "UNIT",
+      entityId: "u1",
+      entityLabel: "1-A",
+      summary: "Created unit 1-A",
+      actorUid: ALICE_UID,
+      actorEmail: "alice@gmail.com",
+      actorName: "Alice",
+      source: "WEB",
+      createdAt: created,
+    })
+  );
+  await assertSucceeds(
+    aliceDb.collection("public_profiles").doc(ALICE_UID).set({
+      ownerId: ALICE_UID,
+      propertyName: "Kazi Villa",
+      contactPhone: "+8801820642875",
+      currencySymbol: "৳",
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+  await assertSucceeds(
+    aliceDb.collection("public_listings").doc(`${ALICE_UID}_u1`).set({
+      ownerId: ALICE_UID,
+      unitId: "u1",
+      propertyName: "Kazi Villa",
+      contactPhone: "+8801820642875",
+      unitNumber: "1-A",
+      monthlyRent: 10000,
+      serviceCharge: 500,
+      securityDeposit: 20000,
+      status: "VACANT",
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
+  // Owner invites VIEWER and MANAGER
+  const viewerInviteId = `${ALICE_UID}_${viewerEmail}`;
+  const managerInviteId = `${ALICE_UID}_${managerEmail}`;
+  await assertSucceeds(
+    aliceDb.collection("workspace_invites").doc(viewerInviteId).set({
+      ownerId: ALICE_UID,
+      ownerName: "Kazi Villa",
+      ownerEmail: "alice@gmail.com",
+      memberEmail: viewerEmail,
+      role: "VIEWER",
+      createdAt: created,
+    })
+  );
+  await assertSucceeds(
+    aliceDb.collection("workspace_invites").doc(managerInviteId).set({
+      ownerId: ALICE_UID,
+      ownerName: "Kazi Villa",
+      ownerEmail: "alice@gmail.com",
+      memberEmail: managerEmail,
+      role: "MANAGER",
+      createdAt: created,
+    })
+  );
+
+  // Invalid role rejected
+  await assertFails(
+    aliceDb.collection("workspace_invites").doc(`${ALICE_UID}_bad@gmail.com`).set({
+      ownerId: ALICE_UID,
+      ownerName: "Kazi Villa",
+      ownerEmail: "alice@gmail.com",
+      memberEmail: "bad@gmail.com",
+      role: "ADMIN",
+      createdAt: created,
+    })
+  );
+
+  // VIEWER can read everything in the workspace
+  await assertSucceeds(viewerDb.collection("users").doc(ALICE_UID).get());
+  await assertSucceeds(viewerDb.collection("users").doc(ALICE_UID).collection("units").get());
+  await assertSucceeds(viewerDb.collection("users").doc(ALICE_UID).collection("bills").get());
+  await assertSucceeds(viewerDb.collection("users").doc(ALICE_UID).collection("transactions").get());
+  await assertSucceeds(viewerDb.collection("users").doc(ALICE_UID).collection("maintenance").get());
+  await assertSucceeds(viewerDb.collection("users").doc(ALICE_UID).collection("reminders").get());
+  await assertSucceeds(viewerDb.collection("users").doc(ALICE_UID).collection("agreements").get());
+  await assertSucceeds(viewerDb.collection("users").doc(ALICE_UID).collection("activity_logs").get());
+
+  // VIEWER CANNOT write, update, or delete anything (including public To-Let)
+  await assertFails(
+    viewerDb.collection("users").doc(ALICE_UID).update({
+      propertyName: "Hacked",
+      updatedAt: pastDate(1000),
+    })
+  );
+  await assertFails(
+    viewerDb.collection("users").doc(ALICE_UID).collection("units").doc("u1").update({
+      monthlyRent: 99999,
+      updatedAt: pastDate(1000),
+    })
+  );
+  await assertFails(
+    viewerDb.collection("users").doc(ALICE_UID).collection("units").doc("u_new").set({
+      userId: ALICE_UID,
+      unitNumber: "9-Z",
+      monthlyRent: 5000,
+      serviceCharge: 0,
+      securityDeposit: 0,
+      dueDay: 10,
+      status: "VACANT",
+      createdAt: pastDate(1000),
+      updatedAt: pastDate(1000),
+    })
+  );
+  await assertFails(viewerDb.collection("users").doc(ALICE_UID).collection("units").doc("u1").delete());
+  await assertFails(viewerDb.collection("users").doc(ALICE_UID).collection("bills").doc("b1").update({ paidAmount: 10500, status: "PAID", updatedAt: pastDate(1000) }));
+  await assertFails(viewerDb.collection("users").doc(ALICE_UID).collection("transactions").doc("t1").delete());
+  await assertFails(viewerDb.collection("users").doc(ALICE_UID).collection("maintenance").doc("m1").delete());
+  await assertFails(viewerDb.collection("users").doc(ALICE_UID).collection("reminders").doc("r1").delete());
+  await assertFails(viewerDb.collection("users").doc(ALICE_UID).collection("agreements").doc("a1").delete());
+  await assertFails(viewerDb.collection("users").doc(ALICE_UID).collection("activity_logs").doc("l1").delete());
+  await assertFails(viewerDb.collection("public_profiles").doc(ALICE_UID).update({ propertyName: "Hacked", updatedAt: pastDate(1000) }));
+  await assertFails(viewerDb.collection("public_listings").doc(`${ALICE_UID}_u1`).update({ monthlyRent: 1, updatedAt: pastDate(1000) }));
+  await assertFails(viewerDb.collection("public_listings").doc(`${ALICE_UID}_u1`).delete());
+
+  // Non-owner (VIEWER or MANAGER) CANNOT update their own or another member's role
+  await assertFails(
+    viewerDb.collection("workspace_invites").doc(viewerInviteId).update({ role: "MANAGER" })
+  );
+  await assertFails(
+    managerDb.collection("workspace_invites").doc(viewerInviteId).update({ role: "MANAGER" })
+  );
+
+  // MANAGER can read and edit workspace & public listings, but still cannot delete activity logs
+  await assertSucceeds(managerDb.collection("users").doc(ALICE_UID).collection("units").doc("u1").update({
+    monthlyRent: 12000,
+    updatedAt: pastDate(1000),
+  }));
+  await assertSucceeds(managerDb.collection("public_listings").doc(`${ALICE_UID}_u1`).update({
+    monthlyRent: 12000,
+    updatedAt: pastDate(1000),
+  }));
+  await assertFails(managerDb.collection("users").doc(ALICE_UID).collection("activity_logs").doc("l1").delete());
+
+  // Owner toggles MANAGER -> VIEWER in place; subsequent edits must FAIL immediately
+  await assertSucceeds(
+    aliceDb.collection("workspace_invites").doc(managerInviteId).update({
+      role: "VIEWER",
+      ownerName: "Kazi Villa",
+      ownerEmail: "alice@gmail.com",
+    })
+  );
+  await assertSucceeds(managerDb.collection("users").doc(ALICE_UID).collection("units").get());
+  await assertFails(
+    managerDb.collection("users").doc(ALICE_UID).collection("units").doc("u1").update({
+      monthlyRent: 15000,
+      updatedAt: pastDate(500),
+    })
+  );
+  await assertFails(
+    managerDb.collection("public_listings").doc(`${ALICE_UID}_u1`).update({
+      monthlyRent: 15000,
+      updatedAt: pastDate(500),
+    })
+  );
+});
+
+
 
 

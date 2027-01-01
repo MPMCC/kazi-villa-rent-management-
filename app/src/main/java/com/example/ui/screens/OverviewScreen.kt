@@ -32,6 +32,7 @@ import androidx.compose.material.icons.rounded.PendingActions
 import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.TrendingUp
+import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -90,6 +91,7 @@ fun OverviewScreen(
     onOpenSettings: () -> Unit,
     onSignOut: () -> Unit,
     isViewingOwnWorkspace: Boolean = true,
+    canEdit: Boolean = true,
     onOpenSharedAccess: () -> Unit = {},
 ) {
     val s = appStrings()
@@ -257,36 +259,51 @@ fun OverviewScreen(
             }
         }
 
-        // Shared mode banner when viewing a family/owner's shared workspace
-        if (!isViewingOwnWorkspace) {
+        // Shared mode / View-Only banner when viewing a shared workspace
+        if (!isViewingOwnWorkspace || !canEdit) {
             item {
+                val propTitle = monthProfile.propertyName.ifBlank { "Kazi Villa" }
                 Surface(
                     shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
-                    modifier = Modifier.fillMaxWidth(),
+                    color = if (!canEdit) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.primaryContainer,
+                    border = BorderStroke(
+                        1.dp,
+                        if (!canEdit) MaterialTheme.colorScheme.secondary.copy(alpha = 0.45f)
+                        else MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("overview_access_banner"),
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = 14.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                            .padding(start = 14.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Group,
+                            imageVector = if (!canEdit) Icons.Rounded.Visibility else Icons.Rounded.Group,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
+                            tint = if (!canEdit) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(20.dp),
                         )
                         Spacer(Modifier.width(10.dp))
-                        Text(
-                            text = s.sharedModeBanner(monthProfile.propertyName.ifBlank { "Kazi Villa" }),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.weight(1f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = s.sharedModeRoleBanner(propTitle, if (canEdit) s.roleManager else s.roleViewer),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (!canEdit) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onPrimaryContainer,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            if (!canEdit) {
+                                Text(
+                                    text = s.viewOnlyBanner,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f),
+                                )
+                            }
+                        }
                         TextButton(
                             onClick = onOpenSharedAccess,
                             modifier = Modifier.testTag("overview_switch_workspace_button"),
@@ -314,8 +331,8 @@ fun OverviewScreen(
                     drawableRes = R.drawable.img_empty_units,
                     title = s.emptyFirstUnitTitle,
                     message = s.emptyFirstUnitDesc,
-                    actionLabel = s.addFirstUnit,
-                    onAction = onAddUnitClick,
+                    actionLabel = if (canEdit) s.addFirstUnit else null,
+                    onAction = if (canEdit) onAddUnitClick else null,
                     actionTag = "overview_add_first_unit_button",
                 )
             }
@@ -439,13 +456,15 @@ fun OverviewScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                QuickActionTile(
-                    icon = Icons.Rounded.AddHome,
-                    label = s.quickAddUnit,
-                    onClick = onAddUnitClick,
-                    tag = "quick_add_unit",
-                    modifier = Modifier.weight(1f),
-                )
+                if (canEdit) {
+                    QuickActionTile(
+                        icon = Icons.Rounded.AddHome,
+                        label = s.quickAddUnit,
+                        onClick = onAddUnitClick,
+                        tag = "quick_add_unit",
+                        modifier = Modifier.weight(1f),
+                    )
+                }
                 QuickActionTile(
                     icon = Icons.Rounded.ReceiptLong,
                     label = s.quickPdfBills,

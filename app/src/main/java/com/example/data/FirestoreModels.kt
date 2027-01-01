@@ -128,6 +128,16 @@ enum class AgreementStatus(val label: String) {
     }
 }
 
+enum class WorkspaceRole(val label: String) {
+    VIEWER("View Only"),
+    MANAGER("Full Edit");
+
+    companion object {
+        fun safeParse(raw: String?): WorkspaceRole =
+            entries.firstOrNull { it.name.equals(raw, ignoreCase = true) } ?: VIEWER
+    }
+}
+
 val INCOME_CATEGORIES = listOf(
     "Rent",
     "Service Charge",
@@ -327,9 +337,12 @@ data class WorkspaceInvite(
     val ownerName: String = "",
     val ownerEmail: String = "",
     val memberEmail: String = "",
-    val role: String = "MANAGER",
+    val role: String = WorkspaceRole.VIEWER.name,
     @ServerTimestamp val createdAt: Timestamp? = null,
-)
+) {
+    val roleEnum: WorkspaceRole get() = WorkspaceRole.safeParse(role)
+    val canEdit: Boolean get() = roleEnum == WorkspaceRole.MANAGER
+}
 
 @Keep
 @IgnoreExtraProperties

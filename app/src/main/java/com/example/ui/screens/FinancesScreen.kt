@@ -105,6 +105,7 @@ fun FinancesScreen(
     transactions: List<LedgerTransaction>,
     bills: List<RentBill>,
     units: List<RentalUnit>,
+    canEdit: Boolean = true,
     onPreviousMonth: () -> Unit,
     onNextMonth: () -> Unit,
     onSaveTransaction: (LedgerTransaction, () -> Unit) -> Unit,
@@ -134,20 +135,22 @@ fun FinancesScreen(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         floatingActionButton = {
-            FloatingActionButton(
-                onClick = {
-                    editTx = LedgerTransaction(
-                        type = TransactionType.EXPENSE.name,
-                        category = EXPENSE_CATEGORIES.first(),
-                        date = FormatUtils.todayIso(),
-                        monthKey = summary.monthKey,
-                    )
-                },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.testTag("add_transaction_fab"),
-            ) {
-                Icon(Icons.Rounded.Add, contentDescription = "Record income or expense")
+            if (canEdit) {
+                FloatingActionButton(
+                    onClick = {
+                        editTx = LedgerTransaction(
+                            type = TransactionType.EXPENSE.name,
+                            category = EXPENSE_CATEGORIES.first(),
+                            date = FormatUtils.todayIso(),
+                            monthKey = summary.monthKey,
+                        )
+                    },
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.testTag("add_transaction_fab"),
+                ) {
+                    Icon(Icons.Rounded.Add, contentDescription = "Record income or expense")
+                }
             }
         },
     ) { innerPadding ->
@@ -407,15 +410,15 @@ fun FinancesScreen(
                         icon = Icons.Rounded.AccountBalanceWallet,
                         title = s.noLedgerTitle(FormatUtils.monthShortLabel(summary.monthKey)),
                         message = s.noLedgerDesc,
-                        actionLabel = s.recordTransaction,
-                        onAction = {
+                        actionLabel = if (canEdit) s.recordTransaction else null,
+                        onAction = if (canEdit) ({
                             editTx = LedgerTransaction(
                                 type = TransactionType.EXPENSE.name,
                                 category = EXPENSE_CATEGORIES.first(),
                                 date = FormatUtils.todayIso(),
                                 monthKey = summary.monthKey,
                             )
-                        },
+                        }) else null,
                         actionTag = "finances_empty_add_button",
                     )
                 }
@@ -476,12 +479,14 @@ fun FinancesScreen(
                                     fontWeight = FontWeight.Bold,
                                     color = if (isIncome) StatusPaid else StatusOverdue,
                                 )
-                                Row {
-                                    IconButton(onClick = { editTx = tx }) {
-                                        Icon(Icons.Rounded.Edit, contentDescription = "Edit transaction", modifier = Modifier.size(16.dp))
-                                    }
-                                    IconButton(onClick = { deleteTx = tx }) {
-                                        Icon(Icons.Rounded.Delete, contentDescription = "Delete transaction", modifier = Modifier.size(16.dp))
+                                if (canEdit) {
+                                    Row {
+                                        IconButton(onClick = { editTx = tx }) {
+                                            Icon(Icons.Rounded.Edit, contentDescription = "Edit transaction", modifier = Modifier.size(16.dp))
+                                        }
+                                        IconButton(onClick = { deleteTx = tx }) {
+                                            Icon(Icons.Rounded.Delete, contentDescription = "Delete transaction", modifier = Modifier.size(16.dp))
+                                        }
                                     }
                                 }
                             }
@@ -492,13 +497,15 @@ fun FinancesScreen(
         }
     }
 
-    editTx?.let { tx ->
-        TransactionFormSheet(
-            initial = tx,
-            units = units,
-            onDismiss = { editTx = null },
-            onSave = { updated -> onSaveTransaction(updated) { editTx = null } },
-        )
+    if (canEdit) {
+        editTx?.let { tx ->
+            TransactionFormSheet(
+                initial = tx,
+                units = units,
+                onDismiss = { editTx = null },
+                onSave = { updated -> onSaveTransaction(updated) { editTx = null } },
+            )
+        }
     }
 
     readyPdfFile?.let { file ->

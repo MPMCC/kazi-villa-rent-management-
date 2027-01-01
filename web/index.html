@@ -759,7 +759,15 @@
         billCycleInfo: (mk, due) => `বিলের নিয়ম: ${mk} মাসের ভাড়া আগামী মাসের ১০ তারিখের মধ্যে (${due}) পরিশোধযোগ্য। প্রতি মাসের ২৫ তারিখের পর অটো-জেনারেট চালু হয়।`,
         sharedAccessBtn: "শেয়ার্ড এক্সেস",
         sharedAccessTitle: "শেয়ার্ড এক্সেস ও ম্যানেজার",
-        sharedAccessHint: "পরিবারের সদস্য বা ম্যানেজারের Gmail যোগ করুন, যাতে তারা নিজের Google অ্যাকাউন্ট দিয়ে লগইন করেই কাজী ভিলার হিসাব দেখতে পারেন।",
+        sharedAccessHint: "পরিবারের সদস্য বা ম্যানেজারের Gmail যোগ করুন এবং শুধু দেখা (Viewer) নাকি এডিট ও অ্যাড (Manager) এক্সেস দেবেন তা নির্ধারণ করুন।",
+        inviteRoleLabel: "এক্সেস ধরন",
+        roleViewer: "শুধু দেখা",
+        roleManager: "এডিট ও অ্যাড",
+        roleViewerDesc: "সবকিছু দেখতে ও PDF প্রিন্ট করতে পারবে, এডিট বা অ্যাড করতে পারবে না",
+        roleManagerDesc: "হিসাব দেখতে, যোগ করতে ও এডিট করতে পারবে",
+        viewOnlyBanner: "শুধু দেখার মোড (View-Only) — আপনি সব তথ্য দেখতে ও PDF প্রিন্ট করতে পারবেন, তবে এডিট, অ্যাড বা ডিলিট করতে পারবেন না।",
+        viewOnlyToast: "আপনার শুধু দেখার এক্সেস রয়েছে। এডিট বা অ্যাড করার অনুমতি নেই।",
+        roleUpdatedToast: "সদস্যের এক্সেস আপডেট করা হয়েছে।",
         sharedWorkspacesHeader: "আপনার সাথে শেয়ার করা হিসাব",
         ownWorkspaceTitle: "আমার নিজের অ্যাকাউন্ট",
         switchWorkspaceBtn: "খুলুন",
@@ -1047,7 +1055,15 @@
         billCycleInfo: (mk, due) => `Billing Cycle: Rent for ${mk} is due by the 10th of next month (${due}). Auto-generate unlocks after the 25th of each month.`,
         sharedAccessBtn: "Shared Access",
         sharedAccessTitle: "Shared Access & Team",
-        sharedAccessHint: "Invite family members or managers by their Gmail so they can sign in with their own Google account and view Kazi Villa together.",
+        sharedAccessHint: "Invite family members or managers by Gmail and choose whether they get View-Only or Full Edit access.",
+        inviteRoleLabel: "Access Level",
+        roleViewer: "View Only",
+        roleManager: "Can Edit",
+        roleViewerDesc: "Can view everything & print PDFs, cannot add, edit, or delete",
+        roleManagerDesc: "Can view, add, edit, and manage records",
+        viewOnlyBanner: "View-Only Mode — You can view all records and print PDFs, but you cannot add, edit, or delete.",
+        viewOnlyToast: "You have view-only access. Editing and adding are disabled.",
+        roleUpdatedToast: "Member access level updated.",
         sharedWorkspacesHeader: "Shared With You",
         ownWorkspaceTitle: "My Own Account",
         switchWorkspaceBtn: "Open",
@@ -1338,6 +1354,7 @@
       sharedWorkspaces: [],
       didAutoSelectWs: false,
       inviteEmail: "",
+      inviteRole: "VIEWER",
       inviteBusy: false,
       inviteError: "",
       unsubs: [],
@@ -1534,10 +1551,29 @@
       return base.toString();
     }
 
+    function normalizeWsRole(role) {
+      return String(role || "").trim().toUpperCase() === "MANAGER" ? "MANAGER" : "VIEWER";
+    }
+
+    function activeWsRole() {
+      const uid = state.user?.uid;
+      const wsId = state.activeWorkspaceId || uid;
+      if (!uid || !wsId) return "VIEWER";
+      if (wsId === uid) return "OWNER";
+      const inv = (state.sharedWorkspaces || []).find(i => i.ownerId === wsId);
+      if (!inv) return "VIEWER";
+      return normalizeWsRole(inv.role);
+    }
+
+    function canEditWs() {
+      const role = activeWsRole();
+      return role === "OWNER" || role === "MANAGER";
+    }
+
     let lastPublicSyncSig = "";
     let publicSyncTimer = null;
     function schedulePublicToLetSync(wsId) {
-      if (!wsId || !state.user) return;
+      if (!wsId || !state.user || !canEditWs()) return;
       const prof = state.profile || {};
       const vacantSig = (state.units || [])
         .filter(u => u.status !== "OCCUPIED" || Boolean(u.toLetEnabled))
@@ -1554,7 +1590,7 @@
     }
 
     async function syncPublicProfileWeb(wsId) {
-      if (!wsId || !state.user) return;
+      if (!wsId || !state.user || !canEditWs()) return;
       const prof = state.profile || {};
       const propertyName = String(prof.propertyName || "Kazi Villa").trim().slice(0, 100) || "Kazi Villa";
       const contactPhone = String(prof.landlordPhone || "").trim().slice(0, 40) || DEFAULT_PUBLIC_PHONE;
@@ -1580,7 +1616,7 @@
     }
 
     async function syncPublicListingWeb(wsId, unitId, unitData) {
-      if (!wsId || !unitId || !state.user) return;
+      if (!wsId || !unitId || !state.user || !canEditWs()) return;
       const listingId = `${wsId}_${unitId}`;
       const ref = doc(db, "public_listings", listingId);
       const snap = await getDoc(ref).catch(() => null);
@@ -1620,14 +1656,14 @@
     }
 
     async function deletePublicListingWeb(wsId, unitId) {
-      if (!wsId || !unitId || !state.user) return;
+      if (!wsId || !unitId || !state.user || !canEditWs()) return;
       const ref = doc(db, "public_listings", `${wsId}_${unitId}`);
       const snap = await getDoc(ref).catch(() => null);
       if (snap && snap.exists()) await deleteDoc(ref);
     }
 
     async function syncWorkspacePublicToLetWeb(wsId) {
-      if (!wsId || !state.user) return;
+      if (!wsId || !state.user || !canEditWs()) return;
       await syncPublicProfileWeb(wsId).catch(() => {});
       const existingSnap = await getDocs(query(collection(db, "public_listings"), where("ownerId", "==", wsId))).catch(() => null);
       const toLetUnits = (state.units || []).filter(u => u.id && (u.status !== "OCCUPIED" || Boolean(u.toLetEnabled)));
@@ -1716,12 +1752,13 @@
       render();
       try {
         const inviteId = `${state.user.uid}_${cleanEmail}`;
+        const chosenRole = normalizeWsRole(state.inviteRole);
         await setDoc(doc(db, "workspace_invites", inviteId), {
           ownerId: state.user.uid,
           ownerName: state.profile.propertyName || state.user.displayName || "Kazi Villa",
           ownerEmail: (state.user.email || "").trim().toLowerCase(),
           memberEmail: cleanEmail,
-          role: "MANAGER",
+          role: chosenRole,
           createdAt: serverTimestamp()
         });
         logActivityWeb({
@@ -1730,11 +1767,41 @@
           entityType: "ACCESS",
           entityId: inviteId.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 128),
           entityLabel: cleanEmail,
-          summary: `Granted shared access to ${cleanEmail}`
+          summary: `Granted ${chosenRole} access to ${cleanEmail}`
         });
         state.inviteEmail = "";
+        state.inviteRole = "VIEWER";
       } catch (err) {
         state.inviteError = err?.message || "Failed to grant access.";
+      } finally {
+        state.inviteBusy = false;
+        render();
+      }
+    }
+
+    async function updateSharedInviteRole(inviteId, ownerId, memberEmail, newRole) {
+      if (!state.user || ownerId !== state.user.uid) return;
+      const targetRole = normalizeWsRole(newRole);
+      state.inviteBusy = true;
+      state.inviteError = "";
+      render();
+      try {
+        await updateDoc(doc(db, "workspace_invites", inviteId), {
+          role: targetRole,
+          ownerName: state.profile.propertyName || state.user.displayName || "Kazi Villa",
+          ownerEmail: (state.user.email || "").trim().toLowerCase()
+        });
+        logActivityWeb({
+          targetWsId: state.user.uid,
+          action: "UPDATE",
+          entityType: "ACCESS",
+          entityId: String(inviteId).replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 128),
+          entityLabel: memberEmail || inviteId,
+          summary: `Changed ${memberEmail || inviteId} access to ${targetRole}`
+        });
+        showToast(t("roleUpdatedToast"));
+      } catch (err) {
+        state.inviteError = err?.message || "Failed to update role.";
       } finally {
         state.inviteBusy = false;
         render();
@@ -2396,6 +2463,7 @@
 
     // --- UNITS CRUD ---
     function openUnitForm(existing = null) {
+      if (!canEditWs()) { showToast(t("viewOnlyToast")); return; }
       state.formError = "";
       const refMonth = state.month;
       const monthProfile = resolveProfileForMonthWeb(state.profile, refMonth);
@@ -2449,6 +2517,7 @@
     }
 
     async function saveUnitWeb() {
+      if (!canEditWs()) { showToast(t("viewOnlyToast")); return; }
       const d = state.modalUnitForm;
       const wsId = state.activeWorkspaceId || state.user?.uid;
       if (!d || !wsId) return;
@@ -2579,6 +2648,7 @@
     }
 
     async function deleteUnitWeb(unit) {
+      if (!canEditWs()) { showToast(t("viewOnlyToast")); return; }
       const wsId = state.activeWorkspaceId || state.user?.uid;
       if (!wsId || !unit?.id) return;
       if (!window.confirm(t("unitDelConfirm"))) return;
@@ -2758,6 +2828,7 @@
     }
 
     async function syncArrearsToMonthBillsWeb() {
+      if (!canEditWs()) { showToast(t("viewOnlyToast")); return; }
       const wsId = state.activeWorkspaceId || state.user?.uid;
       if (!wsId) return;
       const updates = getMissingArrearsBillsWeb(state.month);
@@ -2810,6 +2881,7 @@
     }
 
     function openBillForm(existing = null, defaultUnitId = "") {
+      if (!canEditWs()) { showToast(t("viewOnlyToast")); return; }
       state.formError = "";
       if (existing) {
         state.modalBillForm = {
@@ -2872,6 +2944,7 @@
     }
 
     async function saveBillWeb() {
+      if (!canEditWs()) { showToast(t("viewOnlyToast")); return; }
       const d = state.modalBillForm;
       const wsId = state.activeWorkspaceId || state.user?.uid;
       if (!d || !wsId) return;
@@ -2961,6 +3034,7 @@
     }
 
     async function autoGenerateBillsWeb() {
+      if (!canEditWs()) { showToast(t("viewOnlyToast")); return; }
       const wsId = state.activeWorkspaceId || state.user?.uid;
       if (!wsId) return;
       const monthUnits = state.units.map(u => resolveUnitForMonthWeb(u, state.month));
@@ -3031,6 +3105,7 @@
     }
 
     function openPaymentModal(bill) {
+      if (!canEditWs()) { showToast(t("viewOnlyToast")); return; }
       const bal = Math.max(0, (Number(bill.totalAmount) || 0) - (Number(bill.paidAmount) || 0));
       state.formError = "";
       state.modalPaymentBill = {
@@ -3044,6 +3119,7 @@
     }
 
     async function recordBillPaymentWeb() {
+      if (!canEditWs()) { showToast(t("viewOnlyToast")); return; }
       const p = state.modalPaymentBill;
       const wsId = state.activeWorkspaceId || state.user?.uid;
       if (!p?.bill || !wsId) return;
@@ -3103,6 +3179,7 @@
     }
 
     async function deleteBillWeb(bill) {
+      if (!canEditWs()) { showToast(t("viewOnlyToast")); return; }
       const wsId = state.activeWorkspaceId || state.user?.uid;
       if (!wsId || !bill?.id) return;
       if (!window.confirm(t("billDelConfirm"))) return;
@@ -3395,6 +3472,7 @@
 
     // --- TRANSACTIONS CRUD ---
     function openTxForm(existing = null, defaultType = "EXPENSE") {
+      if (!canEditWs()) { showToast(t("viewOnlyToast")); return; }
       state.formError = "";
       state.modalTxForm = existing ? {
         id: existing.id,
@@ -3423,6 +3501,7 @@
     }
 
     async function saveTxWeb() {
+      if (!canEditWs()) { showToast(t("viewOnlyToast")); return; }
       const d = state.modalTxForm;
       const wsId = state.activeWorkspaceId || state.user?.uid;
       if (!d || !wsId) return;
@@ -3478,6 +3557,7 @@
     }
 
     async function deleteTxWeb(tx) {
+      if (!canEditWs()) { showToast(t("viewOnlyToast")); return; }
       const wsId = state.activeWorkspaceId || state.user?.uid;
       if (!wsId || !tx?.id) return;
       if (!window.confirm(t("txDelConfirm"))) return;
@@ -3531,6 +3611,7 @@
 
     // --- MAINTENANCE CRUD ---
     function openMntForm(existing = null, defaultUnitId = "") {
+      if (!canEditWs()) { showToast(t("viewOnlyToast")); return; }
       state.formError = "";
       if (existing) {
         state.modalMntForm = {
@@ -3570,6 +3651,7 @@
     }
 
     async function saveMntWeb() {
+      if (!canEditWs()) { showToast(t("viewOnlyToast")); return; }
       const d = state.modalMntForm;
       const wsId = state.activeWorkspaceId || state.user?.uid;
       if (!d || !wsId) return;
@@ -3645,6 +3727,7 @@
     }
 
     async function deleteMntWeb(tk) {
+      if (!canEditWs()) { showToast(t("viewOnlyToast")); return; }
       const wsId = state.activeWorkspaceId || state.user?.uid;
       if (!wsId || !tk?.id) return;
       if (!window.confirm(t("mntDelConfirm"))) return;
@@ -3707,6 +3790,7 @@
 
     // --- SETTINGS & REMINDERS ---
     function openSettingsForm() {
+      if (!canEditWs()) { showToast(t("viewOnlyToast")); return; }
       const refMonth = state.month;
       const p = resolveProfileForMonthWeb(state.profile || {}, refMonth);
       state.formError = "";
@@ -3730,6 +3814,7 @@
     }
 
     async function saveSettingsWeb() {
+      if (!canEditWs()) { showToast(t("viewOnlyToast")); return; }
       const d = state.modalSettingsForm;
       const wsId = state.activeWorkspaceId || state.user?.uid;
       if (!d || !wsId) return;
@@ -3834,6 +3919,7 @@
     }
 
     async function logReminderWeb(bill, channel, msg) {
+      if (!canEditWs()) return;
       const wsId = state.activeWorkspaceId || state.user?.uid;
       if (!wsId || !bill) return;
       try {
@@ -3901,6 +3987,7 @@
     }
 
     async function deleteActivityLogWeb(logId) {
+      if (!canEditWs()) return;
       const wsId = state.activeWorkspaceId || state.user?.uid;
       if (!wsId || !logId || wsId !== state.user?.uid) return;
       if (!window.confirm(t("histDeleteConfirm"))) return;
@@ -4079,7 +4166,7 @@
         el("div", { class: "card" },
           el("div", { class: "row-between", style: { marginBottom: "12px", flexWrap: "wrap" } },
             el("h3", {}, t("dueBills")),
-            el("button", { class: "btn btn-primary btn-sm", onClick: () => openBillForm(null) }, t("addBillBtn"))
+            canEditWs() ? el("button", { class: "btn btn-primary btn-sm", onClick: () => openBillForm(null) }, t("addBillBtn")) : null
           ),
           dueBills.length === 0 ? el("div", { class: "empty" }, t("noUnpaid")) :
           el("div", { class: "table-wrap" },
@@ -4094,7 +4181,7 @@
                   el("td", {}, el("strong", {}, fmtMoney(bal))),
                   el("td", {}, badge(over ? t("overdue") : t("pending"), over ? "overdue" : "pending")),
                   el("td", {}, el("div", { class: "action-group" },
-                    el("button", { class: "btn btn-primary btn-sm", onClick: () => openPaymentModal(b) }, t("payBtn")),
+                    canEditWs() ? el("button", { class: "btn btn-primary btn-sm", onClick: () => openPaymentModal(b) }, t("payBtn")) : null,
                     el("button", { class: "btn btn-outline btn-sm", onClick: () => { state.modalBillId = b.id; render(); } }, t("viewPdf"))
                   ))
                 );
@@ -4108,23 +4195,23 @@
             el("div", { class: "action-group" },
               el("button", { class: "btn btn-outline btn-sm", onClick: () => { state.mntShowAll = !state.mntShowAll; render(); } },
                 state.mntShowAll ? t("showActiveTickets") : t("showAllTickets")),
-              el("button", { class: "btn btn-primary btn-sm", onClick: () => openMntForm(null) }, t("addMntBtn"))
+              canEditWs() ? el("button", { class: "btn btn-primary btn-sm", onClick: () => openMntForm(null) }, t("addMntBtn")) : null
             )
           ),
           mntList.length === 0 ? el("div", { class: "empty" }, t("allResolved")) :
           el("div", { class: "table-wrap" },
             el("table", {},
-              el("thead", {}, el("tr", {}, el("th", {}, "Unit"), el("th", {}, "Issue"), el("th", {}, "Priority"), el("th", {}, "Status"), el("th", {}, "Cost"), el("th", {}, "Actions"))),
+              el("thead", {}, el("tr", {}, el("th", {}, "Unit"), el("th", {}, "Issue"), el("th", {}, "Priority"), el("th", {}, "Status"), el("th", {}, "Cost"), canEditWs() ? el("th", {}, "Actions") : null)),
               el("tbody", {}, mntList.map(tk => el("tr", {},
                 el("td", {}, el("strong", {}, tk.unitNumber)),
                 el("td", {}, tk.title),
                 el("td", {}, badge(tk.priority, ["HIGH","URGENT"].includes(tk.priority) ? "overdue" : "pending")),
                 el("td", {}, badge(tk.status.replace("_", " "), tk.status === "RESOLVED" ? "paid" : "neutral")),
                 el("td", {}, fmtMoney(tk.actualCost || tk.estimatedCost)),
-                el("td", {}, el("div", { class: "action-group" },
+                canEditWs() ? el("td", {}, el("div", { class: "action-group" },
                   el("button", { class: "btn btn-outline btn-sm", onClick: () => openMntForm(tk) }, t("editBtn")),
                   el("button", { class: "btn btn-danger btn-sm", onClick: () => deleteMntWeb(tk) }, t("deleteBtn"))
-                ))
+                )) : null
               )))
             )
           )
@@ -4205,7 +4292,7 @@
                 k === "ALL" ? t("all") : k === "OCCUPIED" ? t("occupied") : t("vacant"))
             )
           ),
-          el("button", { class: "btn btn-primary", onClick: () => openUnitForm(null) }, t("addUnitBtn"))
+          canEditWs() ? el("button", { class: "btn btn-primary", onClick: () => openUnitForm(null) }, t("addUnitBtn")) : null
         ),
         list.length === 0 ? el("div", { class: "card empty" }, t("noUnitsHint")) :
         el("div", { class: "unit-grid" }, list.map(u => {
@@ -4252,10 +4339,10 @@
                 onClick: e => e.stopPropagation()
               }, state.lang === "bn" ? "বিজ্ঞাপন ও শেয়ার ↗" : "View & Share ↗")
             ) : null,
-            el("div", { style: { display: "flex", gap: "6px", marginTop: "12px", paddingTop: "10px", borderTop: "1px solid var(--border)", justifyContent: "flex-end" } },
+            canEditWs() ? el("div", { style: { display: "flex", gap: "6px", marginTop: "12px", paddingTop: "10px", borderTop: "1px solid var(--border)", justifyContent: "flex-end" } },
               el("button", { class: "btn btn-outline btn-sm", onClick: e => { e.stopPropagation(); openUnitForm(rawU); } }, t("editBtn")),
               el("button", { class: "btn btn-danger btn-sm", onClick: e => { e.stopPropagation(); deleteUnitWeb(rawU); } }, t("deleteBtn"))
-            )
+            ) : null
           );
         }))
       );
@@ -4281,7 +4368,7 @@
         el("div", { class: "card", style: { background: "var(--paid-bg)", borderColor: "var(--emerald-deep)", padding: "12px 16px", fontSize: "13px", color: "var(--emerald-deep)", fontWeight: 600 } },
           cycleBannerText
         ),
-        missingArrearsUpdates.length > 0 ? el("div", { class: "card", style: { background: "#FFF4E5", borderColor: "#F59E0B", padding: "12px 16px", marginBottom: "12px" } },
+        (canEditWs() && missingArrearsUpdates.length > 0) ? el("div", { class: "card", style: { background: "#FFF4E5", borderColor: "#F59E0B", padding: "12px 16px", marginBottom: "12px" } },
           el("div", { class: "row-between", style: { flexWrap: "wrap", gap: "10px" } },
             el("div", { style: { fontSize: "13px", color: "#9A3412", fontWeight: 600 } },
               state.lang === "bn"
@@ -4302,10 +4389,10 @@
                 k === "ALL" ? t("all") : k === "PENDING" ? t("pending") : k === "PAID" ? t("paid") : t("overdue"))
             )
           ),
-          el("div", { class: "action-group" },
+          canEditWs() ? el("div", { class: "action-group" },
             el("button", { class: "btn btn-outline", onClick: () => autoGenerateBillsWeb() }, `⚡ ${t("autoBillBtn")}`),
             el("button", { class: "btn btn-primary", onClick: () => openBillForm(null) }, t("addBillBtn"))
-          )
+          ) : null
         ),
         el("div", { class: "card" },
           list.length === 0 ? el("div", { class: "empty" }, (I18N[state.lang]?.noBillsHint || I18N.en.noBillsHint)(monthLabel(state.month))) :
@@ -4334,11 +4421,11 @@
                   el("td", {}, el("strong", {}, fmtMoney(bal))),
                   el("td", {}, badge(over ? t("overdue") : isPaid ? t("paid") : t("pending"), isPaid ? "paid" : over ? "overdue" : "pending")),
                   el("td", {}, el("div", { class: "action-group" },
-                    !isPaid ? el("button", { class: "btn btn-primary btn-sm", onClick: () => openPaymentModal(b) }, t("payBtn")) : null,
+                    (canEditWs() && !isPaid) ? el("button", { class: "btn btn-primary btn-sm", onClick: () => openPaymentModal(b) }, t("payBtn")) : null,
                     el("button", { class: "btn btn-outline btn-sm", onClick: () => { state.modalBillId = b.id; render(); } }, t("pdfPrint")),
-                    el("button", { class: "btn btn-outline btn-sm", onClick: () => openBillForm(b) }, t("editBtn")),
-                    el("button", { class: "btn btn-danger btn-sm", onClick: () => deleteBillWeb(b) }, t("deleteBtn")),
-                    el("a", { class: "btn btn-whatsapp btn-sm", href: waLink(b.tenantPhone, msg), target: "_blank", rel: "noopener", onClick: () => logReminderWeb(b, "WHATSAPP", msg) }, "WA")
+                    canEditWs() ? el("button", { class: "btn btn-outline btn-sm", onClick: () => openBillForm(b) }, t("editBtn")) : null,
+                    canEditWs() ? el("button", { class: "btn btn-danger btn-sm", onClick: () => deleteBillWeb(b) }, t("deleteBtn")) : null,
+                    el("a", { class: "btn btn-whatsapp btn-sm", href: waLink(b.tenantPhone, msg), target: "_blank", rel: "noopener", onClick: () => { if (canEditWs()) logReminderWeb(b, "WHATSAPP", msg); } }, "WA")
                   ))
                 );
               }))
@@ -4370,7 +4457,7 @@
               ) : null
             ),
             el("div", { class: "action-group" },
-              el("button", { class: "btn btn-accent", onClick: () => openTxForm(null, "INCOME") }, t("addTxBtn")),
+              canEditWs() ? el("button", { class: "btn btn-accent", onClick: () => openTxForm(null, "INCOME") }, t("addTxBtn")) : null,
               el("button", {
                 class: "btn btn-outline",
                 style: { background: "rgba(255,255,255,0.14)", color: "#fff", borderColor: "rgba(255,255,255,0.35)" },
@@ -4412,23 +4499,23 @@
                 k === "ALL" ? t("all") : k === "INCOME" ? t("income") : t("expenses"))
             )
           ),
-          el("button", { class: "btn btn-primary btn-sm", onClick: () => openTxForm(null, state.txFilter === "INCOME" ? "INCOME" : "EXPENSE") }, t("addTxBtn"))
+          canEditWs() ? el("button", { class: "btn btn-primary btn-sm", onClick: () => openTxForm(null, state.txFilter === "INCOME" ? "INCOME" : "EXPENSE") }, t("addTxBtn")) : null
         ),
         el("div", { class: "card" },
           list.length === 0 ? el("div", { class: "empty" }, t("noTxHint")) :
           el("div", { class: "table-wrap" },
             el("table", {},
-              el("thead", {}, el("tr", {}, el("th", {}, "Date"), el("th", {}, "Title"), el("th", {}, "Category"), el("th", {}, "Unit"), el("th", {}, "Amount"), el("th", {}, "Actions"))),
+              el("thead", {}, el("tr", {}, el("th", {}, "Date"), el("th", {}, "Title"), el("th", {}, "Category"), el("th", {}, "Unit"), el("th", {}, "Amount"), canEditWs() ? el("th", {}, "Actions") : null)),
               el("tbody", {}, list.map(tx => el("tr", {},
                 el("td", {}, tx.date),
                 el("td", {}, el("strong", {}, tx.title)),
                 el("td", {}, tx.category),
                 el("td", {}, tx.unitNumber || "General"),
                 el("td", { class: tx.type === "INCOME" ? "amount-pos" : "amount-neg" }, `${tx.type === "INCOME" ? "+" : "-"}${fmtMoney(tx.amount)}`),
-                el("td", {}, el("div", { class: "action-group" },
+                canEditWs() ? el("td", {}, el("div", { class: "action-group" },
                   el("button", { class: "btn btn-outline btn-sm", onClick: () => openTxForm(tx) }, t("editBtn")),
                   el("button", { class: "btn btn-danger btn-sm", onClick: () => deleteTxWeb(tx) }, t("deleteBtn"))
-                ))
+                )) : null
               )))
             )
           )
@@ -4445,11 +4532,11 @@
               el("h3", {}, t("autoSchedule")),
               el("div", { class: "kpi-sub" }, state.profile.reminderEnabled
                 ? `Enabled • Day ${state.profile.reminderDayOfMonth || 1} of every month • Channel: ${state.profile.defaultChannel || "BOTH"}`
-                : "Paused — click Edit Settings to enable.")
+                : (canEditWs() ? "Paused — click Edit Settings to enable." : "Paused"))
             ),
             el("div", { class: "action-group" },
               badge(state.profile.reminderEnabled ? t("active") : t("paused"), state.profile.reminderEnabled ? "paid" : "neutral"),
-              el("button", { class: "btn btn-primary btn-sm", onClick: () => openSettingsForm() }, `⚙️ ${t("editSettingsBtn")}`)
+              canEditWs() ? el("button", { class: "btn btn-primary btn-sm", onClick: () => openSettingsForm() }, `⚙️ ${t("editSettingsBtn")}`) : null
             )
           )
         ),
@@ -4467,10 +4554,10 @@
                   el("td", {}, fmtMoney(bal)),
                   el("td", {}, b.dueDate),
                   el("td", {}, el("div", { class: "action-group" },
-                    el("a", { class: "btn btn-whatsapp btn-sm", href: waLink(b.tenantPhone, msg), target: "_blank", rel: "noopener", onClick: () => logReminderWeb(b, "WHATSAPP", msg) }, "WhatsApp"),
+                    el("a", { class: "btn btn-whatsapp btn-sm", href: waLink(b.tenantPhone, msg), target: "_blank", rel: "noopener", onClick: () => { if (canEditWs()) logReminderWeb(b, "WHATSAPP", msg); } }, "WhatsApp"),
                     el("button", { class: "btn btn-outline btn-sm", onClick: () => {
                       navigator.clipboard?.writeText(msg).catch(() => {});
-                      logReminderWeb(b, "IMO", msg);
+                      if (canEditWs()) logReminderWeb(b, "IMO", msg);
                       showToast(t("copiedToast"));
                     } }, t("copyImo"))
                   ))
@@ -4569,11 +4656,11 @@
           ),
           monthProfile.paymentInstructions ? el("p", { style: { marginTop: "14px", fontSize: "12.5px", color: "var(--ink-secondary)" } }, `Payment Instructions: ${monthProfile.paymentInstructions}`) : null,
           el("div", { class: "no-print", style: { display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "10px", marginTop: "20px" } },
-            el("div", { class: "action-group" },
+            canEditWs() ? el("div", { class: "action-group" },
               bill.status !== "PAID" ? el("button", { class: "btn btn-primary btn-sm", onClick: () => openPaymentModal(bill) }, t("payBtn")) : null,
               el("button", { class: "btn btn-outline btn-sm", onClick: () => { state.modalBillId = null; openBillForm(bill); } }, t("editBtn")),
               el("button", { class: "btn btn-danger btn-sm", onClick: () => deleteBillWeb(bill) }, t("deleteBtn"))
-            ),
+            ) : el("div", {}),
             el("div", { class: "action-group" },
               el("button", { class: "btn btn-outline", onClick: () => { state.modalBillId = null; render(); } }, t("close")),
               el("button", { class: "btn btn-primary", onClick: () => window.print() }, t("printPdf"))
@@ -4597,8 +4684,8 @@
             ),
             el("div", { class: "action-group" },
               badge(occInMonth ? t("occupied") : t("vacant"), occInMonth ? "paid" : "neutral"),
-              el("button", { class: "btn btn-outline btn-sm", onClick: () => { state.modalUnitId = null; openUnitForm(unit); } }, t("editBtn")),
-              el("button", { class: "btn btn-danger btn-sm", onClick: () => deleteUnitWeb(unit) }, t("deleteBtn"))
+              canEditWs() ? el("button", { class: "btn btn-outline btn-sm", onClick: () => { state.modalUnitId = null; openUnitForm(unit); } }, t("editBtn")) : null,
+              canEditWs() ? el("button", { class: "btn btn-danger btn-sm", onClick: () => deleteUnitWeb(unit) }, t("deleteBtn")) : null
             )
           ),
           el("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "10px", marginBottom: "16px" } },
@@ -4608,9 +4695,11 @@
           ),
           el("div", { class: "row-between", style: { marginBottom: "8px" } },
             el("h3", {}, t("payHistory")),
-            occInMonth
-              ? el("button", { class: "btn btn-outline btn-sm", onClick: () => openBillForm(null, unit.id) }, t("addBillBtn"))
-              : el("span", { class: "kpi-sub" }, state.lang === "bn" ? "খালী মাসে বিল যোগ হবে না" : "No billing for vacant month")
+            canEditWs()
+              ? (occInMonth
+                  ? el("button", { class: "btn btn-outline btn-sm", onClick: () => openBillForm(null, unit.id) }, t("addBillBtn"))
+                  : el("span", { class: "kpi-sub" }, state.lang === "bn" ? "খালী মাসে বিল যোগ হবে না" : "No billing for vacant month"))
+              : null
           ),
           bills.length === 0 ? el("p", { class: "kpi-sub", style: { marginBottom: "14px" } }, "No bills yet.") :
           el("div", { class: "table-wrap", style: { marginBottom: "16px" } },
@@ -4627,17 +4716,17 @@
           ),
           el("div", { class: "row-between", style: { marginBottom: "8px" } },
             el("h3", {}, t("mntRecords")),
-            el("button", { class: "btn btn-outline btn-sm", onClick: () => openMntForm(null, unit.id) }, t("addMntBtn"))
+            canEditWs() ? el("button", { class: "btn btn-outline btn-sm", onClick: () => openMntForm(null, unit.id) }, t("addMntBtn")) : null
           ),
           tickets.length === 0 ? el("p", { class: "kpi-sub" }, "No maintenance tickets logged.") :
           el("table", {},
-            el("thead", {}, el("tr", {}, el("th", {}, "Issue"), el("th", {}, "Priority"), el("th", {}, "Status"), el("th", {}, "Cost"), el("th", {}, ""))),
+            el("thead", {}, el("tr", {}, el("th", {}, "Issue"), el("th", {}, "Priority"), el("th", {}, "Status"), el("th", {}, "Cost"), canEditWs() ? el("th", {}, "") : null)),
             el("tbody", {}, tickets.map(tk => el("tr", {},
               el("td", {}, tk.title),
               el("td", {}, tk.priority),
               el("td", {}, tk.status),
               el("td", {}, fmtMoney(tk.actualCost || tk.estimatedCost)),
-              el("td", {}, el("button", { class: "btn btn-outline btn-sm", onClick: () => openMntForm(tk) }, t("editBtn")))
+              canEditWs() ? el("td", {}, el("button", { class: "btn btn-outline btn-sm", onClick: () => openMntForm(tk) }, t("editBtn"))) : null
             )))
           ),
           el("div", { style: { display: "flex", justifyContent: "flex-end", marginTop: "18px" } },
@@ -4777,10 +4866,14 @@
             ),
             ...state.sharedWorkspaces.map(inv => {
               const active = state.activeWorkspaceId === inv.ownerId;
+              const invRole = normalizeWsRole(inv.role);
               return el("div", { class: "invoice-box", style: { marginBottom: "8px", borderColor: active ? "var(--emerald-deep)" : "var(--border)" } },
-                el("div", { class: "row-between" },
+                el("div", { class: "row-between", style: { gap: "8px", flexWrap: "wrap" } },
                   el("div", {},
-                    el("strong", {}, inv.ownerName || "Kazi Villa"),
+                    el("div", { style: { display: "flex", gap: "6px", alignItems: "center", flexWrap: "wrap" } },
+                      el("strong", {}, inv.ownerName || "Kazi Villa"),
+                      badge(invRole === "MANAGER" ? t("roleManager") : t("roleViewer"), invRole === "MANAGER" ? "paid" : "pending")
+                    ),
                     el("div", { class: "kpi-sub" }, inv.ownerEmail || inv.ownerId)
                   ),
                   el("div", { style: { display: "flex", gap: "6px", alignItems: "center" } },
@@ -4794,7 +4887,7 @@
             })
           ) : null,
           el("h3", { style: { fontSize: "14px", marginBottom: "8px" } }, t("sharedMembersHeader")),
-          el("div", { style: { display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "10px" } },
+          el("div", { style: { display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "8px" } },
             el("input", {
               class: "search-input",
               type: "email",
@@ -4808,24 +4901,56 @@
               onClick: () => grantSharedAccess()
             }, t("addMemberBtn"))
           ),
+          el("div", { style: { display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap", marginBottom: "10px" } },
+            el("span", { class: "kpi-sub", style: { fontWeight: 600 } }, `${t("inviteRoleLabel")}:`),
+            el("button", {
+              type: "button",
+              class: `chip ${normalizeWsRole(state.inviteRole) === "VIEWER" ? "active" : ""}`,
+              onClick: () => { state.inviteRole = "VIEWER"; render(); }
+            }, `👁 ${t("roleViewer")}`),
+            el("button", {
+              type: "button",
+              class: `chip ${normalizeWsRole(state.inviteRole) === "MANAGER" ? "active" : ""}`,
+              onClick: () => { state.inviteRole = "MANAGER"; render(); }
+            }, `✏️ ${t("roleManager")}`),
+            el("span", { class: "kpi-sub", style: { width: "100%", fontSize: "12px" } },
+              normalizeWsRole(state.inviteRole) === "MANAGER" ? t("roleManagerDesc") : t("roleViewerDesc"))
+          ),
           state.inviteError ? el("div", { class: "auth-error", style: { marginTop: 0, marginBottom: "10px" } }, state.inviteError) : null,
           state.ownedInvites.length === 0
             ? el("div", { class: "invoice-box", style: { fontSize: "13px", color: "var(--ink-secondary)" } }, t("noSharedMembersHint"))
-            : el("div", {}, state.ownedInvites.map(inv =>
-                el("div", { class: "invoice-box", style: { marginBottom: "8px" } },
-                  el("div", { class: "row-between" },
+            : el("div", {}, state.ownedInvites.map(inv => {
+                const invRole = normalizeWsRole(inv.role);
+                return el("div", { class: "invoice-box", style: { marginBottom: "8px" } },
+                  el("div", { class: "row-between", style: { gap: "8px", flexWrap: "wrap" } },
                     el("div", {},
                       el("strong", {}, inv.memberEmail),
-                      el("div", { class: "kpi-sub" }, inv.role || "MANAGER")
+                      el("div", { style: { marginTop: "4px" } },
+                        badge(invRole === "MANAGER" ? t("roleManager") : t("roleViewer"), invRole === "MANAGER" ? "paid" : "pending")
+                      )
                     ),
                     el("button", {
                       class: "btn btn-outline btn-sm",
                       style: { color: "var(--overdue-fg)" },
                       onClick: () => removeSharedInvite(inv.id, inv.ownerId)
                     }, t("revokeAccessBtn"))
+                  ),
+                  el("div", { style: { display: "flex", gap: "6px", flexWrap: "wrap", marginTop: "8px" } },
+                    el("button", {
+                      type: "button",
+                      class: `chip ${invRole === "VIEWER" ? "active" : ""}`,
+                      disabled: state.inviteBusy || invRole === "VIEWER",
+                      onClick: () => updateSharedInviteRole(inv.id, inv.ownerId, inv.memberEmail, "VIEWER")
+                    }, `👁 ${t("roleViewer")}`),
+                    el("button", {
+                      type: "button",
+                      class: `chip ${invRole === "MANAGER" ? "active" : ""}`,
+                      disabled: state.inviteBusy || invRole === "MANAGER",
+                      onClick: () => updateSharedInviteRole(inv.id, inv.ownerId, inv.memberEmail, "MANAGER")
+                    }, `✏️ ${t("roleManager")}`)
                   )
-                )
-              ))
+                );
+              }))
         )
       );
     }
@@ -5116,6 +5241,7 @@
     }
 
     async function saveAgreementFromWeb() {
+      if (!canEditWs()) { showToast(t("viewOnlyToast")); return; }
       const d = state.modalAgreementForm;
       const wsId = state.activeWorkspaceId || state.user?.uid;
       if (!d || !wsId) return;
@@ -5223,6 +5349,7 @@
     }
 
     async function deleteAgreementFromWeb(agreementId) {
+      if (!canEditWs()) { showToast(t("viewOnlyToast")); return; }
       const wsId = state.activeWorkspaceId || state.user?.uid;
       if (!wsId || !agreementId) return;
       if (!window.confirm(t("agrDeleteConfirm"))) return;
@@ -5268,10 +5395,10 @@
               el("button", { class: `chip ${state.agrFilter === k ? "active" : ""}`, onClick: () => { state.agrFilter = k; render(); } }, lbl)
             )
           ),
-          el("button", {
+          canEditWs() ? el("button", {
             class: "btn btn-primary",
             onClick: () => { state.agrFormError = ""; state.modalAgreementForm = createBlankAgreement(null); render(); }
-          }, t("newAgreementBtn"))
+          }, t("newAgreementBtn")) : null
         ),
         list.length === 0 ? el("div", { class: "card empty" }, t("agrEmpty")) :
         el("div", { class: "unit-grid" }, list.map(a => {
@@ -5300,8 +5427,8 @@
             ),
             el("div", { style: { display: "flex", gap: "8px", flexWrap: "wrap", marginTop: "auto", paddingTop: "6px" } },
               el("button", { class: "btn btn-primary btn-sm", onClick: () => { state.modalAgreementPreviewId = a.id; render(); } }, t("agrPreviewBtn")),
-              el("button", { class: "btn btn-outline btn-sm", onClick: () => { state.agrFormError = ""; state.modalAgreementForm = createBlankAgreement(a); render(); } }, t("agrEditBtn")),
-              el("button", { class: "btn btn-outline btn-sm", style: { color: "var(--overdue-fg)" }, onClick: () => deleteAgreementFromWeb(a.id) }, t("agrDeleteBtn"))
+              canEditWs() ? el("button", { class: "btn btn-outline btn-sm", onClick: () => { state.agrFormError = ""; state.modalAgreementForm = createBlankAgreement(a); render(); } }, t("agrEditBtn")) : null,
+              canEditWs() ? el("button", { class: "btn btn-outline btn-sm", style: { color: "var(--overdue-fg)" }, onClick: () => deleteAgreementFromWeb(a.id) }, t("agrDeleteBtn")) : null
             )
           );
         }))
@@ -5374,10 +5501,10 @@
             )
           ) : null,
           el("div", { class: "no-print", style: { display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "10px", marginTop: "20px" } },
-            el("div", { style: { display: "flex", gap: "8px" } },
+            canEditWs() ? el("div", { style: { display: "flex", gap: "8px" } },
               el("button", { class: "btn btn-outline", onClick: () => { const target = agr; state.modalAgreementPreviewId = null; state.agrFormError = ""; state.modalAgreementForm = createBlankAgreement(target); render(); } }, t("agrEditBtn")),
               el("button", { class: "btn btn-outline", style: { color: "var(--overdue-fg)" }, onClick: () => deleteAgreementFromWeb(agr.id) }, t("agrDeleteBtn"))
-            ),
+            ) : el("div", {}),
             el("div", { style: { display: "flex", gap: "8px" } },
               el("button", { class: "btn btn-outline", onClick: () => { state.modalAgreementPreviewId = null; render(); } }, t("close")),
               el("button", { class: "btn btn-primary", onClick: () => window.print() }, t("printPdf"))
@@ -5694,6 +5821,17 @@
 
       const s = computeSummary();
       const isSharedView = state.activeWorkspaceId && state.activeWorkspaceId !== state.user.uid;
+      const canEdit = canEditWs();
+      if (!canEdit) {
+        state.modalUnitForm = null;
+        state.modalBillForm = null;
+        state.modalPaymentBill = null;
+        state.modalTxForm = null;
+        state.modalMntForm = null;
+        state.modalSettingsForm = null;
+        state.modalAgreementForm = null;
+        state.sigModal = null;
+      }
       const navItems = [
         ["overview", t("navOverview")],
         ["units", t("navUnits")],
@@ -5773,6 +5911,21 @@
                 monthSelector()
               )
             ),
+            !canEdit ? el("div", {
+              class: "card",
+              style: {
+                background: "#FEF3C7",
+                borderColor: "#F59E0B",
+                color: "#92400E",
+                padding: "10px 14px",
+                marginBottom: "14px",
+                fontSize: "13px",
+                fontWeight: 600,
+                display: "flex",
+                alignItems: "center",
+                gap: "8px"
+              }
+            }, "👁 ", t("viewOnlyBanner")) : null,
             state.syncError ? el("div", { class: "auth-error", style: { marginBottom: "14px" } }, state.syncError) : null,
             view
           )

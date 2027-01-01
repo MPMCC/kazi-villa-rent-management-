@@ -17,11 +17,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.PersonAdd
+import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -45,6 +48,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.WorkspaceInvite
+import com.example.data.WorkspaceRole
 import com.example.util.appStrings
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -59,12 +63,14 @@ fun SharedAccessSheet(
     isBusy: Boolean,
     onDismiss: () -> Unit,
     onSelectWorkspace: (String) -> Unit,
-    onGrantAccess: (String, () -> Unit) -> Unit,
+    onGrantAccess: (String, String, () -> Unit) -> Unit,
+    onUpdateRole: (WorkspaceInvite, String) -> Unit,
     onRevokeInvite: (WorkspaceInvite) -> Unit,
 ) {
     val s = appStrings()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var emailInput by remember { mutableStateOf("") }
+    var selectedRole by remember { mutableStateOf(WorkspaceRole.VIEWER) }
     var localError by remember { mutableStateOf<String?>(null) }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
@@ -120,9 +126,10 @@ fun SharedAccessSheet(
 
                 sharedWorkspaces.forEach { invite ->
                     val isActive = activeWorkspaceId == invite.ownerId
+                    val roleText = if (invite.canEdit) s.roleManager else s.roleViewer
                     WorkspaceRowCard(
                         title = invite.ownerName.ifBlank { "Kazi Villa" },
-                        subtitle = invite.ownerEmail.ifBlank { invite.ownerId },
+                        subtitle = "${invite.ownerEmail.ifBlank { invite.ownerId }} • $roleText",
                         isActive = isActive,
                         activeLabel = s.activeWorkspaceBadge,
                         switchLabel = s.switchWorkspaceBtn,
@@ -164,6 +171,54 @@ fun SharedAccessSheet(
                     .testTag("shared_member_email_input"),
             )
 
+            Text(
+                text = s.inviteRoleLabel,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FilterChip(
+                    selected = selectedRole == WorkspaceRole.VIEWER,
+                    onClick = { selectedRole = WorkspaceRole.VIEWER },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Rounded.Visibility,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    },
+                    label = { Text(s.roleViewer, maxLines = 1) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .testTag("invite_role_viewer_chip"),
+                )
+                FilterChip(
+                    selected = selectedRole == WorkspaceRole.MANAGER,
+                    onClick = { selectedRole = WorkspaceRole.MANAGER },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Rounded.Edit,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    },
+                    label = { Text(s.roleManager, maxLines = 1) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .testTag("invite_role_manager_chip"),
+                )
+            }
+            Text(
+                text = if (selectedRole == WorkspaceRole.VIEWER) s.roleViewerDesc else s.roleManagerDesc,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
             Button(
                 onClick = {
                     val cleaned = emailInput.trim().lowercase()
@@ -175,7 +230,7 @@ fun SharedAccessSheet(
                             localError = "নিজের ইমেইল যোগ করার প্রয়োজন নেই।"
                         }
                         else -> {
-                            onGrantAccess(cleaned) {
+                            onGrantAccess(cleaned, selectedRole.name) {
                                 emailInput = ""
                                 localError = null
                             }
@@ -212,39 +267,95 @@ fun SharedAccessSheet(
                 }
             } else {
                 ownedInvites.forEach { invite ->
+                    val isManager = invite.canEdit
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = MaterialTheme.colorScheme.background,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Row(
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+                                .padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = invite.memberEmail,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Text(
-                                    text = invite.role,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary,
-                                )
-                            }
-                            IconButton(
-                                onClick = { onRevokeInvite(invite) },
-                                modifier = Modifier.testTag("revoke_shared_access_${invite.memberEmail}"),
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.DeleteOutline,
-                                    contentDescription = s.revokeAccessBtn,
-                                    tint = MaterialTheme.colorScheme.error,
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = invite.memberEmail,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = if (isManager) s.roleManager else s.roleViewer,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (isManager) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                }
+                                IconButton(
+                                    onClick = { onRevokeInvite(invite) },
+                                    modifier = Modifier.testTag("revoke_shared_access_${invite.memberEmail}"),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.DeleteOutline,
+                                        contentDescription = s.revokeAccessBtn,
+                                        tint = MaterialTheme.colorScheme.error,
+                                    )
+                                }
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(end = 8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                FilterChip(
+                                    selected = !isManager,
+                                    onClick = {
+                                        if (isManager && !isBusy) {
+                                            onUpdateRole(invite, WorkspaceRole.VIEWER.name)
+                                        }
+                                    },
+                                    enabled = !isBusy,
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Visibility,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(15.dp),
+                                        )
+                                    },
+                                    label = { Text(s.roleViewer, maxLines = 1) },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 48.dp)
+                                        .testTag("member_role_viewer_${invite.memberEmail}"),
+                                )
+                                FilterChip(
+                                    selected = isManager,
+                                    onClick = {
+                                        if (!isManager && !isBusy) {
+                                            onUpdateRole(invite, WorkspaceRole.MANAGER.name)
+                                        }
+                                    },
+                                    enabled = !isBusy,
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Edit,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(15.dp),
+                                        )
+                                    },
+                                    label = { Text(s.roleManager, maxLines = 1) },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 48.dp)
+                                        .testTag("member_role_manager_${invite.memberEmail}"),
                                 )
                             }
                         }
