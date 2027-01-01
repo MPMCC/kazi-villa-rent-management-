@@ -41,6 +41,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
@@ -102,7 +103,7 @@ fun OverviewScreen(
         .take(3)
 
     val previewPainter = if (LocalInspectionMode.current) {
-        painterResource(R.drawable.img_property_banner)
+        painterResource(R.drawable.img_kazi_villa_login)
     } else null
 
     LazyColumn(
@@ -117,15 +118,16 @@ fun OverviewScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(176.dp)
+                    .height(208.dp)
                     .clip(RoundedCornerShape(24.dp)),
             ) {
                 AsyncImage(
-                    model = R.drawable.img_property_banner,
-                    contentDescription = "Modern residential property courtyard",
+                    model = R.drawable.img_kazi_villa_login,
+                    contentDescription = "কাজী ভিলা — কাজী বশির আহমেদ",
                     placeholder = previewPainter,
                     error = previewPainter,
                     contentScale = ContentScale.Crop,
+                    alignment = BiasAlignment(horizontalBias = 0f, verticalBias = 0.52f),
                     modifier = Modifier.fillMaxSize(),
                 )
                 Box(
@@ -134,9 +136,22 @@ fun OverviewScreen(
                         .background(
                             Brush.horizontalGradient(
                                 colors = listOf(
-                                    EmeraldDeep.copy(alpha = 0.90f),
-                                    EmeraldDeep.copy(alpha = 0.62f),
-                                    Color.Black.copy(alpha = 0.25f),
+                                    EmeraldDeep.copy(alpha = 0.86f),
+                                    EmeraldDeep.copy(alpha = 0.42f),
+                                    Color.Black.copy(alpha = 0.16f),
+                                )
+                            )
+                        ),
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.Black.copy(alpha = 0.34f),
+                                    Color.Transparent,
+                                    Color.Black.copy(alpha = 0.30f),
                                 )
                             )
                         ),
