@@ -259,6 +259,25 @@ fun onGoogleSignInClicked(
                     .addCredentialOption(fallbackOption)
                     .build()
                 credentialManager.getCredential(activity, fallbackRequest).credential
+            } catch (e: GetCredentialCancellationException) {
+                val msgLower = e.message.orEmpty().lowercase()
+                val isReauthFailure = "reauth" in msgLower || "[16]" in msgLower
+                if (!isReauthFailure) throw e
+                Log.w("Auth", "Primary Google sign-in returned reauth failure (${e.message}); clearing credential state and retrying with GetGoogleIdOption", e)
+                try {
+                    credentialManager.clearCredentialState(ClearCredentialStateRequest())
+                } catch (ce: Exception) {
+                    Log.w("Auth", "clearCredentialState during retry failed: ${ce.message}")
+                }
+                val fallbackOption = GetGoogleIdOption.Builder()
+                    .setFilterByAuthorizedAccounts(false)
+                    .setServerClientId(clientId)
+                    .setAutoSelectEnabled(false)
+                    .build()
+                val fallbackRequest = GetCredentialRequest.Builder()
+                    .addCredentialOption(fallbackOption)
+                    .build()
+                credentialManager.getCredential(activity, fallbackRequest).credential
             }
             if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
                 val token = GoogleIdTokenCredential.createFrom(cred.data).idToken
@@ -525,10 +544,16 @@ fun AuthScreen(
                             onAuthCancelled = { reason ->
                                 isLoading = false
                                 val detail = reason?.takeIf { it.isNotBlank() }?.let { "\n($it)" }.orEmpty()
-                                errorMessage = if (isBangla) {
-                                    "সাইন-ইন বাতিল হয়েছে। আবার চেষ্টা করুন। যদি Cancel না করে থাকেন, তবে APK-র SHA-1 অথবা Google Play Services সমস্যা হতে পারে।" + detail
-                                } else {
-                                    "Sign-in was cancelled. Please try again. If you did not cancel, check the APK SHA-1 fingerprint or Play Services." + detail
+                                val isReauthFailure = reason.orEmpty().lowercase().let { "reauth" in it || "[16]" in it }
+                                errorMessage = when {
+                                    isReauthFailure && isBangla ->
+                                        "Google অ্যাকাউন্ট যাচাই (reauth) ব্যর্থ হয়েছে। নিচের SHA-1 Firebase-এ যুক্ত আছে কিনা, OAuth Test Users-এ আপনার Gmail আছে কিনা, এবং Google Play Services ক্যাশ ক্লিয়ার করে আবার চেষ্টা করুন।" + detail
+                                    isReauthFailure ->
+                                        "Google account re-auth failed. Verify that the SHA-1 below is registered in Firebase, your Gmail is allowed on the OAuth consent screen, or clear Google Play Services cache and retry." + detail
+                                    isBangla ->
+                                        "সাইন-ইন বাতিল হয়েছে। আবার চেষ্টা করুন। যদি Cancel না করে থাকেন, তবে APK-র SHA-1 অথবা Google Play Services সমস্যা হতে পারে।" + detail
+                                    else ->
+                                        "Sign-in was cancelled. Please try again. If you did not cancel, check the APK SHA-1 fingerprint or Play Services." + detail
                                 }
                             },
                             isBangla = isBangla,

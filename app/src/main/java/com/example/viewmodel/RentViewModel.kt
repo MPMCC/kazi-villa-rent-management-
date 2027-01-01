@@ -784,6 +784,22 @@ class RentViewModel(
         }
     }
 
+    fun deleteAllReminderLogs() {
+        if (!requireCanEdit()) return
+        viewModelScope.launch {
+            _isBusy.value = true
+            val result = repository.deleteAllReminderLogs(_activeWorkspaceId.value)
+            _isBusy.value = false
+            result.onSuccess { count ->
+                if (count > 0) {
+                    _messages.tryEmit("Deleted $count history entries.")
+                }
+            }.onFailure { err ->
+                _messages.tryEmit(err.localizedMessage ?: "Failed to clear history.")
+            }
+        }
+    }
+
     fun saveAgreement(agreement: RentAgreement, onSuccess: (String) -> Unit = {}) {
         if (!requireCanEdit()) return
         viewModelScope.launch {

@@ -668,6 +668,7 @@
       where,
       getDoc,
       getDocs,
+      writeBatch,
       serverTimestamp
     } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
@@ -956,6 +957,9 @@
         histAllActors: "সকল ব্যবহারকারী",
         histEmpty: "এখনো কোনো এডিট ইতিহাস পাওয়া যায়নি। ওয়েবসাইট বা অ্যাপ থেকে কিছু যোগ বা এডিট করলেই এখানে ID সহ দেখা যাবে।",
         histDeleteConfirm: "এই ইতিহাস রেকর্ডটি স্থায়ীভাবে মুছে ফেলতে চান?",
+        histDeleteAllBtn: "সব ইতিহাস মুছুন",
+        histDeleteAllConfirm: (n) => `সকল ${n}টি ইতিহাস রেকর্ড স্থায়ীভাবে মুছে ফেলতে চান? এটি আর ফিরিয়ে আনা যাবে না।`,
+        histAllDeletedToast: (n) => `${n}টি ইতিহাস রেকর্ড মুছে ফেলা হয়েছে!`,
         histOwnerOnlyNote: "নিরাপত্তার জন্য এডিট ইতিহাস পরিবর্তন করা যায় না। শুধু মালিক রেকর্ড মুছতে পারবেন।",
         histColTime: "সময়",
         histColActor: "কে এডিট করেছেন",
@@ -1252,6 +1256,9 @@
         histAllActors: "All Editors",
         histEmpty: "No edit history yet. Add or edit anything on Web or Android and it will appear here with its ID.",
         histDeleteConfirm: "Permanently delete this history entry?",
+        histDeleteAllBtn: "Delete All",
+        histDeleteAllConfirm: (n) => `Permanently delete all ${n} history entries? This cannot be undone.`,
+        histAllDeletedToast: (n) => `Deleted all ${n} history entries!`,
         histOwnerOnlyNote: "History logs are immutable for audit safety. Only the workspace owner can delete log entries.",
         histColTime: "Time",
         histColActor: "Edited By",
@@ -4000,6 +4007,37 @@
       }
     }
 
+    async function deleteAllActivityLogsWeb() {
+      if (!canEditWs()) return;
+      const wsId = state.activeWorkspaceId || state.user?.uid;
+      if (!wsId || wsId !== state.user?.uid) return;
+      const shownCount = (state.activityLogs || []).length;
+      if (shownCount === 0) return;
+      if (!window.confirm(t("histDeleteAllConfirm")(shownCount))) return;
+      try {
+        const snap = await getDocs(collection(db, "users", wsId, "activity_logs"));
+        const docs = snap.docs;
+        if (docs.length === 0) {
+          showToast(t("histEmpty"));
+          return;
+        }
+        const CHUNK_SIZE = 450;
+        for (let i = 0; i < docs.length; i += CHUNK_SIZE) {
+          const batch = writeBatch(db);
+          for (const d of docs.slice(i, i + CHUNK_SIZE)) {
+            batch.delete(d.ref);
+          }
+          await batch.commit();
+        }
+        state.activityLogs = [];
+        showToast(t("histAllDeletedToast")(docs.length));
+        render();
+      } catch (err) {
+        state.syncError = err?.message || "Failed to delete all history logs.";
+        render();
+      }
+    }
+
     function renderHistory() {
       const logs = state.activityLogs || [];
       const isOwnWs = state.activeWorkspaceId === state.user?.uid;
@@ -4033,16 +4071,22 @@
         el("div", { class: "card", style: { padding: "12px 16px" } },
           el("div", { class: "row-between", style: { flexWrap: "wrap", gap: "10px" } },
             el("span", { class: "kpi-sub", style: { fontSize: "12.5px" } }, `🔒 ${t("histOwnerOnlyNote")}`),
-            el("button", { class: "btn btn-outline btn-sm no-print", onClick: () => {
-              document.body.classList.add("print-main");
-              const cleanup = () => {
-                document.body.classList.remove("print-main");
-                window.removeEventListener("afterprint", cleanup);
-              };
-              window.addEventListener("afterprint", cleanup);
-              window.print();
-              setTimeout(cleanup, 1200);
-            } }, `🖨️ ${t("printPdf")}`)
+            el("div", { class: "action-group no-print" },
+              (isOwnWs && logs.length > 0) ? el("button", {
+                class: "btn btn-danger btn-sm",
+                onClick: () => deleteAllActivityLogsWeb()
+              }, `🗑️ ${t("histDeleteAllBtn")} (${logs.length})`) : null,
+              el("button", { class: "btn btn-outline btn-sm", onClick: () => {
+                document.body.classList.add("print-main");
+                const cleanup = () => {
+                  document.body.classList.remove("print-main");
+                  window.removeEventListener("afterprint", cleanup);
+                };
+                window.addEventListener("afterprint", cleanup);
+                window.print();
+                setTimeout(cleanup, 1200);
+              } }, `🖨️ ${t("printPdf")}`)
+            )
           )
         ),
         el("div", { class: "filter-row" },

@@ -28,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Chat
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.NotificationsActive
@@ -36,6 +37,7 @@ import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -106,6 +108,7 @@ fun RemindersScreen(
     onSaveProfile: (LandlordProfile, () -> Unit) -> Unit,
     onLogReminder: (String, String, String, String, String, LogChannel, ReminderType, String) -> Unit,
     onDeleteLog: (String) -> Unit,
+    onDeleteAllLogs: () -> Unit = {},
     onOpenSettings: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -118,6 +121,7 @@ fun RemindersScreen(
     var dayOfMonth by remember(profile.reminderDayOfMonth) { mutableStateOf(profile.reminderDayOfMonth.toString()) }
     var channel by remember(profile.defaultChannel) { mutableStateOf(profile.channelEnum) }
     var showTemplates by remember { mutableStateOf(false) }
+    var showClearHistoryDialog by remember { mutableStateOf(false) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
@@ -528,7 +532,34 @@ fun RemindersScreen(
         // Sent History
         item {
             Spacer(Modifier.height(4.dp))
-            Text(s.recentHistoryTitle, style = MaterialTheme.typography.titleLarge)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = s.recentHistoryTitle,
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (canEdit && reminders.isNotEmpty()) {
+                    TextButton(
+                        onClick = { showClearHistoryDialog = true },
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                        modifier = Modifier.testTag("clear_all_reminders_button"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.DeleteSweep,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text("${s.clearAllHistoryBtn} (${reminders.size})")
+                    }
+                }
+            }
         }
 
         if (reminders.isEmpty()) {
@@ -591,6 +622,31 @@ fun RemindersScreen(
             profile = profile,
             onDismiss = { showTemplates = false },
             onSave = { updated -> onSaveProfile(updated) { showTemplates = false } },
+        )
+    }
+
+    if (showClearHistoryDialog && canEdit) {
+        AlertDialog(
+            onDismissRequest = { showClearHistoryDialog = false },
+            title = { Text(s.clearAllHistoryTitle) },
+            text = { Text(s.clearAllHistoryDesc) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showClearHistoryDialog = false
+                        onDeleteAllLogs()
+                    },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    modifier = Modifier.testTag("confirm_clear_all_reminders_button"),
+                ) {
+                    Text(s.clearAllHistoryConfirmBtn)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearHistoryDialog = false }) {
+                    Text(s.cancel)
+                }
+            },
         )
     }
 }

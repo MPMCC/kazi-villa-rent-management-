@@ -312,6 +312,11 @@ interface AppStrings {
     val dueChip: String
     val recentHistoryTitle: String
     val noHistoryHint: String
+    val clearAllHistoryBtn: String
+    val clearAllHistoryTitle: String
+    val clearAllHistoryDesc: String
+    val clearAllHistoryConfirmBtn: String
+    val allHistoryClearedMsg: String
     val templatesModalTitle: String
     val templatePlaceholdersHint: String
     val tplDueLabel: String
@@ -680,6 +685,11 @@ object EnglishStrings : AppStrings {
     override val dueChip = "Due"
     override val recentHistoryTitle = "Recent Sent History"
     override val noHistoryHint = "Dispatched WhatsApp and Imo reminders appear here."
+    override val clearAllHistoryBtn = "Clear All"
+    override val clearAllHistoryTitle = "Clear all history?"
+    override val clearAllHistoryDesc = "All reminder history entries will be permanently deleted. This cannot be undone."
+    override val clearAllHistoryConfirmBtn = "Delete All"
+    override val allHistoryClearedMsg = "All history entries deleted."
     override val templatesModalTitle = "Message Templates"
     override val templatePlaceholdersHint = "Placeholders: {tenantName}, {unitNumber}, {propertyName}, {month}, {amount}, {dueDate}"
     override val tplDueLabel = "Monthly Rent Reminder"
@@ -1046,6 +1056,11 @@ object BanglaStrings : AppStrings {
     override val dueChip = "বকেয়া"
     override val recentHistoryTitle = "সাম্প্রতিক পাঠানো রিমাইন্ডার"
     override val noHistoryHint = "WhatsApp ও Imo-তে পাঠানো মেসেজগুলো এখানে সংরক্ষিত থাকে।"
+    override val clearAllHistoryBtn = "সব মুছুন"
+    override val clearAllHistoryTitle = "সব ইতিহাস মুছে ফেলবেন?"
+    override val clearAllHistoryDesc = "পাঠানো রিমাইন্ডারের সকল ইতিহাস স্থায়ীভাবে মুছে যাবে। এটি আর ফিরিয়ে আনা যাবে না।"
+    override val clearAllHistoryConfirmBtn = "সব মুছুন"
+    override val allHistoryClearedMsg = "সকল ইতিহাস মুছে ফেলা হয়েছে।"
     override val templatesModalTitle = "মেসেজ টেমপ্লেট"
     override val templatePlaceholdersHint = "কোড: {tenantName}, {unitNumber}, {propertyName}, {month}, {amount}, {dueDate}"
     override val tplDueLabel = "মাসিক ভাড়ার রিমাইন্ডার"

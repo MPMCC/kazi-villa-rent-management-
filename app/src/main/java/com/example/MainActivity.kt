@@ -617,6 +617,7 @@ private fun AuthenticatedShell(
                                         viewModel.logReminderSent(uId, uNum, tName, tPhone, mKey, ch, type, body)
                                     },
                                     onDeleteLog = { viewModel.deleteReminderLog(it) },
+                                    onDeleteAllLogs = { viewModel.deleteAllReminderLogs() },
                                     onOpenSettings = { showSettingsSheet = true },
                                 )
                             }

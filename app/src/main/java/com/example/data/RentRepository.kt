@@ -1275,6 +1275,27 @@ class RentRepository(
         }
     }
 
+    suspend fun deleteAllReminderLogs(workspaceId: String): Result<Int> {
+        val path = "users/$workspaceId/reminders"
+        return try {
+            requireSignedInUserId()
+            val snapshot = remindersCol(workspaceId).get().await()
+            val docs = snapshot.documents
+            if (docs.isEmpty()) return Result.success(0)
+            docs.chunked(450).forEach { chunk ->
+                val batch = db.batch()
+                chunk.forEach { batch.delete(it.reference) }
+                batch.commit().await()
+            }
+            Result.success(docs.size)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, path)
+            Result.failure(e)
+        }
+    }
+
     // --- House Rent Agreements CRUD ---
     suspend fun saveAgreement(workspaceId: String, agreement: RentAgreement): Result<String> {
         var path = "users/$workspaceId/agreements"
