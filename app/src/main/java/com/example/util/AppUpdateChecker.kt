@@ -22,10 +22,21 @@ data class AppUpdateInfo(
     val isDirectApk: Boolean,
 )
 
+enum class UnavailableReason {
+    NETWORK,
+    NOT_FOUND,
+    RATE_LIMITED,
+    NO_RELEASE,
+    INVALID_CONFIG,
+}
+
 sealed interface UpdateCheckResult {
     data class Available(val info: AppUpdateInfo) : UpdateCheckResult
     data object UpToDate : UpdateCheckResult
-    data object Unavailable : UpdateCheckResult
+    data class Unavailable(
+        val reason: UnavailableReason = UnavailableReason.NETWORK,
+        val httpCode: Int? = null,
+    ) : UpdateCheckResult
 }
 
 object UpdatePreferences {
@@ -47,38 +58,56 @@ object UpdatePreferences {
 }
 
 object AppUpdateChecker {
-    private const val CONNECT_TIMEOUT_MS = 5_000
-    private const val READ_TIMEOUT_MS = 5_000
+    private const val CONNECT_TIMEOUT_MS = 12_000
+    private const val READ_TIMEOUT_MS = 12_000
     private const val MAX_NOTES_LENGTH = 800
+    private const val HTTP_TOO_MANY_REQUESTS = 429
+    private val REPO_PATTERN = Regex("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+
+    internal fun isValidRepoFormat(repo: String): Boolean = REPO_PATTERN.matches(repo.trim())
+
+    internal fun classifyHttpError(httpCode: Int): UnavailableReason = when (httpCode) {
+        HttpURLConnection.HTTP_NOT_FOUND -> UnavailableReason.NOT_FOUND
+        HttpURLConnection.HTTP_FORBIDDEN, HTTP_TOO_MANY_REQUESTS -> UnavailableReason.RATE_LIMITED
+        else -> UnavailableReason.NETWORK
+    }
 
     suspend fun checkForUpdateResult(
         currentVersion: String = BuildConfig.VERSION_NAME,
         repo: String = BuildConfig.UPDATE_REPO,
     ): UpdateCheckResult = withContext(Dispatchers.IO) {
         val trimmedRepo = repo.trim()
-        if (trimmedRepo.isEmpty() || !trimmedRepo.contains('/')) {
-            return@withContext UpdateCheckResult.Unavailable
+        if (!isValidRepoFormat(trimmedRepo)) {
+            return@withContext UpdateCheckResult.Unavailable(UnavailableReason.INVALID_CONFIG)
         }
         var connection: HttpURLConnection? = null
         try {
             val endpoint = URL("https://api.github.com/repos/$trimmedRepo/releases/latest")
             connection = (endpoint.openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
+                instanceFollowRedirects = true
                 connectTimeout = CONNECT_TIMEOUT_MS
                 readTimeout = READ_TIMEOUT_MS
                 setRequestProperty("Accept", "application/vnd.github+json")
                 setRequestProperty("User-Agent", "KaziVillaRentApp/$currentVersion")
             }
 
-            if (connection.responseCode != HttpURLConnection.HTTP_OK) {
-                return@withContext UpdateCheckResult.Unavailable
+            val code = connection.responseCode
+            if (code != HttpURLConnection.HTTP_OK) {
+                return@withContext UpdateCheckResult.Unavailable(
+                    reason = classifyHttpError(code),
+                    httpCode = code,
+                )
             }
 
             val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
             val json = JSONObject(body)
             val tagName = json.optString("tag_name", "").trim()
             if (tagName.isEmpty()) {
-                return@withContext UpdateCheckResult.Unavailable
+                return@withContext UpdateCheckResult.Unavailable(
+                    reason = UnavailableReason.NO_RELEASE,
+                    httpCode = HttpURLConnection.HTTP_OK,
+                )
             }
 
             val cleanLatest = normalizeVersionLabel(tagName)
@@ -108,7 +137,10 @@ object AppUpdateChecker {
                 }
             }
             if (downloadUrl.isEmpty()) {
-                return@withContext UpdateCheckResult.Unavailable
+                return@withContext UpdateCheckResult.Unavailable(
+                    reason = UnavailableReason.NO_RELEASE,
+                    httpCode = HttpURLConnection.HTTP_OK,
+                )
             }
 
             val title = json.optString("name", "").trim().ifBlank { "Kazi Villa v$cleanLatest" }
@@ -126,7 +158,7 @@ object AppUpdateChecker {
                 ),
             )
         } catch (_: Exception) {
-            UpdateCheckResult.Unavailable
+            UpdateCheckResult.Unavailable(UnavailableReason.NETWORK)
         } finally {
             connection?.disconnect()
         }

@@ -104,7 +104,7 @@ class ExampleUnitTest {
     @Test
     fun vacantUnitShareUrl_producesShortReadableLink() {
         val url = com.example.util.FormatUtils.vacantUnitShareUrl("2-A")
-        assertEquals("https://mahadi1993.github.io/kazi-villa-rent-management/to-let/?f=2-A", url)
+        assertEquals("${com.example.util.FormatUtils.PUBLIC_TOLET_URL}?f=2-A", url)
 
         val ad = com.example.util.FormatUtils.buildVacantUnitAdText(
             propertyName = "Kazi Villa",
@@ -120,5 +120,20 @@ class ExampleUnitTest {
         )
         assertTrue(ad.contains("?f=3-B"))
         assertFalse(ad.contains("veryLongOwnerUid1234567890"))
+    }
+
+    @Test
+    fun updateChecker_validatesRepoAndClassifiesHttpErrors() {
+        assertTrue(AppUpdateChecker.isValidRepoFormat("mpmcc/kazi-villa-rent-management"))
+        assertTrue(AppUpdateChecker.isValidRepoFormat("mahadi1993/kazi-villa-rent-management"))
+        assertFalse(AppUpdateChecker.isValidRepoFormat(""))
+        assertFalse(AppUpdateChecker.isValidRepoFormat("no-slash-here"))
+        assertFalse(AppUpdateChecker.isValidRepoFormat("owner/repo/extra"))
+        assertFalse(AppUpdateChecker.isValidRepoFormat("owner/bad repo"))
+
+        assertEquals(com.example.util.UnavailableReason.NOT_FOUND, AppUpdateChecker.classifyHttpError(404))
+        assertEquals(com.example.util.UnavailableReason.RATE_LIMITED, AppUpdateChecker.classifyHttpError(403))
+        assertEquals(com.example.util.UnavailableReason.RATE_LIMITED, AppUpdateChecker.classifyHttpError(429))
+        assertEquals(com.example.util.UnavailableReason.NETWORK, AppUpdateChecker.classifyHttpError(500))
     }
 }

@@ -165,7 +165,9 @@ object FormatUtils {
     }
 
     const val DEFAULT_PUBLIC_CONTACT_PHONE = "+8801820642875"
-    const val PUBLIC_TOLET_URL = "https://mahadi1993.github.io/kazi-villa-rent-management/to-let/"
+    const val DEFAULT_PUBLIC_TOLET_URL = "https://mahadi1993.github.io/kazi-villa-rent-management/to-let/"
+    val PUBLIC_TOLET_URL: String
+        get() = com.example.BuildConfig.PUBLIC_TOLET_URL.ifBlank { DEFAULT_PUBLIC_TOLET_URL }
 
     /**
      * Builds a short, human-readable share URL for a vacant flat (e.g. .../to-let/?f=2-A).

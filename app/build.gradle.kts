@@ -20,7 +20,18 @@ android {
     val ciVersionName = (project.findProperty("versionName") as String?)?.takeIf { it.isNotBlank() } ?: "1.0"
     versionCode = ciVersionCode
     versionName = ciVersionName
-    buildConfigField("String", "UPDATE_REPO", "\"mahadi1993/kazi-villa-rent-management\"")
+    val repoPattern = Regex("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+    val ciUpdateRepo = (project.findProperty("updateRepo") as String?)
+      ?.trim()
+      ?.takeIf { repoPattern.matches(it) }
+      ?: "mahadi1993/kazi-villa-rent-management"
+    val ciPublicToLetUrl = (project.findProperty("publicToLetUrl") as String?)
+      ?.trim()
+      ?.takeIf { it.startsWith("https://") && !it.contains('"') && !it.contains('\\') }
+      ?.let { if (it.endsWith('/')) it else "$it/" }
+      ?: "https://mahadi1993.github.io/kazi-villa-rent-management/to-let/"
+    buildConfigField("String", "UPDATE_REPO", "\"$ciUpdateRepo\"")
+    buildConfigField("String", "PUBLIC_TOLET_URL", "\"$ciPublicToLetUrl\"")
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

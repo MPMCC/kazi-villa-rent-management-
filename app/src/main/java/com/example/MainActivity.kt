@@ -91,6 +91,7 @@ import com.example.util.LocalAppStrings
 import com.example.util.AppUpdateChecker
 import com.example.util.AppUpdateInfo
 import com.example.util.LocalSetAppLanguage
+import com.example.util.UnavailableReason
 import com.example.util.UpdateCheckResult
 import com.example.util.UpdatePreferences
 import com.example.util.WorkspacePreferences
@@ -156,6 +157,7 @@ private fun RentLedgerApp() {
     val scope = rememberCoroutineScope()
     val isBangla = LocalAppLanguage.current == AppLanguage.BANGLA
     var pendingUpdate by remember { mutableStateOf<AppUpdateInfo?>(null) }
+    var isCheckingUpdate by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         val found = AppUpdateChecker.checkForUpdate()
@@ -165,34 +167,70 @@ private fun RentLedgerApp() {
     }
 
     val runManualUpdateCheck: () -> Unit = {
-        scope.launch {
-            when (val result = AppUpdateChecker.checkForUpdateResult()) {
-                is UpdateCheckResult.Available -> {
-                    pendingUpdate = result.info
-                }
+        if (!isCheckingUpdate) {
+            isCheckingUpdate = true
+            Toast.makeText(
+                context,
+                if (isBangla) "আপডেট চেক করা হচ্ছে..." else "Checking for updates...",
+                Toast.LENGTH_SHORT,
+            ).show()
+            scope.launch {
+                try {
+                    when (val result = AppUpdateChecker.checkForUpdateResult()) {
+                        is UpdateCheckResult.Available -> {
+                            pendingUpdate = result.info
+                        }
 
-                is UpdateCheckResult.UpToDate -> {
-                    Toast.makeText(
-                        context,
-                        if (isBangla) {
-                            "আপনার অ্যাপটি সর্বশেষ ভার্সনে আছে (v${BuildConfig.VERSION_NAME})"
-                        } else {
-                            "You are on the latest version (v${BuildConfig.VERSION_NAME})"
-                        },
-                        Toast.LENGTH_SHORT,
-                    ).show()
-                }
+                        is UpdateCheckResult.UpToDate -> {
+                            Toast.makeText(
+                                context,
+                                if (isBangla) {
+                                    "আপনার অ্যাপটি সর্বশেষ ভার্সনে আছে (v${BuildConfig.VERSION_NAME})"
+                                } else {
+                                    "You are on the latest version (v${BuildConfig.VERSION_NAME})"
+                                },
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        }
 
-                is UpdateCheckResult.Unavailable -> {
-                    Toast.makeText(
-                        context,
-                        if (isBangla) {
-                            "এই মুহূর্তে আপডেট চেক করা যাচ্ছে না। ইন্টারনেট সংযোগ যাচাই করুন।"
-                        } else {
-                            "Could not check for updates right now. Please check your connection."
-                        },
-                        Toast.LENGTH_SHORT,
-                    ).show()
+                        is UpdateCheckResult.Unavailable -> {
+                            val codeSuffix = result.httpCode?.let { " (HTTP $it)" }.orEmpty()
+                            val msg = when (result.reason) {
+                                UnavailableReason.NOT_FOUND -> if (isBangla) {
+                                    "আপডেট রিপোজিটরি বা রিলিজ পাওয়া যায়নি$codeSuffix। রিপোটি Public আছে এবং GitHub Release তৈরি হয়েছে কিনা দেখুন।"
+                                } else {
+                                    "Update repo or release not found$codeSuffix. Ensure the repo is public and has a published release."
+                                }
+
+                                UnavailableReason.RATE_LIMITED -> if (isBangla) {
+                                    "GitHub সার্ভার লিমিট শেষ$codeSuffix। কিছুক্ষণ পর আবার চেষ্টা করুন।"
+                                } else {
+                                    "GitHub API rate limit reached$codeSuffix. Please try again later."
+                                }
+
+                                UnavailableReason.NO_RELEASE -> if (isBangla) {
+                                    "এখনও কোনো রিলিজ APK প্রকাশ করা হয়নি।"
+                                } else {
+                                    "No release APK has been published yet."
+                                }
+
+                                UnavailableReason.INVALID_CONFIG -> if (isBangla) {
+                                    "আপডেট রিপোজিটরি কনফিগারেশন সঠিক নয়।"
+                                } else {
+                                    "Update repository configuration is invalid."
+                                }
+
+                                UnavailableReason.NETWORK -> if (isBangla) {
+                                    "এই মুহূর্তে আপডেট চেক করা যাচ্ছে না$codeSuffix। ইন্টারনেট সংযোগ যাচাই করুন।"
+                                } else {
+                                    "Could not check for updates right now$codeSuffix. Please check your connection."
+                                }
+                            }
+                            Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                        }
+                    }
+                } finally {
+                    isCheckingUpdate = false
                 }
             }
         }

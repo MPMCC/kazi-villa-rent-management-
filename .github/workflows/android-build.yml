@@ -63,7 +63,20 @@ jobs:
         run: chmod +x gradlew
 
       - name: Build Debug APK
-        run: ./gradlew assembleDebug --no-daemon -PversionCode=${{ github.run_number }} -PversionName=1.0.${{ github.run_number }}
+        env:
+          REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+          REPO_NAME: ${{ github.event.repository.name }}
+        run: |
+          OWNER_LOWER=$(echo "$OWNER" | tr '[:upper:]' '[:lower:]')
+          TOLET_URL="https://${OWNER_LOWER}.github.io/${REPO_NAME}/to-let/"
+          echo "Building APK for update repo: $REPO"
+          echo "Public To-Let URL: $TOLET_URL"
+          ./gradlew assembleDebug --no-daemon \
+            -PversionCode=${{ github.run_number }} \
+            -PversionName=1.0.${{ github.run_number }} \
+            -PupdateRepo="$REPO" \
+            -PpublicToLetUrl="$TOLET_URL"
 
       - name: Upload Debug APK artifact
         uses: actions/upload-artifact@v4
@@ -79,6 +92,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: v1.0.${{ github.run_number }}
         run: |
+          echo "Release target repo: ${{ github.repository }}"
           SRC_APK=$(ls app/build/outputs/apk/debug/*.apk | head -n 1)
           RELEASE_APK="KaziVilla-${TAG}.apk"
           cp "$SRC_APK" "$RELEASE_APK"
