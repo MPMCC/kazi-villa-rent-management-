@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -33,6 +34,7 @@ import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -66,6 +68,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.BillStatus
 import com.example.data.LandlordProfile
@@ -292,77 +295,160 @@ fun BillsScreen(
                                 }
                             }
 
-                            Spacer(Modifier.height(10.dp))
-                            Row(
+                            Spacer(Modifier.height(12.dp))
+                            Column(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
-                                OutlinedButton(
-                                    onClick = {
-                                        scope.launch {
-                                            RentBillPdfGenerator.generatePdf(context, bill, unit, profile)
-                                                .onSuccess { RentBillPdfGenerator.openPdf(context, it) }
-                                                .onFailure { Toast.makeText(context, "PDF generation failed.", Toast.LENGTH_SHORT).show() }
-                                        }
-                                    },
-                                    modifier = Modifier.weight(1f).testTag("bill_pdf_${bill.invoiceNumber}"),
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Icon(Icons.Rounded.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(4.dp))
-                                    Text(s.pdfBtn, maxLines = 1)
-                                }
-                                IconButton(
-                                    onClick = {
-                                        scope.launch {
-                                            val msg = FormatUtils.renderTemplate(
-                                                if (isPaid) profile.receiptTemplate else if (isOverdue) profile.overdueTemplate else profile.rentReminderTemplate,
-                                                bill.tenantName,
-                                                bill.unitNumber,
-                                                unit?.buildingName?.ifBlank { profile.propertyName } ?: profile.propertyName,
-                                                bill.billingMonth,
-                                                FormatUtils.currency(if (isPaid) bill.totalAmount else bill.balanceDue, currency),
-                                                bill.dueDate,
-                                            )
-                                            val pdf = RentBillPdfGenerator.generatePdf(context, bill, unit, profile).getOrNull()
-                                            MessagingDispatcher.sendViaWhatsApp(context, bill.tenantPhone, msg, pdf)
-                                            onLogReminder(bill, LogChannel.WHATSAPP, if (isPaid) ReminderType.RECEIPT else if (isOverdue) ReminderType.OVERDUE else ReminderType.MONTHLY_DUE, msg)
-                                        }
-                                    },
-                                ) {
-                                    Icon(Icons.Rounded.Chat, contentDescription = "Share PDF via WhatsApp", tint = WhatsAppGreen)
-                                }
-                                IconButton(
-                                    onClick = {
-                                        scope.launch {
-                                            val msg = FormatUtils.renderTemplate(
-                                                if (isPaid) profile.receiptTemplate else if (isOverdue) profile.overdueTemplate else profile.rentReminderTemplate,
-                                                bill.tenantName,
-                                                bill.unitNumber,
-                                                unit?.buildingName?.ifBlank { profile.propertyName } ?: profile.propertyName,
-                                                bill.billingMonth,
-                                                FormatUtils.currency(if (isPaid) bill.totalAmount else bill.balanceDue, currency),
-                                                bill.dueDate,
-                                            )
-                                            val pdf = RentBillPdfGenerator.generatePdf(context, bill, unit, profile).getOrNull()
-                                            MessagingDispatcher.sendViaImo(context, msg, pdf)
-                                            onLogReminder(bill, LogChannel.IMO, if (isPaid) ReminderType.RECEIPT else if (isOverdue) ReminderType.OVERDUE else ReminderType.MONTHLY_DUE, msg)
-                                        }
-                                    },
-                                ) {
-                                    Icon(Icons.Rounded.Send, contentDescription = "Share PDF via Imo", tint = ImoBlue)
-                                }
-                                IconButton(onClick = { deleteTarget = bill }) {
-                                    Icon(Icons.Rounded.Delete, contentDescription = "Delete bill", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
-                                }
-                                if (!isPaid) {
-                                    Button(
-                                        onClick = { payTarget = bill },
+                                    OutlinedButton(
+                                        onClick = {
+                                            scope.launch {
+                                                RentBillPdfGenerator.generatePdf(context, bill, unit, profile)
+                                                    .onSuccess { RentBillPdfGenerator.openPdf(context, it) }
+                                                    .onFailure { Toast.makeText(context, "PDF generation failed.", Toast.LENGTH_SHORT).show() }
+                                            }
+                                        },
                                         shape = RoundedCornerShape(12.dp),
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 48.dp)
+                                            .testTag("bill_pdf_${bill.invoiceNumber}"),
                                     ) {
-                                        Icon(Icons.Rounded.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
-                                        Spacer(Modifier.width(4.dp))
-                                        Text(s.payBtn, maxLines = 1)
+                                        Icon(
+                                            imageVector = Icons.Rounded.PictureAsPdf,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(
+                                            text = s.pdfBtn,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                    if (!isPaid) {
+                                        Button(
+                                            onClick = { payTarget = bill },
+                                            shape = RoundedCornerShape(12.dp),
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .heightIn(min = 48.dp)
+                                                .testTag("bill_pay_${bill.invoiceNumber}"),
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.CheckCircle,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(18.dp),
+                                            )
+                                            Spacer(Modifier.width(6.dp))
+                                            Text(
+                                                text = s.payBtn,
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                    }
+                                }
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        TextButton(
+                                            onClick = {
+                                                scope.launch {
+                                                    val msg = FormatUtils.renderTemplate(
+                                                        if (isPaid) profile.receiptTemplate else if (isOverdue) profile.overdueTemplate else profile.rentReminderTemplate,
+                                                        bill.tenantName,
+                                                        bill.unitNumber,
+                                                        unit?.buildingName?.ifBlank { profile.propertyName } ?: profile.propertyName,
+                                                        bill.billingMonth,
+                                                        FormatUtils.currency(if (isPaid) bill.totalAmount else bill.balanceDue, currency),
+                                                        bill.dueDate,
+                                                    )
+                                                    val pdf = RentBillPdfGenerator.generatePdf(context, bill, unit, profile).getOrNull()
+                                                    MessagingDispatcher.sendViaWhatsApp(context, bill.tenantPhone, msg, pdf)
+                                                    onLogReminder(bill, LogChannel.WHATSAPP, if (isPaid) ReminderType.RECEIPT else if (isOverdue) ReminderType.OVERDUE else ReminderType.MONTHLY_DUE, msg)
+                                                }
+                                            },
+                                            colors = ButtonDefaults.textButtonColors(contentColor = WhatsAppGreen),
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                                            modifier = Modifier
+                                                .heightIn(min = 48.dp)
+                                                .testTag("bill_whatsapp_${bill.invoiceNumber}"),
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Chat,
+                                                contentDescription = "Share PDF via WhatsApp",
+                                                modifier = Modifier.size(18.dp),
+                                            )
+                                            Spacer(Modifier.width(6.dp))
+                                            Text(
+                                                text = "WhatsApp",
+                                                style = MaterialTheme.typography.labelLarge,
+                                                maxLines = 1,
+                                            )
+                                        }
+                                        TextButton(
+                                            onClick = {
+                                                scope.launch {
+                                                    val msg = FormatUtils.renderTemplate(
+                                                        if (isPaid) profile.receiptTemplate else if (isOverdue) profile.overdueTemplate else profile.rentReminderTemplate,
+                                                        bill.tenantName,
+                                                        bill.unitNumber,
+                                                        unit?.buildingName?.ifBlank { profile.propertyName } ?: profile.propertyName,
+                                                        bill.billingMonth,
+                                                        FormatUtils.currency(if (isPaid) bill.totalAmount else bill.balanceDue, currency),
+                                                        bill.dueDate,
+                                                    )
+                                                    val pdf = RentBillPdfGenerator.generatePdf(context, bill, unit, profile).getOrNull()
+                                                    MessagingDispatcher.sendViaImo(context, msg, pdf)
+                                                    onLogReminder(bill, LogChannel.IMO, if (isPaid) ReminderType.RECEIPT else if (isOverdue) ReminderType.OVERDUE else ReminderType.MONTHLY_DUE, msg)
+                                                }
+                                            },
+                                            colors = ButtonDefaults.textButtonColors(contentColor = ImoBlue),
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                                            modifier = Modifier
+                                                .heightIn(min = 48.dp)
+                                                .testTag("bill_imo_${bill.invoiceNumber}"),
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Send,
+                                                contentDescription = "Share PDF via Imo",
+                                                modifier = Modifier.size(18.dp),
+                                            )
+                                            Spacer(Modifier.width(6.dp))
+                                            Text(
+                                                text = "Imo",
+                                                style = MaterialTheme.typography.labelLarge,
+                                                maxLines = 1,
+                                            )
+                                        }
+                                    }
+                                    IconButton(
+                                        onClick = { deleteTarget = bill },
+                                        modifier = Modifier.testTag("bill_delete_${bill.invoiceNumber}"),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Delete,
+                                            contentDescription = "Delete bill",
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(20.dp),
+                                        )
                                     }
                                 }
                             }
