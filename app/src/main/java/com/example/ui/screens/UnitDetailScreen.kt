@@ -168,10 +168,12 @@ fun UnitDetailScreen(
         },
         floatingActionButton = {
             when (activeTab) {
-                1 -> FloatingActionButton(
-                    onClick = { showCreateBill = true },
-                    modifier = Modifier.testTag("unit_add_bill_fab"),
-                ) { Icon(Icons.Rounded.Add, contentDescription = "Create bill") }
+                1 -> if (FormatUtils.isUnitOccupiedInMonth(unit, selectedMonth)) {
+                    FloatingActionButton(
+                        onClick = { showCreateBill = true },
+                        modifier = Modifier.testTag("unit_add_bill_fab"),
+                    ) { Icon(Icons.Rounded.Add, contentDescription = "Create bill") }
+                }
                 2 -> FloatingActionButton(
                     onClick = {
                         editTicket = MaintenanceRecord(
@@ -335,13 +337,18 @@ fun UnitDetailScreen(
 
                     1 -> {
                         if (unitBills.isEmpty()) {
+                            val canBillSelectedMonth = FormatUtils.isUnitOccupiedInMonth(unit, selectedMonth)
                             item {
                                 EmptyStatePanel(
                                     icon = Icons.Rounded.ReceiptLong,
                                     title = s.noBillsUnitTitle,
-                                    message = s.noBillsUnitDesc,
-                                    actionLabel = s.createMonthlyBill,
-                                    onAction = { showCreateBill = true },
+                                    message = if (canBillSelectedMonth) {
+                                        s.noBillsUnitDesc
+                                    } else {
+                                        s.vacantMonthNoBillingBanner(FormatUtils.monthLabel(selectedMonth))
+                                    },
+                                    actionLabel = if (canBillSelectedMonth) s.createMonthlyBill else null,
+                                    onAction = if (canBillSelectedMonth) ({ showCreateBill = true }) else null,
                                     actionTag = "unit_empty_create_bill",
                                 )
                             }

@@ -136,4 +136,68 @@ class ExampleUnitTest {
         assertEquals(com.example.util.UnavailableReason.RATE_LIMITED, AppUpdateChecker.classifyHttpError(429))
         assertEquals(com.example.util.UnavailableReason.NETWORK, AppUpdateChecker.classifyHttpError(500))
     }
+
+    @Test
+    fun isUnitOccupiedInMonth_excludesVacantStatusAndOutOfRangeLeases() {
+        val vacantUnit = com.example.data.RentalUnit(
+            id = "u_vac",
+            status = com.example.data.UnitOccupancyStatus.VACANT.name,
+            monthlyRent = 5000.0,
+        )
+        assertFalse(com.example.util.FormatUtils.isUnitOccupiedInMonth(vacantUnit, "2026-12"))
+
+        // Tenant moved in January 2027 -> flat was vacant in December 2026
+        val futureStartUnit = com.example.data.RentalUnit(
+            id = "u_fut",
+            status = com.example.data.UnitOccupancyStatus.OCCUPIED.name,
+            leaseStart = "2027-01-01",
+            monthlyRent = 6000.0,
+        )
+        assertFalse(com.example.util.FormatUtils.isUnitOccupiedInMonth(futureStartUnit, "2026-12"))
+        assertTrue(com.example.util.FormatUtils.isUnitOccupiedInMonth(futureStartUnit, "2027-01"))
+
+        // Tenant left November 2026 -> flat was vacant in December 2026
+        val endedLeaseUnit = com.example.data.RentalUnit(
+            id = "u_end",
+            status = com.example.data.UnitOccupancyStatus.OCCUPIED.name,
+            leaseStart = "2026-01-01",
+            leaseEnd = "2026-11-30",
+            monthlyRent = 6000.0,
+        )
+        assertTrue(com.example.util.FormatUtils.isUnitOccupiedInMonth(endedLeaseUnit, "2026-11"))
+        assertFalse(com.example.util.FormatUtils.isUnitOccupiedInMonth(endedLeaseUnit, "2026-12"))
+
+        // Unpaid bill from previous tenant before vacancy should not roll onto vacant month or new tenant
+        val oldTenantUnpaid = com.example.data.RentBill(
+            id = "old_b1",
+            unitId = "u_fut",
+            billingMonth = "2026-10",
+            totalAmount = 6000.0,
+            paidAmount = 0.0,
+        )
+        assertEquals(
+            0.0,
+            com.example.util.FormatUtils.calculatePreviousArrears(listOf(oldTenantUnpaid), "u_fut", "2026-12", futureStartUnit),
+            0.01,
+        )
+        assertEquals(
+            0.0,
+            com.example.util.FormatUtils.calculatePreviousArrears(listOf(oldTenantUnpaid), "u_fut", "2027-01", futureStartUnit),
+            0.01,
+        )
+
+        // New tenant's own unpaid Jan bill SHOULD roll into Feb
+        val janUnpaid = com.example.data.RentBill(
+            id = "new_b1",
+            unitId = "u_fut",
+            billingMonth = "2027-01",
+            totalAmount = 6000.0,
+            paidAmount = 2000.0,
+        )
+        assertEquals(
+            4000.0,
+            com.example.util.FormatUtils.calculatePreviousArrears(listOf(oldTenantUnpaid, janUnpaid), "u_fut", "2027-02", futureStartUnit),
+            0.01,
+        )
+    }
 }

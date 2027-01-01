@@ -1869,20 +1869,19 @@
     function computeSummary() {
       const m = state.month;
       const today = todayIso();
+      const occupiedUnitsInMonth = state.units.filter(u => isUnitOccupiedInMonthWeb(u, m));
       const occupied = state.units.filter(u => u.status === "OCCUPIED").length;
       const monthBills = state.bills.filter(b => b.billingMonth === m);
       const expected = monthBills.length
         ? monthBills.reduce((s, b) => s + (Number(b.totalAmount) || 0), 0)
-        : state.units.filter(u => u.status === "OCCUPIED").reduce((s, u) => s + (Number(u.monthlyRent) || 0) + (Number(u.serviceCharge) || 0), 0);
+        : occupiedUnitsInMonth.reduce((s, u) => s + (Number(u.monthlyRent) || 0) + (Number(u.serviceCharge) || 0), 0);
       const collected = monthBills.reduce((s, b) => s + (Number(b.paidAmount) || 0), 0);
       const pending = monthBills.reduce((s, b) => s + Math.max(0, (Number(b.totalAmount) || 0) - (Number(b.paidAmount) || 0)), 0);
-      const unitIdsForArrears = new Set([
-        ...state.units.map(u => u.id),
-        ...state.bills.map(b => b.unitId)
-      ].filter(Boolean));
+      const unitMap = new Map(state.units.map(u => [u.id, u]));
+      const unitIdsForArrears = new Set(occupiedUnitsInMonth.map(u => u.id).filter(Boolean));
       let priorArrearsPending = 0;
       unitIdsForArrears.forEach(uid => {
-        const expectedPrior = calculatePreviousArrearsWeb(uid, m);
+        const expectedPrior = calculatePreviousArrearsWeb(uid, m, unitMap.get(uid) || null);
         const alreadyCarried = monthBills
           .filter(b => b.unitId === uid)
           .reduce((s, b) => s + (Number(b.previousArrears) || 0), 0);
@@ -2302,10 +2301,29 @@
       return Number.isNaN(parsed) ? 0 : parsed;
     }
 
-    function calculatePreviousArrearsWeb(unitId, targetMonthKey) {
+    function isUnitOccupiedInMonthWeb(unit, monthKey) {
+      if (!unit || unit.status !== "OCCUPIED") return false;
+      if (!monthKey || !/^\d{4}-\d{2}/.test(monthKey)) return true;
+      const target = String(monthKey).slice(0, 7);
+      const start = String(unit.leaseStart || "").trim();
+      if (/^\d{4}-\d{2}/.test(start) && start.slice(0, 7) > target) return false;
+      const end = String(unit.leaseEnd || "").trim();
+      if (/^\d{4}-\d{2}/.test(end) && end.slice(0, 7) < target) return false;
+      return true;
+    }
+
+    function calculatePreviousArrearsWeb(unitId, targetMonthKey, unitObj = null) {
       if (!unitId || !targetMonthKey) return 0;
+      const resolvedUnit = unitObj || state.units.find(u => u.id === unitId) || null;
+      if (resolvedUnit && !isUnitOccupiedInMonthWeb(resolvedUnit, targetMonthKey)) return 0;
+      const startRaw = resolvedUnit?.status === "OCCUPIED" ? String(resolvedUnit.leaseStart || "").trim() : "";
+      const leaseStartMonth = /^\d{4}-\d{2}/.test(startRaw) ? startRaw.slice(0, 7) : "";
       const priorBills = state.bills
-        .filter(b => b.unitId === unitId && (b.billingMonth || "") < targetMonthKey)
+        .filter(b =>
+          b.unitId === unitId &&
+          (b.billingMonth || "") < targetMonthKey &&
+          (!leaseStartMonth || (b.billingMonth || "") >= leaseStartMonth)
+        )
         .sort((a, b) => {
           const mCmp = (b.billingMonth || "").localeCompare(a.billingMonth || "");
           if (mCmp !== 0) return mCmp;
@@ -2321,13 +2339,16 @@
     }
 
     function getMissingArrearsBillsWeb(monthKey) {
+      const unitMap = new Map(state.units.map(u => [u.id, u]));
       const monthBills = state.bills.filter(b => b.billingMonth === monthKey);
       const seenUnits = new Set();
       const updates = [];
       for (const b of monthBills) {
         if (!b.unitId || seenUnits.has(b.unitId)) continue;
         seenUnits.add(b.unitId);
-        const expected = calculatePreviousArrearsWeb(b.unitId, monthKey);
+        const unitObj = unitMap.get(b.unitId) || null;
+        if (unitObj && !isUnitOccupiedInMonthWeb(unitObj, monthKey)) continue;
+        const expected = calculatePreviousArrearsWeb(b.unitId, monthKey, unitObj);
         const current = Number(b.previousArrears) || 0;
         if (expected > current + 0.009) {
           updates.push({ bill: b, expected, current, delta: expected - current });
@@ -2412,9 +2433,13 @@
           notes: existing.notes || ""
         };
       } else {
-        const unit = state.units.find(u => u.id === defaultUnitId) || state.units.find(u => u.status === "OCCUPIED") || state.units[0];
         const mk = state.month;
-        const carried = unit?.id ? calculatePreviousArrearsWeb(unit.id, mk) : 0;
+        const unit = state.units.find(u => u.id === defaultUnitId)
+          || state.units.find(u => isUnitOccupiedInMonthWeb(u, mk))
+          || state.units.find(u => u.status === "OCCUPIED")
+          || state.units[0];
+        const occInMonth = unit ? isUnitOccupiedInMonthWeb(unit, mk) : false;
+        const carried = (unit?.id && occInMonth) ? calculatePreviousArrearsWeb(unit.id, mk, unit) : 0;
         state.modalBillForm = {
           id: "",
           unitId: unit?.id || "",
@@ -2423,9 +2448,9 @@
           tenantPhone: unit?.tenantPhone || "",
           billingMonth: mk,
           invoiceNumber: `INV-${mk.replace("-", "")}-${(unit?.unitNumber || "U").replace(/[^a-zA-Z0-9]/g, "").slice(0, 6)}`,
-          baseRent: String(unit?.monthlyRent ?? 0),
+          baseRent: occInMonth ? String(unit?.monthlyRent ?? 0) : "0",
           utilityCharge: "0",
-          serviceCharge: String(unit?.serviceCharge ?? 0),
+          serviceCharge: occInMonth ? String(unit?.serviceCharge ?? 0) : "0",
           otherCharges: "0",
           previousArrears: String(carried),
           discount: "0",
@@ -2446,10 +2471,8 @@
       if (!d || !wsId) return;
       const unitId = String(d.unitId || "").trim();
       const unitNumber = String(d.unitNumber || "").trim().slice(0, 40);
-      const tenantName = String(d.tenantName || "").trim().slice(0, 100);
-      if (!unitId || !unitNumber || !tenantName) { state.formError = t("billReqErr"); render(); return; }
       const billingMonth = isMonthKey(d.billingMonth) ? d.billingMonth.trim() : state.month;
-      const dueDate = isIsoDate(d.dueDate) ? d.dueDate.trim() : nextMonthDueDate(billingMonth, 10);
+      const targetUnit = state.units.find(u => u.id === unitId) || null;
       const baseRent = Math.max(0, Number(d.baseRent) || 0);
       const utilityCharge = Math.max(0, Number(d.utilityCharge) || 0);
       const serviceCharge = Math.max(0, Number(d.serviceCharge) || 0);
@@ -2457,9 +2480,19 @@
       const previousArrears = Math.max(0, Number(d.previousArrears) || 0);
       const discount = Math.max(0, Number(d.discount) || 0);
       const totalAmount = Math.max(0, baseRent + utilityCharge + serviceCharge + otherCharges + previousArrears - discount);
+      if (!d.id && targetUnit && !isUnitOccupiedInMonthWeb(targetUnit, billingMonth) && totalAmount > 0) {
+        state.formError = state.lang === "bn"
+          ? `এই ফ্ল্যাটটি ${monthLabel(billingMonth)} মাসে খালী অবস্থায় ছিল। খালী মাসে কোনো ভাড়া বা টাকা যোগ করা যাবে না।`
+          : `This flat was vacant in ${monthLabel(billingMonth)}. No rent or charges can be added for a vacant month.`;
+        render();
+        return;
+      }
+      const tenantName = String(d.tenantName || "").trim().slice(0, 100);
+      if (!unitId || !unitNumber || !tenantName) { state.formError = t("billReqErr"); render(); return; }
+      const dueDate = isIsoDate(d.dueDate) ? d.dueDate.trim() : nextMonthDueDate(billingMonth, 10);
       const paidAmount = Math.min(totalAmount, Math.max(0, Number(d.paidAmount) || 0));
       let status = ["PENDING", "PAID", "PARTIAL", "OVERDUE"].includes(d.status) ? d.status : "PENDING";
-      if (totalAmount > 0 && paidAmount >= totalAmount) status = "PAID";
+      if (totalAmount <= 0 || (totalAmount > 0 && paidAmount >= totalAmount)) status = "PAID";
       else if (paidAmount > 0) status = "PARTIAL";
 
       const payload = {
@@ -2521,7 +2554,13 @@
     async function autoGenerateBillsWeb() {
       const wsId = state.activeWorkspaceId || state.user?.uid;
       if (!wsId) return;
-      const occupied = state.units.filter(u => u.status === "OCCUPIED");
+      const occupied = state.units.filter(u => isUnitOccupiedInMonthWeb(u, state.month));
+      if (occupied.length === 0) {
+        showToast(state.lang === "bn"
+          ? `${monthLabel(state.month)} মাসে কোনো ভাড়া থাকা ফ্ল্যাট নেই (খালী ফ্ল্যাটে কোনো বিল যোগ হয়নি)।`
+          : `No occupied units in ${monthLabel(state.month)} to bill (vacant units skipped).`);
+        return;
+      }
       const existingUnitIds = new Set(state.bills.filter(b => b.billingMonth === state.month).map(b => b.unitId));
       const targets = occupied.filter(u => !existingUnitIds.has(u.id));
       if (targets.length === 0) {
@@ -2533,7 +2572,7 @@
         const ref = doc(collection(db, "users", wsId, "bills"));
         const baseRent = Math.max(0, Number(u.monthlyRent) || 0);
         const serviceCharge = Math.max(0, Number(u.serviceCharge) || 0);
-        const previousArrears = calculatePreviousArrearsWeb(u.id, state.month);
+        const previousArrears = calculatePreviousArrearsWeb(u.id, state.month, u);
         const total = baseRent + serviceCharge + previousArrears;
         const inv = `INV-${state.month.replace("-", "")}-${(u.unitNumber || "U").replace(/[^a-zA-Z0-9]/g, "").slice(0, 8)}`;
         const dueDate = nextMonthDueDate(state.month, u.dueDay);
@@ -2672,7 +2711,16 @@
 
     function renderBillFormModal() {
       const d = state.modalBillForm;
-      const unitOpts = state.units.map(u => [u.id, `${u.unitNumber}${u.tenantName ? " • " + u.tenantName : ""}`]);
+      const activeMonth = d.billingMonth || state.month;
+      const unitOpts = state.units.map(u => {
+        const occ = isUnitOccupiedInMonthWeb(u, activeMonth);
+        const label = occ
+          ? `${u.unitNumber}${u.tenantName ? " • " + u.tenantName : ""}`
+          : `${u.unitNumber} • ${state.lang === "bn" ? "খালী — বিল হবে না" : "Vacant — no billing"}`;
+        return [u.id, label];
+      });
+      const selectedUnitObj = state.units.find(x => x.id === d.unitId) || null;
+      const isOccupiedInTargetMonth = selectedUnitObj ? isUnitOccupiedInMonthWeb(selectedUnitObj, activeMonth) : true;
       const liveTotal = Math.max(0,
         (Number(d.baseRent) || 0) +
         (Number(d.serviceCharge) || 0) +
@@ -2683,7 +2731,9 @@
       );
       const livePaid = Math.min(liveTotal, Math.max(0, Number(d.paidAmount) || 0));
       const liveBalance = Math.max(0, liveTotal - livePaid);
-      const detectedPriorArrears = d.unitId ? calculatePreviousArrearsWeb(d.unitId, d.billingMonth || state.month) : 0;
+      const detectedPriorArrears = (d.unitId && isOccupiedInTargetMonth)
+        ? calculatePreviousArrearsWeb(d.unitId, activeMonth, selectedUnitObj)
+        : 0;
       const currentArrearsVal = Number(d.previousArrears) || 0;
       const arrearsDiff = detectedPriorArrears - currentArrearsVal;
       return el("div", { class: "modal-backdrop", style: { zIndex: 60 }, onClick: e => { if (e.target === e.currentTarget) { state.modalBillForm = null; render(); } } },
@@ -2692,23 +2742,70 @@
             el("h2", {}, d.id ? t("billFormEdit") : t("billFormNew")),
             el("button", { type: "button", class: "btn btn-outline btn-sm", onClick: () => { state.modalBillForm = null; render(); } }, t("close"))
           ),
+          !isOccupiedInTargetMonth ? el("div", {
+            style: {
+              padding: "10px 12px",
+              borderRadius: "10px",
+              background: d.id ? "#FFF4E5" : "#FEE2E2",
+              border: d.id ? "1px solid #F59E0B" : "1px solid #EF4444",
+              color: d.id ? "#9A3412" : "#991B1B",
+              fontSize: "13px",
+              fontWeight: 600,
+              marginBottom: "12px"
+            }
+          }, d.id
+            ? (state.lang === "bn"
+                ? `নোট: ${monthLabel(activeMonth)} মাসে এই ফ্ল্যাটটি খালী অবস্থায় আছে বা চুক্তির মেয়াদের বাইরে।`
+                : `Note: This flat is marked vacant or outside its lease dates for ${monthLabel(activeMonth)}.`)
+            : (state.lang === "bn"
+                ? `⚠️ এই ফ্ল্যাটটি ${monthLabel(activeMonth)} মাসে খালী অবস্থায় ছিল। খালী মাসে কোনো ভাড়া বা টাকা যোগ হবে না।`
+                : `⚠️ This flat was vacant in ${monthLabel(activeMonth)}. No rent or charges can be added for a vacant month.`)) : null,
           el("div", { class: "form-grid" },
             genFieldSelect(d, t("selectUnitLbl"), "unitId", unitOpts, true, Boolean(d.id), uid => {
               const u = state.units.find(x => x.id === uid);
               if (u) {
+                const occ = isUnitOccupiedInMonthWeb(u, d.billingMonth || state.month);
                 d.unitNumber = u.unitNumber || "";
                 d.tenantName = u.tenantName || "";
                 d.tenantPhone = u.tenantPhone || "";
-                d.baseRent = String(u.monthlyRent ?? 0);
-                d.serviceCharge = String(u.serviceCharge ?? 0);
-                d.previousArrears = String(calculatePreviousArrearsWeb(u.id, d.billingMonth || state.month));
+                if (occ) {
+                  d.baseRent = String(u.monthlyRent ?? 0);
+                  d.serviceCharge = String(u.serviceCharge ?? 0);
+                  d.previousArrears = String(calculatePreviousArrearsWeb(u.id, d.billingMonth || state.month, u));
+                } else {
+                  d.baseRent = "0";
+                  d.serviceCharge = "0";
+                  d.utilityCharge = "0";
+                  d.otherCharges = "0";
+                  d.previousArrears = "0";
+                }
                 d.dueDate = nextMonthDueDate(d.billingMonth || state.month, u.dueDay);
                 if (!d.id) d.invoiceNumber = `INV-${(d.billingMonth || state.month).replace("-", "")}-${(u.unitNumber || "U").replace(/[^a-zA-Z0-9]/g, "").slice(0, 6)}`;
                 render();
               }
             }),
             genFieldInput(d, t("invoiceNoLbl"), "invoiceNumber"),
-            genFieldInput(d, t("billingMonthLbl"), "billingMonth", "month"),
+            genFieldInput(d, t("billingMonthLbl"), "billingMonth", "month", false, {
+              onChange: (newMonth) => {
+                if (!d.id && selectedUnitObj) {
+                  const occ = isUnitOccupiedInMonthWeb(selectedUnitObj, newMonth || state.month);
+                  if (occ) {
+                    d.baseRent = String(selectedUnitObj.monthlyRent ?? 0);
+                    d.serviceCharge = String(selectedUnitObj.serviceCharge ?? 0);
+                    d.previousArrears = String(calculatePreviousArrearsWeb(selectedUnitObj.id, newMonth || state.month, selectedUnitObj));
+                  } else {
+                    d.baseRent = "0";
+                    d.serviceCharge = "0";
+                    d.utilityCharge = "0";
+                    d.otherCharges = "0";
+                    d.previousArrears = "0";
+                  }
+                  d.dueDate = nextMonthDueDate(newMonth || state.month, selectedUnitObj.dueDay);
+                  d.invoiceNumber = `INV-${(newMonth || state.month).replace("-", "")}-${(selectedUnitObj.unitNumber || "U").replace(/[^a-zA-Z0-9]/g, "").slice(0, 6)}`;
+                }
+                render();
+              }
+            }),
             genFieldInput(d, t("tenantNameLbl"), "tenantName"),
             genFieldInput(d, t("tenantPhoneLbl"), "tenantPhone"),
             genFieldInput(d, t("dueDateLbl"), "dueDate", "date"),
@@ -2722,7 +2819,7 @@
             genFieldInput(d, t("paidAmtLbl"), "paidAmount", "number", false, { min: 0 }),
             genFieldTextarea(d, t("notesLbl"), "notes", true)
           ),
-          arrearsDiff > 0.009 ? el("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px", padding: "9px 12px", borderRadius: "10px", background: "#FFF4E5", border: "1px solid #F59E0B", marginBottom: "10px", fontSize: "12.5px", color: "#9A3412" } },
+          (isOccupiedInTargetMonth && arrearsDiff > 0.009) ? el("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px", padding: "9px 12px", borderRadius: "10px", background: "#FFF4E5", border: "1px solid #F59E0B", marginBottom: "10px", fontSize: "12.5px", color: "#9A3412" } },
             el("span", {}, state.lang === "bn"
               ? `আগের মাসের বকেয়া/মেয়াদোত্তীর্ণ পাওয়া গেছে: ${fmtMoney(detectedPriorArrears)}`
               : `Previous unpaid/overdue balance detected: ${fmtMoney(detectedPriorArrears)}`),
@@ -2733,6 +2830,22 @@
               onClick: () => { d.previousArrears = String(detectedPriorArrears); render(); }
             }, state.lang === "bn" ? "বকেয়া বসিয়ে দিন" : "Apply Arrears")
           ) : null,
+          (d.id && !isOccupiedInTargetMonth && liveTotal > 0) ? el("div", { style: { marginBottom: "10px" } },
+            el("button", {
+              type: "button",
+              class: "btn btn-outline btn-sm",
+              style: { width: "100%", borderColor: "#D97706", color: "#9A3412" },
+              onClick: () => {
+                d.baseRent = "0";
+                d.serviceCharge = "0";
+                d.utilityCharge = "0";
+                d.otherCharges = "0";
+                d.previousArrears = "0";
+                d.discount = "0";
+                render();
+              }
+            }, state.lang === "bn" ? "৳০ করে দিন (খালী মাস)" : "Clear to ৳0 (Vacant Month)")
+          ) : null,
           el("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px", padding: "10px 14px", borderRadius: "10px", background: "var(--paid-bg)", marginBottom: "12px", fontWeight: 700, color: "var(--emerald-deep)" } },
             el("span", {}, `Total: ${fmtMoney(liveTotal)}`),
             el("span", {}, `${t("balanceCol") || "Balance"}: ${fmtMoney(liveBalance)}`)
@@ -2740,7 +2853,12 @@
           state.formError ? el("div", { class: "auth-error", style: { marginBottom: "10px" } }, state.formError) : null,
           el("div", { style: { display: "flex", justifyContent: "flex-end", gap: "10px" } },
             el("button", { type: "button", class: "btn btn-outline", onClick: () => { state.modalBillForm = null; render(); } }, t("cancelBtn")),
-            el("button", { type: "button", class: "btn btn-primary", disabled: state.formBusy, onClick: () => saveBillWeb() }, state.formBusy ? t("saving") : t("saveBtn"))
+            el("button", {
+              type: "button",
+              class: "btn btn-primary",
+              disabled: state.formBusy || (!d.id && !isOccupiedInTargetMonth),
+              onClick: () => saveBillWeb()
+            }, state.formBusy ? t("saving") : t("saveBtn"))
           )
         )
       );
@@ -3786,7 +3904,7 @@
     }
 
     function renderReminders(s) {
-      const queue = s.monthBills.filter(b => b.status !== "PAID");
+      const queue = s.monthBills.filter(b => b.status !== "PAID" && ((Number(b.totalAmount) || 0) - (Number(b.paidAmount) || 0)) > 0);
       return el("div", {},
         el("div", { class: "card" },
           el("div", { class: "row-between", style: { flexWrap: "wrap", gap: "10px" } },
@@ -3936,7 +4054,9 @@
           ),
           el("div", { class: "row-between", style: { marginBottom: "8px" } },
             el("h3", {}, t("payHistory")),
-            el("button", { class: "btn btn-outline btn-sm", onClick: () => openBillForm(null, unit.id) }, t("addBillBtn"))
+            isUnitOccupiedInMonthWeb(unit, state.month)
+              ? el("button", { class: "btn btn-outline btn-sm", onClick: () => openBillForm(null, unit.id) }, t("addBillBtn"))
+              : el("span", { class: "kpi-sub" }, state.lang === "bn" ? "খালী মাসে বিল যোগ হবে না" : "No billing for vacant month")
           ),
           bills.length === 0 ? el("p", { class: "kpi-sub", style: { marginBottom: "14px" } }, "No bills yet.") :
           el("div", { class: "table-wrap", style: { marginBottom: "16px" } },

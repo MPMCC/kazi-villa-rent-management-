@@ -229,6 +229,10 @@ interface AppStrings {
     val syncArrearsBtn: String
     val applyPriorArrearsBtn: (String) -> String
     val priorArrearsShortSubtitle: (String, Int) -> String
+    val vacantMonthNoBillingBanner: (String) -> String
+    val vacantMonthEditNote: (String) -> String
+    val vacantShortTag: String
+    val clearBillToZeroBtn: String
     val recordPaymentTitle: (String) -> String
     val balanceDueText: (String) -> String
     val amountReceivedLabel: String
@@ -551,6 +555,14 @@ object EnglishStrings : AppStrings {
     override val priorArrearsShortSubtitle: (String, Int) -> String = { amt, n ->
         "Prior arrears: $amt • $n overdue"
     }
+    override val vacantMonthNoBillingBanner: (String) -> String = { m ->
+        "This flat was vacant in $m. No rent or charges can be added for a vacant month."
+    }
+    override val vacantMonthEditNote: (String) -> String = { m ->
+        "Note: This flat is marked vacant or outside its lease dates for $m."
+    }
+    override val vacantShortTag = "Vacant — no billing"
+    override val clearBillToZeroBtn = "Clear to ৳0 (Vacant Month)"
     override val recordPaymentTitle: (String) -> String = { u -> "Record Payment • $u" }
     override val balanceDueText: (String) -> String = { b -> "Balance due: $b" }
     override val amountReceivedLabel = "Amount Received (৳)"
@@ -869,6 +881,14 @@ object BanglaStrings : AppStrings {
     override val priorArrearsShortSubtitle: (String, Int) -> String = { amt, n ->
         "আগের বকেয়া: $amt • $n টি মেয়াদোত্তীর্ণ"
     }
+    override val vacantMonthNoBillingBanner: (String) -> String = { m ->
+        "এই ফ্ল্যাটটি $m মাসে খালী অবস্থায় ছিল। খালী মাসে কোনো ভাড়া বা টাকা যোগ হবে না।"
+    }
+    override val vacantMonthEditNote: (String) -> String = { m ->
+        "নোট: এই ফ্ল্যাটটি $m মাসে খালী অবস্থায় আছে বা চুক্তির মেয়াদের বাইরে।"
+    }
+    override val vacantShortTag = "খালী — বিল হবে না"
+    override val clearBillToZeroBtn = "৳০ করে দিন (খালী মাস)"
     override val recordPaymentTitle: (String) -> String = { u -> "পেমেন্ট গ্রহণ • $u" }
     override val balanceDueText: (String) -> String = { b -> "বকেয়া আছে: $b" }
     override val amountReceivedLabel = "প্রাপ্ত টাকা (৳)"

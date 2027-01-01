@@ -203,14 +203,16 @@ fun BillsScreen(
             }
 
             item {
-                val missingArrearsSummary = remember(bills, monthKey) {
+                val missingArrearsSummary = remember(bills, unitsMap, monthKey) {
                     val monthAll = bills.filter { it.billingMonth == monthKey }
                     val seen = mutableSetOf<String>()
                     var count = 0
                     var sumDelta = 0.0
                     for (bill in monthAll) {
                         if (bill.unitId.isBlank() || !seen.add(bill.unitId)) continue
-                        val expected = FormatUtils.calculatePreviousArrears(bills, bill.unitId, monthKey)
+                        val unitObj = unitsMap[bill.unitId]
+                        if (unitObj != null && !FormatUtils.isUnitOccupiedInMonth(unitObj, monthKey)) continue
+                        val expected = FormatUtils.calculatePreviousArrears(bills, bill.unitId, monthKey, unitObj)
                         if (expected > bill.previousArrears + 0.009) {
                             count++
                             sumDelta += (expected - bill.previousArrears)
@@ -279,13 +281,14 @@ fun BillsScreen(
             }
 
             if (monthBills.isEmpty()) {
+                val hasOccupiedInMonth = units.any { FormatUtils.isUnitOccupiedInMonth(it, monthKey) }
                 item {
                     EmptyStatePanel(
                         icon = Icons.Rounded.ReceiptLong,
                         title = s.noBillsMonthTitle(FormatUtils.monthShortLabel(monthKey)),
-                        message = if (units.any { it.occupied }) s.noBillsMonthDesc else s.noBillsNoUnitsDesc,
-                        actionLabel = if (units.any { it.occupied }) s.generateMonthlyBills else null,
-                        onAction = if (units.any { it.occupied }) onGenerateMonthlyBills else null,
+                        message = if (hasOccupiedInMonth) s.noBillsMonthDesc else s.noBillsNoUnitsDesc,
+                        actionLabel = if (hasOccupiedInMonth) s.generateMonthlyBills else null,
+                        onAction = if (hasOccupiedInMonth) onGenerateMonthlyBills else null,
                         actionTag = "bills_empty_generate_button",
                     )
                 }
@@ -556,7 +559,9 @@ fun BillsScreen(
         } else {
             BillFormSheet(
                 units = units,
-                preselectedUnit = units.firstOrNull { it.occupied } ?: units.first(),
+                preselectedUnit = units.firstOrNull { FormatUtils.isUnitOccupiedInMonth(it, monthKey) }
+                    ?: units.firstOrNull { it.occupied }
+                    ?: units.first(),
                 monthKey = monthKey,
                 existingBills = bills,
                 currencySymbol = currency,
@@ -651,23 +656,31 @@ fun BillFormSheet(
     var selectedUnit by remember(initialBill?.id) { mutableStateOf(initialUnit) }
     var unitMenuExpanded by remember { mutableStateOf(false) }
 
-    val initialAutoArrears = remember(initialBill?.id, selectedUnit.id, monthKey, existingBills) {
+    val isSelectedUnitOccupiedInMonth = remember(selectedUnit, monthKey) {
+        FormatUtils.isUnitOccupiedInMonth(selectedUnit, monthKey)
+    }
+
+    val initialAutoArrears = remember(initialBill?.id, selectedUnit.id, monthKey, existingBills, isSelectedUnitOccupiedInMonth) {
         if (isEdit) {
             initialBill?.previousArrears ?: 0.0
+        } else if (!isSelectedUnitOccupiedInMonth) {
+            0.0
         } else {
-            FormatUtils.calculatePreviousArrears(existingBills, selectedUnit.id, monthKey)
+            FormatUtils.calculatePreviousArrears(existingBills, selectedUnit.id, monthKey, selectedUnit)
         }
     }
 
     var baseRent by remember(initialBill?.id) {
         mutableStateOf(
             if (initialBill != null) FormatUtils.formatEditableAmount(initialBill.baseRent)
+            else if (!isSelectedUnitOccupiedInMonth) ""
             else FormatUtils.formatEditableAmount(selectedUnit.monthlyRent)
         )
     }
     var serviceCharge by remember(initialBill?.id) {
         mutableStateOf(
             if (initialBill != null) FormatUtils.formatEditableAmount(initialBill.serviceCharge)
+            else if (!isSelectedUnitOccupiedInMonth) ""
             else FormatUtils.formatEditableAmount(selectedUnit.serviceCharge)
         )
     }
@@ -680,7 +693,7 @@ fun BillFormSheet(
     var previousArrears by remember(initialBill?.id) {
         mutableStateOf(FormatUtils.formatEditableAmount(initialAutoArrears))
     }
-    var autoDetectedArrears by remember(initialBill?.id) { mutableStateOf(if (isEdit) 0.0 else initialAutoArrears) }
+    var autoDetectedArrears by remember(initialBill?.id) { mutableStateOf(if (isEdit || !isSelectedUnitOccupiedInMonth) 0.0 else initialAutoArrears) }
     var discount by remember(initialBill?.id) {
         mutableStateOf(initialBill?.let { FormatUtils.formatEditableAmount(it.discount) }.orEmpty())
     }
@@ -709,12 +722,36 @@ fun BillFormSheet(
                 style = MaterialTheme.typography.headlineMedium,
             )
 
+            if (!isSelectedUnitOccupiedInMonth) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (isEdit) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.errorContainer,
+                    border = BorderStroke(
+                        1.dp,
+                        if (isEdit) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error,
+                    ),
+                    modifier = Modifier.fillMaxWidth().testTag("vacant_month_bill_warning"),
+                ) {
+                    Text(
+                        text = if (isEdit) {
+                            s.vacantMonthEditNote(FormatUtils.monthLabel(monthKey))
+                        } else {
+                            s.vacantMonthNoBillingBanner(FormatUtils.monthLabel(monthKey))
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (isEdit) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onErrorContainer,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    )
+                }
+            }
+
             ExposedDropdownMenuBox(
                 expanded = !isEdit && unitMenuExpanded,
                 onExpandedChange = { if (!isEdit) unitMenuExpanded = it },
             ) {
                 OutlinedTextField(
-                    value = "${selectedUnit.unitNumber} • ${selectedUnit.tenantName.ifBlank { s.statusVacant }}",
+                    value = "${selectedUnit.unitNumber} • ${if (isSelectedUnitOccupiedInMonth) selectedUnit.tenantName.ifBlank { s.statusVacant } else s.vacantShortTag}",
                     onValueChange = {},
                     readOnly = true,
                     enabled = !isEdit,
@@ -730,15 +767,27 @@ fun BillFormSheet(
                         onDismissRequest = { unitMenuExpanded = false },
                     ) {
                         units.forEach { u ->
+                            val occInMonth = FormatUtils.isUnitOccupiedInMonth(u, monthKey)
                             DropdownMenuItem(
-                                text = { Text("${u.unitNumber} • ${u.tenantName.ifBlank { s.statusVacant }}") },
+                                text = {
+                                    Text("${u.unitNumber} • ${if (occInMonth) u.tenantName.ifBlank { s.statusOccupied } else s.vacantShortTag}")
+                                },
                                 onClick = {
                                     selectedUnit = u
-                                    baseRent = FormatUtils.formatEditableAmount(u.monthlyRent)
-                                    serviceCharge = FormatUtils.formatEditableAmount(u.serviceCharge)
-                                    val carried = FormatUtils.calculatePreviousArrears(existingBills, u.id, monthKey)
-                                    autoDetectedArrears = carried
-                                    previousArrears = FormatUtils.formatEditableAmount(carried)
+                                    if (occInMonth) {
+                                        baseRent = FormatUtils.formatEditableAmount(u.monthlyRent)
+                                        serviceCharge = FormatUtils.formatEditableAmount(u.serviceCharge)
+                                        val carried = FormatUtils.calculatePreviousArrears(existingBills, u.id, monthKey, u)
+                                        autoDetectedArrears = carried
+                                        previousArrears = FormatUtils.formatEditableAmount(carried)
+                                    } else {
+                                        baseRent = ""
+                                        serviceCharge = ""
+                                        utilityCharge = ""
+                                        otherCharges = ""
+                                        autoDetectedArrears = 0.0
+                                        previousArrears = ""
+                                    }
                                     val nextDay = if (u.dueDay in 1L..28L && u.dueDay != 5L) u.dueDay.toInt() else FormatUtils.DEFAULT_DUE_DAY_NEXT_MONTH
                                     dueDate = FormatUtils.nextMonthDueDate(monthKey, nextDay)
                                     unitMenuExpanded = false
@@ -806,11 +855,12 @@ fun BillFormSheet(
                     modifier = Modifier.weight(1f).testTag("bill_discount_input"),
                 )
             }
-            val detectedPriorForCurrent = remember(selectedUnit.id, monthKey, existingBills) {
-                FormatUtils.calculatePreviousArrears(existingBills, selectedUnit.id, monthKey)
+            val detectedPriorForCurrent = remember(selectedUnit.id, monthKey, existingBills, isSelectedUnitOccupiedInMonth) {
+                if (!isSelectedUnitOccupiedInMonth) 0.0
+                else FormatUtils.calculatePreviousArrears(existingBills, selectedUnit.id, monthKey, selectedUnit)
             }
             val typedArrearsVal = (previousArrears.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)
-            if (detectedPriorForCurrent > typedArrearsVal + 0.009) {
+            if (isSelectedUnitOccupiedInMonth && detectedPriorForCurrent > typedArrearsVal + 0.009) {
                 OutlinedButton(
                     onClick = { previousArrears = FormatUtils.formatEditableAmount(detectedPriorForCurrent) },
                     shape = RoundedCornerShape(10.dp),
@@ -866,15 +916,37 @@ fun BillFormSheet(
                 }
             }
 
+            if (isEdit && !isSelectedUnitOccupiedInMonth && total > 0.0) {
+                OutlinedButton(
+                    onClick = {
+                        baseRent = ""
+                        serviceCharge = ""
+                        utilityCharge = ""
+                        otherCharges = ""
+                        previousArrears = ""
+                        discount = ""
+                    },
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("clear_vacant_bill_zero_button"),
+                ) {
+                    Text(s.clearBillToZeroBtn)
+                }
+            }
+
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = onDismiss) { Text(s.cancel) }
                 Spacer(Modifier.width(8.dp))
                 Button(
+                    enabled = isEdit || isSelectedUnitOccupiedInMonth,
                     onClick = {
                         val effectiveDueDate = dueDate.trim().ifBlank { FormatUtils.nextMonthDueDate(monthKey, defaultNextDueDay) }
                         if (isEdit && initialBill != null) {
                             val updatedStatus = when {
-                                total > 0.0 && existingPaid >= total -> BillStatus.PAID.name
+                                total <= 0.0 -> BillStatus.PAID.name
+                                existingPaid >= total -> BillStatus.PAID.name
                                 existingPaid > 0.0 -> BillStatus.PARTIAL.name
                                 initialBill.statusEnum == BillStatus.OVERDUE -> BillStatus.OVERDUE.name
                                 else -> BillStatus.PENDING.name
@@ -893,7 +965,7 @@ fun BillFormSheet(
                                     notes = notes.trim(),
                                 )
                             )
-                        } else {
+                        } else if (isSelectedUnitOccupiedInMonth) {
                             onSave(
                                 RentBill(
                                     unitId = selectedUnit.id,

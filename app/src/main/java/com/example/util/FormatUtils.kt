@@ -238,8 +238,34 @@ object FormatUtils {
         }
     }
 
+    private val MONTH_PREFIX_REGEX = Regex("^\\d{4}-\\d{2}")
+
+    /**
+     * Returns true if [unit] was occupied during [monthKey] ("YYYY-MM").
+     * A unit is considered vacant for [monthKey] if its status is VACANT, if its `leaseStart`
+     * falls in a later month, or if its `leaseEnd` fell in an earlier month.
+     */
+    fun isUnitOccupiedInMonth(unit: com.example.data.RentalUnit, monthKey: String): Boolean {
+        if (!unit.occupied) return false
+        if (!MONTH_PREFIX_REGEX.containsMatchIn(monthKey)) return true
+        val targetMonth = monthKey.take(7)
+        val start = unit.leaseStart.trim()
+        if (MONTH_PREFIX_REGEX.containsMatchIn(start) && start.take(7) > targetMonth) {
+            return false
+        }
+        val end = unit.leaseEnd.trim()
+        if (MONTH_PREFIX_REGEX.containsMatchIn(end) && end.take(7) < targetMonth) {
+            return false
+        }
+        return true
+    }
+
     /**
      * Computes unpaid arrears from bills prior to [targetMonthKey] for [unitId].
+     * When [unit] is provided:
+     * - Returns 0.0 if [unit] was vacant during [targetMonthKey].
+     * - Ignores prior bills earlier than the current tenant's `leaseStart` month so a previous tenant's
+     *   balance before a vacancy does not roll onto a new lease.
      * Walks backwards chronologically and stops once a prior bill with `previousArrears > 0`
      * is encountered, because that bill already rolled older unpaid balances into its total.
      */
@@ -247,10 +273,19 @@ object FormatUtils {
         bills: List<com.example.data.RentBill>,
         unitId: String,
         targetMonthKey: String,
+        unit: com.example.data.RentalUnit? = null,
     ): Double {
         if (unitId.isBlank() || targetMonthKey.isBlank()) return 0.0
+        if (unit != null && !isUnitOccupiedInMonth(unit, targetMonthKey)) return 0.0
+        val leaseStartMonth = unit?.takeIf { it.occupied }?.leaseStart?.trim()
+            ?.takeIf { MONTH_PREFIX_REGEX.containsMatchIn(it) }
+            ?.take(7)
         val priorBills = bills
-            .filter { it.unitId == unitId && it.billingMonth < targetMonthKey }
+            .filter { bill ->
+                bill.unitId == unitId &&
+                    bill.billingMonth < targetMonthKey &&
+                    (leaseStartMonth == null || bill.billingMonth >= leaseStartMonth)
+            }
             .sortedWith(
                 compareByDescending<com.example.data.RentBill> { it.billingMonth }
                     .thenByDescending { it.createdAt?.seconds ?: 0L }

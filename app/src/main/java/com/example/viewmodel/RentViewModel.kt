@@ -232,16 +232,19 @@ class RentViewModel(
         val vacant = units.size - occupied
 
         val monthBills = bills.filter { it.billingMonth == month }
+        val occupiedUnitsInMonth = units.filter { FormatUtils.isUnitOccupiedInMonth(it, month) }
         val expectedRent = if (monthBills.isNotEmpty()) {
             monthBills.sumOf { it.totalAmount }
         } else {
-            units.filter { it.occupied }.sumOf { it.monthlyRent + it.serviceCharge }
+            occupiedUnitsInMonth.sumOf { it.monthlyRent + it.serviceCharge }
         }
         val collectedRent = monthBills.sumOf { it.paidAmount }
         val pendingRent = monthBills.sumOf { it.balanceDue }
-        val allUnitIds = (units.map { it.id } + bills.map { it.unitId }).filter { it.isNotBlank() }.toSet()
+        val unitsMap = units.associateBy { it.id }
+        val allUnitIds = occupiedUnitsInMonth.map { it.id }.filter { it.isNotBlank() }.toSet()
         val previousArrearsPending = allUnitIds.sumOf { uid ->
-            val expectedPrior = FormatUtils.calculatePreviousArrears(bills, uid, month)
+            val unitObj = unitsMap[uid]
+            val expectedPrior = FormatUtils.calculatePreviousArrears(bills, uid, month, unitObj)
             val alreadyCarried = monthBills.filter { it.unitId == uid }.sumOf { it.previousArrears }
             (expectedPrior - alreadyCarried).coerceAtLeast(0.0)
         }
@@ -406,6 +409,14 @@ class RentViewModel(
     }
 
     fun saveBill(bill: RentBill, onSuccess: (String) -> Unit = {}) {
+        val unitsList = (unitsState.value as? UiState.Success)?.data.orEmpty()
+        val targetUnit = unitsList.firstOrNull { it.id == bill.unitId }
+        if (bill.id.isBlank() && targetUnit != null && !FormatUtils.isUnitOccupiedInMonth(targetUnit, bill.billingMonth) && bill.totalAmount > 0.0) {
+            _messages.tryEmit(
+                "খালী থাকা মাসে (${FormatUtils.monthLabel(bill.billingMonth)}) কোনো টাকা বা বিল যোগ করা যাবে না। / Cannot add rent for a vacant month."
+            )
+            return
+        }
         viewModelScope.launch {
             _isBusy.value = true
             val result = repository.saveBill(_activeWorkspaceId.value, bill)
@@ -427,9 +438,9 @@ class RentViewModel(
             )
             return
         }
-        val occupied = units.filter { it.occupied }
+        val occupied = units.filter { FormatUtils.isUnitOccupiedInMonth(it, monthKey) }
         if (occupied.isEmpty()) {
-            _messages.tryEmit("No occupied units found to bill.")
+            _messages.tryEmit("এই মাসে কোনো ভাড়া থাকা ফ্ল্যাট নেই (খালী ফ্ল্যাটে কোনো বিল যোগ হয়নি)। / No occupied units in ${FormatUtils.monthLabel(monthKey)} to bill.")
             return
         }
         val alreadyBilledIds = existingBills.filter { it.billingMonth == monthKey }.map { it.unitId }.toSet()
@@ -444,7 +455,7 @@ class RentViewModel(
             var created = 0
             var withArrears = 0
             for (unit in toBill) {
-                val prevArrears = FormatUtils.calculatePreviousArrears(existingBills, unit.id, monthKey)
+                val prevArrears = FormatUtils.calculatePreviousArrears(existingBills, unit.id, monthKey, unit)
                 if (prevArrears > 0.0) withArrears++
                 val total = unit.monthlyRent + unit.serviceCharge + prevArrears
                 val dueDayNext = if (unit.dueDay in 1L..28L && unit.dueDay != 5L) {
@@ -485,12 +496,15 @@ class RentViewModel(
     }
 
     fun syncPreviousArrearsForMonth(monthKey: String, bills: List<RentBill>) {
+        val unitsMap = (unitsState.value as? UiState.Success)?.data.orEmpty().associateBy { it.id }
         val monthBills = bills.filter { it.billingMonth == monthKey }
         val seenUnits = mutableSetOf<String>()
         val targets = mutableListOf<Pair<RentBill, Double>>()
         for (bill in monthBills) {
             if (bill.unitId.isBlank() || !seenUnits.add(bill.unitId)) continue
-            val expected = FormatUtils.calculatePreviousArrears(bills, bill.unitId, monthKey)
+            val unitObj = unitsMap[bill.unitId]
+            if (unitObj != null && !FormatUtils.isUnitOccupiedInMonth(unitObj, monthKey)) continue
+            val expected = FormatUtils.calculatePreviousArrears(bills, bill.unitId, monthKey, unitObj)
             if (expected > bill.previousArrears + 0.009) {
                 targets.add(bill to expected)
             }

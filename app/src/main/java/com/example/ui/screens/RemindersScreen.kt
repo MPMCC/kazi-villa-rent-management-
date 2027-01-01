@@ -133,7 +133,9 @@ fun RemindersScreen(
 
     val unitsMap = remember(units) { units.associateBy { it.id } }
     val pendingQueue = remember(units, bills, monthKey) {
-        val monthBills = bills.filter { it.billingMonth == monthKey && it.statusEnum != BillStatus.PAID }
+        val monthBills = bills.filter {
+            it.billingMonth == monthKey && it.statusEnum != BillStatus.PAID && it.balanceDue > 0.0
+        }
         if (monthBills.isNotEmpty()) {
             monthBills.map { b ->
                 QueueItem(
@@ -148,7 +150,7 @@ fun RemindersScreen(
                 )
             }
         } else {
-            units.filter { it.occupied }.map { u ->
+            units.filter { FormatUtils.isUnitOccupiedInMonth(it, monthKey) }.map { u ->
                 QueueItem(
                     unitId = u.id,
                     unitNumber = u.unitNumber,
