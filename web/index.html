@@ -1416,8 +1416,9 @@
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     }
 
-    function fmtMoney(val, exact = false) {
-      const sym = state.profile.currencySymbol || "৳";
+    function fmtMoney(val, exact = false, symOverride = null) {
+      const mp = resolveProfileForMonthWeb(state.profile, state.month);
+      const sym = symOverride || mp.currencySymbol || "৳";
       const n = Number(val) || 0;
       const abs = Math.abs(n).toLocaleString("en-US", {
         minimumFractionDigits: exact || n % 1 !== 0 ? 2 : 0,
@@ -1437,11 +1438,12 @@
     }
 
     function renderTpl(tpl, tenantName, unitNumber, monthKey, amount, dueDate) {
+      const mp = resolveProfileForMonthWeb(state.profile, monthKey || state.month);
       const fallback = "Hello {tenantName}, rent for {unitNumber} ({propertyName}) for {month} is {amount}, due {dueDate}.";
       return (tpl || fallback)
         .replaceAll("{tenantName}", tenantName || "Tenant")
         .replaceAll("{unitNumber}", unitNumber || "")
-        .replaceAll("{propertyName}", state.profile.propertyName || "Kazi Villa")
+        .replaceAll("{propertyName}", mp.propertyName || "Kazi Villa")
         .replaceAll("{month}", monthLabel(monthKey))
         .replaceAll("{amount}", amount)
         .replaceAll("{dueDate}", dueDate || "");
@@ -1924,15 +1926,16 @@
     function computeSummary() {
       const m = state.month;
       const today = todayIso();
-      const occupiedUnitsInMonth = state.units.filter(u => isUnitOccupiedInMonthWeb(u, m));
-      const occupied = state.units.filter(u => u.status === "OCCUPIED").length;
+      const monthUnits = state.units.map(u => resolveUnitForMonthWeb(u, m));
+      const occupiedUnitsInMonth = monthUnits.filter(u => isUnitOccupiedInMonthWeb(u, m));
+      const occupied = occupiedUnitsInMonth.length;
       const monthBills = state.bills.filter(b => b.billingMonth === m);
       const expected = monthBills.length
         ? monthBills.reduce((s, b) => s + (Number(b.totalAmount) || 0), 0)
         : occupiedUnitsInMonth.reduce((s, u) => s + (Number(u.monthlyRent) || 0) + (Number(u.serviceCharge) || 0), 0);
       const collected = monthBills.reduce((s, b) => s + (Number(b.paidAmount) || 0), 0);
       const pending = monthBills.reduce((s, b) => s + Math.max(0, (Number(b.totalAmount) || 0) - (Number(b.paidAmount) || 0)), 0);
-      const unitMap = new Map(state.units.map(u => [u.id, u]));
+      const unitMap = new Map(monthUnits.map(u => [u.id, u]));
       const unitIdsForArrears = new Set(occupiedUnitsInMonth.map(u => u.id).filter(Boolean));
       let priorArrearsPending = 0;
       unitIdsForArrears.forEach(uid => {
@@ -2176,34 +2179,252 @@
       return /^\d{4}-\d{2}$/.test(String(s || "").trim());
     }
 
+    const BASELINE_MONTH_KEY = "0000-00";
+    const MAX_HISTORY_JSON_CHARS = 23500;
+
+    function normalizeMonthKeyOrDefault(mk) {
+      const clean = String(mk || "").trim().slice(0, 7);
+      if (isMonthKey(clean)) return clean;
+      return isMonthKey(state.month) ? state.month : defaultBillingMonth();
+    }
+
+    function parseNestedHistoryWeb(raw) {
+      const txt = String(raw || "").trim();
+      if (!txt || !txt.startsWith("{")) return {};
+      try {
+        const obj = JSON.parse(txt);
+        if (!obj || typeof obj !== "object" || Array.isArray(obj)) return {};
+        const out = {};
+        for (const [mk, fields] of Object.entries(obj)) {
+          if ((mk === BASELINE_MONTH_KEY || isMonthKey(mk)) && fields && typeof fields === "object" && !Array.isArray(fields)) {
+            out[mk] = fields;
+          }
+        }
+        return out;
+      } catch (_) {
+        return {};
+      }
+    }
+
+    function encodeNestedHistoryWeb(entries) {
+      const keys = Object.keys(entries || {}).sort();
+      if (keys.length === 0) return "";
+      const ordered = {};
+      for (const k of keys) ordered[k] = entries[k];
+      let encoded = JSON.stringify(ordered);
+      while (encoded.length > MAX_HISTORY_JSON_CHARS && Object.keys(ordered).length > 1) {
+        const kList = Object.keys(ordered).sort();
+        const dropKey = kList.find(k => k !== BASELINE_MONTH_KEY) || kList[0];
+        delete ordered[dropKey];
+        encoded = JSON.stringify(ordered);
+      }
+      return encoded.length <= MAX_HISTORY_JSON_CHARS ? encoded : "";
+    }
+
+    function unitSnapshotFromObj(u) {
+      const raw = u || {};
+      return {
+        buildingName: String(raw.buildingName || "").trim().slice(0, 100),
+        monthlyRent: Math.min(100000000, Math.max(0, Number(raw.monthlyRent) || 0)),
+        serviceCharge: Math.min(100000000, Math.max(0, Number(raw.serviceCharge) || 0)),
+        securityDeposit: Math.min(100000000, Math.max(0, Number(raw.securityDeposit) || 0)),
+        dueDay: Math.min(28, Math.max(1, Math.round(Number(raw.dueDay) || 10))),
+        status: raw.status === "OCCUPIED" ? "OCCUPIED" : "VACANT",
+        tenantName: String(raw.tenantName || "").trim().slice(0, 100),
+        tenantPhone: String(raw.tenantPhone || "").trim().slice(0, 40),
+        tenantEmail: String(raw.tenantEmail || "").trim().slice(0, 120),
+        leaseStart: String(raw.leaseStart || "").trim().slice(0, 20),
+        leaseEnd: String(raw.leaseEnd || "").trim().slice(0, 20)
+      };
+    }
+
+    function unitSnapshotWithFallback(fields, fallbackUnit) {
+      const fb = fallbackUnit || {};
+      const f = fields || {};
+      const numOr = (v, def) => {
+        const n = Number(v);
+        return Number.isFinite(n) ? n : def;
+      };
+      return {
+        buildingName: f.buildingName != null ? String(f.buildingName) : String(fb.buildingName || ""),
+        monthlyRent: Math.min(100000000, Math.max(0, numOr(f.monthlyRent, Number(fb.monthlyRent) || 0))),
+        serviceCharge: Math.min(100000000, Math.max(0, numOr(f.serviceCharge, Number(fb.serviceCharge) || 0))),
+        securityDeposit: Math.min(100000000, Math.max(0, numOr(f.securityDeposit, Number(fb.securityDeposit) || 0))),
+        dueDay: Math.min(28, Math.max(1, Math.round(numOr(f.dueDay, Number(fb.dueDay) || 10)))),
+        status: f.status === "OCCUPIED" ? "OCCUPIED" : (f.status === "VACANT" ? "VACANT" : (fb.status === "OCCUPIED" ? "OCCUPIED" : "VACANT")),
+        tenantName: f.tenantName != null ? String(f.tenantName) : String(fb.tenantName || ""),
+        tenantPhone: f.tenantPhone != null ? String(f.tenantPhone) : String(fb.tenantPhone || ""),
+        tenantEmail: f.tenantEmail != null ? String(f.tenantEmail) : String(fb.tenantEmail || ""),
+        leaseStart: f.leaseStart != null ? String(f.leaseStart) : String(fb.leaseStart || ""),
+        leaseEnd: f.leaseEnd != null ? String(f.leaseEnd) : String(fb.leaseEnd || "")
+      };
+    }
+
+    function resolveUnitForMonthWeb(unit, monthKey) {
+      if (!unit) return unit;
+      if (!unit.monthlyHistory || !/^\d{4}-\d{2}/.test(String(monthKey || "").trim())) return unit;
+      const target = String(monthKey).trim().slice(0, 7);
+      const history = parseNestedHistoryWeb(unit.monthlyHistory);
+      const eligible = Object.keys(history).filter(k => k <= target).sort();
+      if (eligible.length === 0) return unit;
+      const bestKey = eligible[eligible.length - 1];
+      const snap = unitSnapshotWithFallback(history[bestKey], unit);
+      return { ...unit, ...snap };
+    }
+
+    function applyUnitUpdateForMonthWeb(beforeUnit, editedPayload, effectiveMonth) {
+      const effMonth = normalizeMonthKeyOrDefault(effectiveMonth);
+      const baseForHistory = beforeUnit || editedPayload;
+      const history = {};
+      const parsed = parseNestedHistoryWeb(baseForHistory?.monthlyHistory);
+      for (const [k, v] of Object.entries(parsed)) {
+        history[k] = unitSnapshotWithFallback(v, baseForHistory);
+      }
+      if (beforeUnit && !Object.keys(history).some(k => k < effMonth)) {
+        history[BASELINE_MONTH_KEY] = unitSnapshotFromObj(beforeUnit);
+      }
+      history[effMonth] = unitSnapshotFromObj(editedPayload);
+      const latestKey = Object.keys(history).sort().pop();
+      const latest = history[latestKey] || unitSnapshotFromObj(editedPayload);
+      const encoded = encodeNestedHistoryWeb(history);
+      return { ...editedPayload, ...latest, monthlyHistory: encoded };
+    }
+
+    function profileSnapshotFromObj(p) {
+      const raw = p || {};
+      return {
+        propertyName: String(raw.propertyName || "").trim().slice(0, 100) || "Kazi Villa",
+        landlordName: String(raw.landlordName || "").trim().slice(0, 100),
+        landlordPhone: String(raw.landlordPhone || "").trim().slice(0, 40),
+        landlordEmail: String(raw.landlordEmail || "").trim().slice(0, 120),
+        propertyAddress: String(raw.propertyAddress || "").trim().slice(0, 250),
+        paymentInstructions: String(raw.paymentInstructions || "").trim().slice(0, 400)
+      };
+    }
+
+    function profileSnapshotWithFallback(fields, fallbackProfile) {
+      const fb = fallbackProfile || {};
+      const f = fields || {};
+      return {
+        propertyName: (f.propertyName != null ? String(f.propertyName) : String(fb.propertyName || "")).trim() || "Kazi Villa",
+        landlordName: f.landlordName != null ? String(f.landlordName) : String(fb.landlordName || ""),
+        landlordPhone: f.landlordPhone != null ? String(f.landlordPhone) : String(fb.landlordPhone || ""),
+        landlordEmail: f.landlordEmail != null ? String(f.landlordEmail) : String(fb.landlordEmail || ""),
+        propertyAddress: f.propertyAddress != null ? String(f.propertyAddress) : String(fb.propertyAddress || ""),
+        paymentInstructions: f.paymentInstructions != null ? String(f.paymentInstructions) : String(fb.paymentInstructions || "")
+      };
+    }
+
+    function resolveProfileForMonthWeb(profile, monthKey) {
+      if (!profile) return {};
+      if (!profile.monthlyHistory || !/^\d{4}-\d{2}/.test(String(monthKey || "").trim())) return profile;
+      const target = String(monthKey).trim().slice(0, 7);
+      const history = parseNestedHistoryWeb(profile.monthlyHistory);
+      const eligible = Object.keys(history).filter(k => k <= target).sort();
+      if (eligible.length === 0) return profile;
+      const bestKey = eligible[eligible.length - 1];
+      const snap = profileSnapshotWithFallback(history[bestKey], profile);
+      return { ...profile, ...snap };
+    }
+
+    function applyProfileUpdateForMonthWeb(beforeProfile, editedPayload, effectiveMonth) {
+      const effMonth = normalizeMonthKeyOrDefault(effectiveMonth);
+      const baseForHistory = beforeProfile || editedPayload;
+      const history = {};
+      const parsed = parseNestedHistoryWeb(baseForHistory?.monthlyHistory);
+      for (const [k, v] of Object.entries(parsed)) {
+        history[k] = profileSnapshotWithFallback(v, baseForHistory);
+      }
+      if (beforeProfile && !Object.keys(history).some(k => k < effMonth)) {
+        history[BASELINE_MONTH_KEY] = profileSnapshotFromObj(beforeProfile);
+      }
+      history[effMonth] = profileSnapshotFromObj(editedPayload);
+      const latestKey = Object.keys(history).sort().pop();
+      const latest = history[latestKey] || profileSnapshotFromObj(editedPayload);
+      const encoded = encodeNestedHistoryWeb(history);
+      return { ...editedPayload, ...latest, monthlyHistory: encoded };
+    }
+
+    function renderEffectiveMonthCard(d, hintText) {
+      const eff = normalizeMonthKeyOrDefault(d.effectiveMonth);
+      const refMonth = normalizeMonthKeyOrDefault(state.month);
+      const nextRef = shiftMonth(refMonth, 1);
+      return el("div", {
+        style: {
+          background: "#EEF7F4",
+          border: "1px solid #B7DDD0",
+          borderRadius: "12px",
+          padding: "12px 14px",
+          marginBottom: "14px"
+        }
+      },
+        el("div", { style: { fontWeight: 700, fontSize: "13px", color: "var(--emerald-deep)", marginBottom: "8px" } },
+          state.lang === "bn" ? "কোন মাস থেকে কার্যকর হবে?" : "Effective From Month"
+        ),
+        el("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "8px", marginBottom: "8px" } },
+          el("div", { style: { display: "flex", gap: "6px", flexWrap: "wrap" } },
+            el("button", {
+              type: "button",
+              class: `chip ${eff === refMonth ? "active" : ""}`,
+              onClick: () => { d.effectiveMonth = refMonth; render(); }
+            }, state.lang === "bn" ? "এই মাস" : "This month"),
+            el("button", {
+              type: "button",
+              class: `chip ${eff === nextRef ? "active" : ""}`,
+              onClick: () => { d.effectiveMonth = nextRef; render(); }
+            }, state.lang === "bn" ? "পরের মাস" : "Next month")
+          ),
+          el("div", { style: { display: "flex", alignItems: "center", gap: "6px" } },
+            el("button", {
+              type: "button",
+              class: "btn btn-outline btn-sm",
+              onClick: () => { d.effectiveMonth = shiftMonth(eff, -1); render(); }
+            }, "‹"),
+            el("strong", { style: { fontSize: "13px", minWidth: "120px", textAlign: "center" } }, monthLabel(eff)),
+            el("button", {
+              type: "button",
+              class: "btn btn-outline btn-sm",
+              onClick: () => { d.effectiveMonth = shiftMonth(eff, 1); render(); }
+            }, "›")
+          )
+        ),
+        el("div", { class: "kpi-sub", style: { color: "#134E4A" } }, hintText)
+      );
+    }
+
     // --- UNITS CRUD ---
     function openUnitForm(existing = null) {
       state.formError = "";
-      state.modalUnitForm = existing ? {
-        id: existing.id,
-        unitNumber: existing.unitNumber || "",
-        buildingName: existing.buildingName || state.profile.propertyName || "Kazi Villa",
-        floor: existing.floor || "",
-        unitType: existing.unitType || "",
-        monthlyRent: String(existing.monthlyRent ?? 0),
-        serviceCharge: String(existing.serviceCharge ?? 0),
-        securityDeposit: String(existing.securityDeposit ?? 0),
-        dueDay: String(effectiveDueDay(existing.dueDay)),
-        status: existing.status === "OCCUPIED" ? "OCCUPIED" : "VACANT",
-        tenantName: existing.tenantName || "",
-        tenantPhone: existing.tenantPhone || "",
-        tenantEmail: existing.tenantEmail || "",
-        leaseStart: existing.leaseStart || "",
-        leaseEnd: existing.leaseEnd || "",
-        emergencyContact: existing.emergencyContact || "",
-        notes: existing.notes || "",
-        toLetEnabled: Boolean(existing.toLetEnabled),
-        availableFrom: existing.availableFrom || "",
-        publicNote: existing.publicNote || ""
+      const refMonth = state.month;
+      const monthProfile = resolveProfileForMonthWeb(state.profile, refMonth);
+      const resolved = existing ? resolveUnitForMonthWeb(existing, refMonth) : null;
+      state.modalUnitForm = resolved ? {
+        id: resolved.id,
+        effectiveMonth: refMonth,
+        unitNumber: resolved.unitNumber || "",
+        buildingName: resolved.buildingName || monthProfile.propertyName || "Kazi Villa",
+        floor: resolved.floor || "",
+        unitType: resolved.unitType || "",
+        monthlyRent: String(resolved.monthlyRent ?? 0),
+        serviceCharge: String(resolved.serviceCharge ?? 0),
+        securityDeposit: String(resolved.securityDeposit ?? 0),
+        dueDay: String(effectiveDueDay(resolved.dueDay)),
+        status: resolved.status === "OCCUPIED" ? "OCCUPIED" : "VACANT",
+        tenantName: resolved.tenantName || "",
+        tenantPhone: resolved.tenantPhone || "",
+        tenantEmail: resolved.tenantEmail || "",
+        leaseStart: resolved.leaseStart || "",
+        leaseEnd: resolved.leaseEnd || "",
+        emergencyContact: resolved.emergencyContact || "",
+        notes: resolved.notes || "",
+        toLetEnabled: Boolean(resolved.toLetEnabled),
+        availableFrom: resolved.availableFrom || "",
+        publicNote: resolved.publicNote || ""
       } : {
         id: "",
+        effectiveMonth: refMonth,
         unitNumber: "",
-        buildingName: state.profile.propertyName || "Kazi Villa",
+        buildingName: monthProfile.propertyName || "Kazi Villa",
         floor: "",
         unitType: "Family Flat",
         monthlyRent: "",
@@ -2231,7 +2452,8 @@
       if (!d || !wsId) return;
       const unitNumber = String(d.unitNumber || "").trim().slice(0, 40);
       if (!unitNumber) { state.formError = t("unitReqErr"); render(); return; }
-      const payload = {
+      const effMonth = normalizeMonthKeyOrDefault(d.effectiveMonth);
+      const rawPayload = {
         unitNumber,
         buildingName: String(d.buildingName || "").trim().slice(0, 100),
         floor: String(d.floor || "").trim().slice(0, 30),
@@ -2256,6 +2478,8 @@
       state.formBusy = true; state.formError = ""; render();
       try {
         const before = d.id ? state.units.find(u => u.id === d.id) : null;
+        const merged = applyUnitUpdateForMonthWeb(before, rawPayload, effMonth);
+        const payload = { ...merged, updatedAt: serverTimestamp() };
         let docId = d.id;
         if (docId) {
           await updateDoc(doc(db, "users", wsId, "units", docId), payload);
@@ -2264,7 +2488,62 @@
           docId = ref.id;
           await setDoc(ref, { ...payload, userId: wsId, createdAt: serverTimestamp() });
         }
-        const diff = computeDiff(before, payload, [
+        // Sync ONLY existing bill(s) for effMonth so updating rent/status reflects immediately without altering earlier months.
+        if (before && docId) {
+          try {
+            const unitForEff = resolveUnitForMonthWeb(merged, effMonth);
+            const occInEff = isUnitOccupiedInMonthWeb(unitForEff, effMonth);
+            const effBillsSnap = await getDocs(
+              query(
+                collection(db, "users", wsId, "bills"),
+                where("unitId", "==", docId),
+                where("billingMonth", "==", effMonth)
+              )
+            );
+            for (const billDoc of effBillsSnap.docs) {
+              const b = billDoc.data() || {};
+              if (occInEff) {
+                const newBase = Math.min(100000000, Math.max(0, Number(unitForEff.monthlyRent) || 0));
+                const newSvc = Math.min(100000000, Math.max(0, Number(unitForEff.serviceCharge) || 0));
+                const newTotal = Math.max(
+                  0,
+                  newBase + (Number(b.utilityCharge) || 0) + newSvc + (Number(b.otherCharges) || 0) + (Number(b.previousArrears) || 0) - (Number(b.discount) || 0)
+                );
+                const newPaid = Math.min(newTotal, Math.max(0, Number(b.paidAmount) || 0));
+                let newStatus = "PENDING";
+                if (newTotal <= 0 || newPaid >= newTotal) newStatus = "PAID";
+                else if (newPaid > 0) newStatus = "PARTIAL";
+                else if (b.status === "OVERDUE") newStatus = "OVERDUE";
+                const newTenant = String(unitForEff.tenantName || b.tenantName || "Tenant").trim().slice(0, 100) || "Tenant";
+                const newPhone = String(unitForEff.tenantPhone || b.tenantPhone || "").trim().slice(0, 40);
+                await updateDoc(billDoc.ref, {
+                  unitNumber,
+                  tenantName: newTenant,
+                  tenantPhone: newPhone,
+                  baseRent: newBase,
+                  serviceCharge: newSvc,
+                  totalAmount: newTotal,
+                  paidAmount: newPaid,
+                  status: newStatus,
+                  updatedAt: serverTimestamp()
+                });
+              } else if ((Number(b.paidAmount) || 0) <= 0) {
+                await updateDoc(billDoc.ref, {
+                  unitNumber,
+                  baseRent: 0,
+                  serviceCharge: 0,
+                  utilityCharge: 0,
+                  otherCharges: 0,
+                  previousArrears: 0,
+                  totalAmount: 0,
+                  status: "PAID",
+                  updatedAt: serverTimestamp()
+                });
+              }
+            }
+          } catch (_) {}
+        }
+        const diff = computeDiff(before, rawPayload, [
           ["unitNumber", "Unit"], ["monthlyRent", "Rent"], ["serviceCharge", "Service"],
           ["securityDeposit", "Deposit"], ["dueDay", "DueDay"], ["status", "Status"],
           ["tenantName", "Tenant"], ["tenantPhone", "Phone"], ["floor", "Floor"],
@@ -2274,12 +2553,12 @@
           action: before ? "UPDATE" : "CREATE",
           entityType: "UNIT",
           entityId: docId,
-          entityLabel: `${unitNumber}${payload.tenantName ? " • " + payload.tenantName : ""}`,
-          summary: before ? `Updated unit ${unitNumber}` : `Added unit ${unitNumber}`,
+          entityLabel: `${unitNumber}${rawPayload.tenantName ? " • " + rawPayload.tenantName : ""}`,
+          summary: before ? `Updated unit ${unitNumber} (${effMonth})` : `Added unit ${unitNumber} (${effMonth})`,
           changes: diff
         });
         state.modalUnitForm = null;
-        syncPublicListingWeb(wsId, docId, payload).catch(() => {});
+        syncPublicListingWeb(wsId, docId, merged).catch(() => {});
         showToast(t("savedToast"));
       } catch (err) {
         state.formError = err?.message || "Failed to save unit.";
@@ -2313,11 +2592,18 @@
 
     function renderUnitFormModal() {
       const d = state.modalUnitForm;
+      const effLbl = monthLabel(normalizeMonthKeyOrDefault(d.effectiveMonth));
       return el("div", { class: "modal-backdrop", style: { zIndex: 60 }, onClick: e => { if (e.target === e.currentTarget) { state.modalUnitForm = null; render(); } } },
         el("div", { class: "modal", style: { maxWidth: "680px" } },
           el("div", { class: "row-between", style: { marginBottom: "14px" } },
             el("h2", {}, d.id ? t("unitFormEdit") : t("unitFormNew")),
             el("button", { type: "button", class: "btn btn-outline btn-sm", onClick: () => { state.modalUnitForm = null; render(); } }, t("close"))
+          ),
+          renderEffectiveMonthCard(
+            d,
+            state.lang === "bn"
+              ? `${effLbl} ও পরবর্তী মাসগুলোতে নতুন ভাড়া, স্ট্যাটাস ও ভাড়াটিয়া হিসাব হবে — আগের মাস অপরিবর্তিত থাকবে।`
+              : `Applies rent, status, and tenant changes from ${effLbl} onward — earlier months remain untouched.`
           ),
           el("div", { class: "form-grid" },
             genFieldInput(d, t("unitNumberLbl"), "unitNumber"),
@@ -2383,19 +2669,22 @@
     }
 
     function isUnitOccupiedInMonthWeb(unit, monthKey) {
-      if (!unit || unit.status !== "OCCUPIED") return false;
+      if (!unit) return false;
+      const r = resolveUnitForMonthWeb(unit, monthKey);
+      if (!r || r.status !== "OCCUPIED") return false;
       if (!monthKey || !/^\d{4}-\d{2}/.test(monthKey)) return true;
       const target = String(monthKey).slice(0, 7);
-      const start = String(unit.leaseStart || "").trim();
+      const start = String(r.leaseStart || "").trim();
       if (/^\d{4}-\d{2}/.test(start) && start.slice(0, 7) > target) return false;
-      const end = String(unit.leaseEnd || "").trim();
+      const end = String(r.leaseEnd || "").trim();
       if (/^\d{4}-\d{2}/.test(end) && end.slice(0, 7) < target) return false;
       return true;
     }
 
     function calculatePreviousArrearsWeb(unitId, targetMonthKey, unitObj = null) {
       if (!unitId || !targetMonthKey) return 0;
-      const resolvedUnit = unitObj || state.units.find(u => u.id === unitId) || null;
+      const baseUnit = unitObj || state.units.find(u => u.id === unitId) || null;
+      const resolvedUnit = baseUnit ? resolveUnitForMonthWeb(baseUnit, targetMonthKey) : null;
       if (resolvedUnit && !isUnitOccupiedInMonthWeb(resolvedUnit, targetMonthKey)) return 0;
       const startRaw = resolvedUnit?.status === "OCCUPIED" ? String(resolvedUnit.leaseStart || "").trim() : "";
       const leaseStartMonth = /^\d{4}-\d{2}/.test(startRaw) ? startRaw.slice(0, 7) : "";
@@ -2420,7 +2709,7 @@
     }
 
     function getMissingArrearsBillsWeb(monthKey) {
-      const unitMap = new Map(state.units.map(u => [u.id, u]));
+      const unitMap = new Map(state.units.map(u => [u.id, resolveUnitForMonthWeb(u, monthKey)]));
       const monthBills = state.bills.filter(b => b.billingMonth === monthKey);
       const seenUnits = new Set();
       const updates = [];
@@ -2515,10 +2804,11 @@
         };
       } else {
         const mk = state.month;
-        const unit = state.units.find(u => u.id === defaultUnitId)
-          || state.units.find(u => isUnitOccupiedInMonthWeb(u, mk))
-          || state.units.find(u => u.status === "OCCUPIED")
-          || state.units[0];
+        const monthUnits = state.units.map(u => resolveUnitForMonthWeb(u, mk));
+        const unit = monthUnits.find(u => u.id === defaultUnitId)
+          || monthUnits.find(u => isUnitOccupiedInMonthWeb(u, mk))
+          || monthUnits.find(u => u.status === "OCCUPIED")
+          || monthUnits[0];
         const occInMonth = unit ? isUnitOccupiedInMonthWeb(unit, mk) : false;
         const carried = (unit?.id && occInMonth) ? calculatePreviousArrearsWeb(unit.id, mk, unit) : 0;
         state.modalBillForm = {
@@ -2553,7 +2843,8 @@
       const unitId = String(d.unitId || "").trim();
       const unitNumber = String(d.unitNumber || "").trim().slice(0, 40);
       const billingMonth = isMonthKey(d.billingMonth) ? d.billingMonth.trim() : state.month;
-      const targetUnit = state.units.find(u => u.id === unitId) || null;
+      const rawUnit = state.units.find(u => u.id === unitId) || null;
+      const targetUnit = rawUnit ? resolveUnitForMonthWeb(rawUnit, billingMonth) : null;
       const baseRent = Math.max(0, Number(d.baseRent) || 0);
       const utilityCharge = Math.max(0, Number(d.utilityCharge) || 0);
       const serviceCharge = Math.max(0, Number(d.serviceCharge) || 0);
@@ -2635,7 +2926,8 @@
     async function autoGenerateBillsWeb() {
       const wsId = state.activeWorkspaceId || state.user?.uid;
       if (!wsId) return;
-      const occupied = state.units.filter(u => isUnitOccupiedInMonthWeb(u, state.month));
+      const monthUnits = state.units.map(u => resolveUnitForMonthWeb(u, state.month));
+      const occupied = monthUnits.filter(u => isUnitOccupiedInMonthWeb(u, state.month));
       if (occupied.length === 0) {
         showToast(state.lang === "bn"
           ? `${monthLabel(state.month)} মাসে কোনো ভাড়া থাকা ফ্ল্যাট নেই (খালী ফ্ল্যাটে কোনো বিল যোগ হয়নি)।`
@@ -2793,14 +3085,15 @@
     function renderBillFormModal() {
       const d = state.modalBillForm;
       const activeMonth = d.billingMonth || state.month;
-      const unitOpts = state.units.map(u => {
+      const resolvedUnitsForMonth = state.units.map(u => resolveUnitForMonthWeb(u, activeMonth));
+      const unitOpts = resolvedUnitsForMonth.map(u => {
         const occ = isUnitOccupiedInMonthWeb(u, activeMonth);
         const label = occ
           ? `${u.unitNumber}${u.tenantName ? " • " + u.tenantName : ""}`
           : `${u.unitNumber} • ${state.lang === "bn" ? "খালী — বিল হবে না" : "Vacant — no billing"}`;
         return [u.id, label];
       });
-      const selectedUnitObj = state.units.find(x => x.id === d.unitId) || null;
+      const selectedUnitObj = resolvedUnitsForMonth.find(x => x.id === d.unitId) || null;
       const isOccupiedInTargetMonth = selectedUnitObj ? isUnitOccupiedInMonthWeb(selectedUnitObj, activeMonth) : true;
       const liveTotal = Math.max(0,
         (Number(d.baseRent) || 0) +
@@ -2843,16 +3136,18 @@
                 : `⚠️ This flat was vacant in ${monthLabel(activeMonth)}. No rent or charges can be added for a vacant month.`)) : null,
           el("div", { class: "form-grid" },
             genFieldSelect(d, t("selectUnitLbl"), "unitId", unitOpts, true, Boolean(d.id), uid => {
-              const u = state.units.find(x => x.id === uid);
-              if (u) {
-                const occ = isUnitOccupiedInMonthWeb(u, d.billingMonth || state.month);
+              const rawU = state.units.find(x => x.id === uid);
+              if (rawU) {
+                const mk = d.billingMonth || state.month;
+                const u = resolveUnitForMonthWeb(rawU, mk);
+                const occ = isUnitOccupiedInMonthWeb(u, mk);
                 d.unitNumber = u.unitNumber || "";
                 d.tenantName = u.tenantName || "";
                 d.tenantPhone = u.tenantPhone || "";
                 if (occ) {
                   d.baseRent = String(u.monthlyRent ?? 0);
                   d.serviceCharge = String(u.serviceCharge ?? 0);
-                  d.previousArrears = String(calculatePreviousArrearsWeb(u.id, d.billingMonth || state.month, u));
+                  d.previousArrears = String(calculatePreviousArrearsWeb(u.id, mk, u));
                 } else {
                   d.baseRent = "0";
                   d.serviceCharge = "0";
@@ -2860,20 +3155,25 @@
                   d.otherCharges = "0";
                   d.previousArrears = "0";
                 }
-                d.dueDate = nextMonthDueDate(d.billingMonth || state.month, u.dueDay);
-                if (!d.id) d.invoiceNumber = `INV-${(d.billingMonth || state.month).replace("-", "")}-${(u.unitNumber || "U").replace(/[^a-zA-Z0-9]/g, "").slice(0, 6)}`;
+                d.dueDate = nextMonthDueDate(mk, u.dueDay);
+                if (!d.id) d.invoiceNumber = `INV-${mk.replace("-", "")}-${(u.unitNumber || "U").replace(/[^a-zA-Z0-9]/g, "").slice(0, 6)}`;
                 render();
               }
             }),
             genFieldInput(d, t("invoiceNoLbl"), "invoiceNumber"),
             genFieldInput(d, t("billingMonthLbl"), "billingMonth", "month", false, {
               onChange: (newMonth) => {
-                if (!d.id && selectedUnitObj) {
-                  const occ = isUnitOccupiedInMonthWeb(selectedUnitObj, newMonth || state.month);
+                const rawU = state.units.find(x => x.id === d.unitId);
+                if (!d.id && rawU) {
+                  const mk = newMonth || state.month;
+                  const resolvedForNewMonth = resolveUnitForMonthWeb(rawU, mk);
+                  const occ = isUnitOccupiedInMonthWeb(resolvedForNewMonth, mk);
+                  d.tenantName = resolvedForNewMonth.tenantName || "";
+                  d.tenantPhone = resolvedForNewMonth.tenantPhone || "";
                   if (occ) {
-                    d.baseRent = String(selectedUnitObj.monthlyRent ?? 0);
-                    d.serviceCharge = String(selectedUnitObj.serviceCharge ?? 0);
-                    d.previousArrears = String(calculatePreviousArrearsWeb(selectedUnitObj.id, newMonth || state.month, selectedUnitObj));
+                    d.baseRent = String(resolvedForNewMonth.monthlyRent ?? 0);
+                    d.serviceCharge = String(resolvedForNewMonth.serviceCharge ?? 0);
+                    d.previousArrears = String(calculatePreviousArrearsWeb(resolvedForNewMonth.id, mk, resolvedForNewMonth));
                   } else {
                     d.baseRent = "0";
                     d.serviceCharge = "0";
@@ -2881,8 +3181,8 @@
                     d.otherCharges = "0";
                     d.previousArrears = "0";
                   }
-                  d.dueDate = nextMonthDueDate(newMonth || state.month, selectedUnitObj.dueDay);
-                  d.invoiceNumber = `INV-${(newMonth || state.month).replace("-", "")}-${(selectedUnitObj.unitNumber || "U").replace(/[^a-zA-Z0-9]/g, "").slice(0, 6)}`;
+                  d.dueDate = nextMonthDueDate(mk, resolvedForNewMonth.dueDay);
+                  d.invoiceNumber = `INV-${mk.replace("-", "")}-${(resolvedForNewMonth.unitNumber || "U").replace(/[^a-zA-Z0-9]/g, "").slice(0, 6)}`;
                 }
                 render();
               }
@@ -3295,9 +3595,11 @@
 
     // --- SETTINGS & REMINDERS ---
     function openSettingsForm() {
-      const p = state.profile || {};
+      const refMonth = state.month;
+      const p = resolveProfileForMonthWeb(state.profile || {}, refMonth);
       state.formError = "";
       state.modalSettingsForm = {
+        effectiveMonth: refMonth,
         propertyName: p.propertyName || "Kazi Villa",
         landlordName: p.landlordName || "",
         landlordPhone: p.landlordPhone || "",
@@ -3319,8 +3621,9 @@
       const d = state.modalSettingsForm;
       const wsId = state.activeWorkspaceId || state.user?.uid;
       if (!d || !wsId) return;
+      const effMonth = normalizeMonthKeyOrDefault(d.effectiveMonth);
       const propertyName = String(d.propertyName || "Kazi Villa").trim().slice(0, 100) || "Kazi Villa";
-      const payload = {
+      const rawPayload = {
         propertyName,
         landlordName: String(d.landlordName || "").trim().slice(0, 100),
         landlordPhone: String(d.landlordPhone || "").trim().slice(0, 40),
@@ -3335,19 +3638,20 @@
         defaultChannel: ["BOTH", "WHATSAPP", "IMO"].includes(d.defaultChannel) ? d.defaultChannel : "BOTH",
         rentReminderTemplate: String(d.rentReminderTemplate || "").trim().slice(0, 800),
         overdueTemplate: String(d.overdueTemplate || "").trim().slice(0, 800),
-        receiptTemplate: String(d.receiptTemplate || "").trim().slice(0, 800),
-        updatedAt: serverTimestamp()
+        receiptTemplate: String(d.receiptTemplate || "").trim().slice(0, 800)
       };
       state.formBusy = true; state.formError = ""; render();
       try {
         const before = { ...state.profile };
+        const merged = applyProfileUpdateForMonthWeb(state.profile, rawPayload, effMonth);
+        const payload = { ...merged, updatedAt: serverTimestamp() };
         const ref = doc(db, "users", wsId);
         if (state.profile.userId) {
           await updateDoc(ref, payload);
         } else {
           await setDoc(ref, { ...payload, userId: wsId, createdAt: serverTimestamp() });
         }
-        const diff = computeDiff(before, payload, [
+        const diff = computeDiff(before, rawPayload, [
           ["propertyName", "Property"], ["landlordName", "Landlord"], ["landlordPhone", "Phone"],
           ["propertyAddress", "Address"], ["currencySymbol", "Currency"], ["reminderEnabled", "AutoReminder"],
           ["reminderDayOfMonth", "RemDay"], ["defaultChannel", "Channel"]
@@ -3356,12 +3660,12 @@
           action: "SETTINGS",
           entityType: "SETTINGS",
           entityId: wsId,
-          entityLabel: propertyName,
-          summary: `Updated property & reminder settings`,
+          entityLabel: merged.propertyName || propertyName,
+          summary: `Updated property & owner settings (${effMonth})`,
           changes: diff
         });
         state.modalSettingsForm = null;
-        state.profile = { ...state.profile, ...payload };
+        state.profile = { ...state.profile, ...merged };
         syncWorkspacePublicToLetWeb(wsId).catch(() => {});
         showToast(t("savedToast"));
       } catch (err) {
@@ -3373,11 +3677,18 @@
 
     function renderSettingsModal() {
       const d = state.modalSettingsForm;
+      const effLbl = monthLabel(normalizeMonthKeyOrDefault(d.effectiveMonth));
       return el("div", { class: "modal-backdrop", style: { zIndex: 60 }, onClick: e => { if (e.target === e.currentTarget) { state.modalSettingsForm = null; render(); } } },
         el("div", { class: "modal", style: { maxWidth: "680px" } },
           el("div", { class: "row-between", style: { marginBottom: "14px" } },
             el("h2", {}, t("settingsModalTitle")),
             el("button", { type: "button", class: "btn btn-outline btn-sm", onClick: () => { state.modalSettingsForm = null; render(); } }, t("close"))
+          ),
+          renderEffectiveMonthCard(
+            d,
+            state.lang === "bn"
+              ? `${effLbl} ও পরবর্তী মাসগুলোর বিল/PDF-এ নতুন মালিকের নাম ও তথ্য দেখাবে — আগের মাস অপরিবর্তিত থাকবে।`
+              : `Applies owner name & property details from ${effLbl} onward — earlier months' bills & PDFs keep previous details.`
           ),
           el("div", { class: "form-grid" },
             genFieldInput(d, t("propNameLbl"), "propertyName"),
@@ -3719,14 +4030,19 @@
 
     function renderUnits() {
       const wsId = state.activeWorkspaceId || state.user?.uid;
-      const vacantCount = state.units.filter(u => u.status !== "OCCUPIED").length;
-      const upcomingCount = state.units.filter(u => u.status === "OCCUPIED" && Boolean(u.toLetEnabled)).length;
+      const monthProfile = resolveProfileForMonthWeb(state.profile, state.month);
+      const rawMap = new Map(state.units.map(u => [u.id, u]));
+      const monthUnits = state.units.map(u => resolveUnitForMonthWeb(u, state.month));
+      const occupiedCount = monthUnits.filter(u => isUnitOccupiedInMonthWeb(u, state.month)).length;
+      const vacantCount = monthUnits.length - occupiedCount;
+      const upcomingCount = monthUnits.filter(u => isUnitOccupiedInMonthWeb(u, state.month) && Boolean(u.toLetEnabled)).length;
       const portalUrl = toLetPortalUrl(wsId);
-      const contactPhone = String(state.profile.landlordPhone || "").trim() || DEFAULT_PUBLIC_PHONE;
+      const contactPhone = String(monthProfile.landlordPhone || "").trim() || DEFAULT_PUBLIC_PHONE;
       const q = state.unitSearch.trim().toLowerCase();
-      const list = state.units.filter(u => {
-        if (state.unitFilter === "OCCUPIED" && u.status !== "OCCUPIED") return false;
-        if (state.unitFilter === "VACANT" && u.status === "OCCUPIED") return false;
+      const list = monthUnits.filter(u => {
+        const occ = isUnitOccupiedInMonthWeb(u, state.month);
+        if (state.unitFilter === "OCCUPIED" && !occ) return false;
+        if (state.unitFilter === "VACANT" && occ) return false;
         return !q || (u.unitNumber || "").toLowerCase().includes(q) || (u.tenantName || "").toLowerCase().includes(q);
       });
       return el("div", {},
@@ -3739,11 +4055,11 @@
               el("div", { class: "kpi-sub", style: { marginTop: "2px" } },
                 (vacantCount > 0 || upcomingCount > 0)
                   ? (state.lang === "bn"
-                      ? `${vacantCount}টি খালি ও ${upcomingCount}টি আগাম ফ্ল্যাটের বিজ্ঞাপন লাইভ আছে • যোগাযোগ: ${contactPhone}`
-                      : `${vacantCount} vacant & ${upcomingCount} upcoming ad(s) live online • Contact: ${contactPhone}`)
+                      ? `${monthLabel(state.month)}: ${vacantCount}টি খালি ও ${upcomingCount}টি আগাম ফ্ল্যাট • যোগাযোগ: ${contactPhone}`
+                      : `${monthLabel(state.month)}: ${vacantCount} vacant & ${upcomingCount} upcoming ad(s) • Contact: ${contactPhone}`)
                   : (state.lang === "bn"
-                      ? `সব ফ্ল্যাট ভাড়া আছে • আগাম To-Let দিতে ফ্ল্যাট এডিট করে অপশনটি চালু করুন (${contactPhone})`
-                      : `All units occupied • Edit any flat to turn on Advance To-Let (${contactPhone})`)
+                      ? `${monthLabel(state.month)}: সব ফ্ল্যাট ভাড়া আছে • আগাম To-Let দিতে ফ্ল্যাট এডিট করে অপশনটি চালু করুন (${contactPhone})`
+                      : `${monthLabel(state.month)}: All units occupied • Edit any flat to turn on Advance To-Let (${contactPhone})`)
               )
             ),
             el("div", { class: "action-group" },
@@ -3756,7 +4072,7 @@
               el("button", {
                 class: "btn btn-outline btn-sm",
                 onClick: () => {
-                  const text = `🏠 বাসা ভাড়া ও বাড়ির প্রোফাইল — ${state.profile.propertyName || "Kazi Villa"}\nখালি ফ্ল্যাট: ${vacantCount}টি\n📞 যোগাযোগ: ${contactPhone}\n🔗 ${portalUrl}`;
+                  const text = `🏠 বাসা ভাড়া ও বাড়ির প্রোফাইল — ${monthProfile.propertyName || "Kazi Villa"}\nখালি ফ্ল্যাট: ${vacantCount}টি\n📞 যোগাযোগ: ${contactPhone}\n🔗 ${portalUrl}`;
                   navigator.clipboard?.writeText(text).then(() => showToast(state.lang === "bn" ? "ওয়েবসাইট লিংক কপি হয়েছে" : "Website link copied")).catch(() => {});
                 }
               }, state.lang === "bn" ? "লিংক কপি" : "Copy Link")
@@ -3781,19 +4097,21 @@
         ),
         list.length === 0 ? el("div", { class: "card empty" }, t("noUnitsHint")) :
         el("div", { class: "unit-grid" }, list.map(u => {
+          const occInMonth = isUnitOccupiedInMonthWeb(u, state.month);
           const msg = renderTpl(state.profile.rentReminderTemplate, u.tenantName, u.unitNumber, state.month, fmtMoney((Number(u.monthlyRent) || 0) + (Number(u.serviceCharge) || 0)), nextMonthDueDate(state.month, u.dueDay));
           const unitPortalUrl = toLetPortalUrl(wsId, u.id, u.unitNumber);
+          const rawU = rawMap.get(u.id) || u;
           return el("div", { class: "card unit-card", style: { marginBottom: 0 }, onClick: () => { state.modalUnitId = u.id; render(); } },
             el("div", { class: "row-between", style: { marginBottom: "8px" } },
               el("h3", {}, u.unitNumber),
-              badge(u.status === "OCCUPIED" ? t("occupied") : t("vacant"), u.status === "OCCUPIED" ? "paid" : "neutral")
+              badge(occInMonth ? t("occupied") : t("vacant"), occInMonth ? "paid" : "neutral")
             ),
             el("div", { class: "kpi-sub", style: { marginBottom: "10px" } }, [u.buildingName, u.unitType, u.floor ? `Floor ${u.floor}` : ""].filter(Boolean).join(" • ") || "Rental Unit"),
             el("div", { class: "row-between" },
               el("strong", {}, `${fmtMoney(u.monthlyRent)} / mo`),
               el("span", { class: "kpi-sub" }, `Due day ${effectiveDueDay(u.dueDay)} (next mo)`)
             ),
-            u.status === "OCCUPIED" && u.tenantName ? el("div", { style: { marginTop: "12px", paddingTop: "10px", borderTop: "1px solid var(--border)" }, class: "row-between" },
+            occInMonth && u.tenantName ? el("div", { style: { marginTop: "12px", paddingTop: "10px", borderTop: "1px solid var(--border)" }, class: "row-between" },
               el("div", {},
                 el("div", { style: { fontWeight: 600, fontSize: "13px" } }, u.tenantName),
                 el("div", { class: "kpi-sub" }, u.tenantPhone || "No phone")
@@ -3806,9 +4124,9 @@
                 onClick: e => e.stopPropagation()
               }, "WhatsApp")
             ) : null,
-            (u.status !== "OCCUPIED" || Boolean(u.toLetEnabled)) ? el("div", { style: { marginTop: "10px", paddingTop: "10px", borderTop: "1px solid var(--border)" }, class: "row-between" },
-              el("span", { class: u.status !== "OCCUPIED" ? "badge badge-paid" : "badge badge-pending" },
-                u.status !== "OCCUPIED"
+            (!occInMonth || Boolean(u.toLetEnabled)) ? el("div", { style: { marginTop: "10px", paddingTop: "10px", borderTop: "1px solid var(--border)" }, class: "row-between" },
+              el("span", { class: !occInMonth ? "badge badge-paid" : "badge badge-pending" },
+                !occInMonth
                   ? (state.lang === "bn" ? "📢 To-Let লাইভ" : "📢 To-Let Live")
                   : (state.lang === "bn"
                       ? `📢 আগাম To-Let${u.availableFrom ? ` • ${u.availableFrom}` : ""}`
@@ -3823,8 +4141,8 @@
               }, state.lang === "bn" ? "বিজ্ঞাপন ও শেয়ার ↗" : "View & Share ↗")
             ) : null,
             el("div", { style: { display: "flex", gap: "6px", marginTop: "12px", paddingTop: "10px", borderTop: "1px solid var(--border)", justifyContent: "flex-end" } },
-              el("button", { class: "btn btn-outline btn-sm", onClick: e => { e.stopPropagation(); openUnitForm(u); } }, t("editBtn")),
-              el("button", { class: "btn btn-danger btn-sm", onClick: e => { e.stopPropagation(); deleteUnitWeb(u); } }, t("deleteBtn"))
+              el("button", { class: "btn btn-outline btn-sm", onClick: e => { e.stopPropagation(); openUnitForm(rawU); } }, t("editBtn")),
+              el("button", { class: "btn btn-danger btn-sm", onClick: e => { e.stopPropagation(); deleteUnitWeb(rawU); } }, t("deleteBtn"))
             )
           );
         }))
@@ -4063,7 +4381,11 @@
     }
 
     function renderBillModal(bill) {
-      const unit = state.units.find(u => u.id === bill.unitId);
+      const bMonth = bill.billingMonth || state.month;
+      const rawUnit = state.units.find(u => u.id === bill.unitId);
+      const unit = rawUnit ? resolveUnitForMonthWeb(rawUnit, bMonth) : null;
+      const monthProfile = resolveProfileForMonthWeb(state.profile, bMonth);
+      const sym = monthProfile.currencySymbol || "৳";
       const bal = Math.max(0, (Number(bill.totalAmount) || 0) - (Number(bill.paidAmount) || 0));
       const rows = [
         ["Monthly Base Rent", bill.baseRent],
@@ -4078,9 +4400,9 @@
         el("div", { class: "modal" },
           el("div", { class: "invoice-header" },
             el("div", {},
-              el("h2", {}, unit?.buildingName || state.profile.propertyName || "Kazi Villa"),
-              el("div", { style: { opacity: 0.85, fontSize: "12.5px", marginTop: "4px" } }, state.profile.propertyAddress || ""),
-              el("div", { style: { opacity: 0.85, fontSize: "12.5px" } }, [state.profile.landlordName, state.profile.landlordPhone].filter(Boolean).join(" • "))
+              el("h2", {}, unit?.buildingName || monthProfile.propertyName || "Kazi Villa"),
+              el("div", { style: { opacity: 0.85, fontSize: "12.5px", marginTop: "4px" } }, monthProfile.propertyAddress || ""),
+              el("div", { style: { opacity: 0.85, fontSize: "12.5px" } }, [monthProfile.landlordName, monthProfile.landlordPhone].filter(Boolean).join(" • "))
             ),
             el("div", { style: { textAlign: "right" } },
               el("div", { style: { color: "var(--gold)", fontSize: "11px", fontWeight: 700, letterSpacing: "0.1em" } }, "MONTHLY RENT BILL"),
@@ -4104,17 +4426,17 @@
           ),
           el("table", {},
             el("thead", {}, el("tr", {}, el("th", {}, "Description"), el("th", { style: { textAlign: "right" } }, "Amount"))),
-            el("tbody", {}, rows.map(([label, amt]) => el("tr", {}, el("td", {}, label), el("td", { style: { textAlign: "right", fontWeight: 600 } }, fmtMoney(amt, true)))))
+            el("tbody", {}, rows.map(([label, amt]) => el("tr", {}, el("td", {}, label), el("td", { style: { textAlign: "right", fontWeight: 600 } }, fmtMoney(amt, true, sym)))))
           ),
           el("div", { class: "invoice-summary" },
-            el("div", { class: "row-between", style: { fontSize: "13px", opacity: 0.9 } }, el("span", {}, "Total Billed"), el("strong", {}, fmtMoney(bill.totalAmount, true))),
-            el("div", { class: "row-between", style: { fontSize: "13px", opacity: 0.9, marginTop: "4px" } }, el("span", {}, "Amount Paid"), el("strong", {}, fmtMoney(bill.paidAmount, true))),
+            el("div", { class: "row-between", style: { fontSize: "13px", opacity: 0.9 } }, el("span", {}, "Total Billed"), el("strong", {}, fmtMoney(bill.totalAmount, true, sym))),
+            el("div", { class: "row-between", style: { fontSize: "13px", opacity: 0.9, marginTop: "4px" } }, el("span", {}, "Amount Paid"), el("strong", {}, fmtMoney(bill.paidAmount, true, sym))),
             el("div", { class: "row-between", style: { marginTop: "10px", paddingTop: "10px", borderTop: "1px solid rgba(255,255,255,0.25)" } },
               el("span", { style: { color: "var(--gold)", fontWeight: 700 } }, "BALANCE DUE"),
-              el("strong", { style: { fontSize: "20px" } }, fmtMoney(bal, true))
+              el("strong", { style: { fontSize: "20px" } }, fmtMoney(bal, true, sym))
             )
           ),
-          state.profile.paymentInstructions ? el("p", { style: { marginTop: "14px", fontSize: "12.5px", color: "var(--ink-secondary)" } }, `Payment Instructions: ${state.profile.paymentInstructions}`) : null,
+          monthProfile.paymentInstructions ? el("p", { style: { marginTop: "14px", fontSize: "12.5px", color: "var(--ink-secondary)" } }, `Payment Instructions: ${monthProfile.paymentInstructions}`) : null,
           el("div", { class: "no-print", style: { display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "10px", marginTop: "20px" } },
             el("div", { class: "action-group" },
               bill.status !== "PAID" ? el("button", { class: "btn btn-primary btn-sm", onClick: () => openPaymentModal(bill) }, t("payBtn")) : null,
@@ -4131,29 +4453,31 @@
     }
 
     function renderUnitModal(unit) {
+      const ru = resolveUnitForMonthWeb(unit, state.month);
+      const occInMonth = isUnitOccupiedInMonthWeb(ru, state.month);
       const bills = state.bills.filter(b => b.unitId === unit.id);
       const tickets = state.maintenance.filter(tk => tk.unitId === unit.id);
       return el("div", { class: "modal-backdrop", onClick: e => { if (e.target === e.currentTarget) { state.modalUnitId = null; render(); } } },
         el("div", { class: "modal" },
           el("div", { class: "row-between", style: { marginBottom: "14px" } },
             el("div", {},
-              el("h2", {}, unit.unitNumber),
-              el("div", { class: "kpi-sub" }, `${unit.buildingName || "Kazi Villa"} • ${unit.unitType || "Rental Unit"}`)
+              el("h2", {}, ru.unitNumber),
+              el("div", { class: "kpi-sub" }, `${ru.buildingName || "Kazi Villa"} • ${ru.unitType || "Rental Unit"} (${monthLabel(state.month)})`)
             ),
             el("div", { class: "action-group" },
-              badge(unit.status === "OCCUPIED" ? t("occupied") : t("vacant"), unit.status === "OCCUPIED" ? "paid" : "neutral"),
+              badge(occInMonth ? t("occupied") : t("vacant"), occInMonth ? "paid" : "neutral"),
               el("button", { class: "btn btn-outline btn-sm", onClick: () => { state.modalUnitId = null; openUnitForm(unit); } }, t("editBtn")),
               el("button", { class: "btn btn-danger btn-sm", onClick: () => deleteUnitWeb(unit) }, t("deleteBtn"))
             )
           ),
           el("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "10px", marginBottom: "16px" } },
-            el("div", { class: "invoice-box" }, el("div", { class: "kpi-label" }, "Tenant"), el("strong", {}, unit.tenantName || "Vacant"), el("div", { class: "kpi-sub" }, unit.tenantPhone || "—")),
-            el("div", { class: "invoice-box" }, el("div", { class: "kpi-label" }, "Rent / Fee"), el("strong", {}, fmtMoney(unit.monthlyRent)), el("div", { class: "kpi-sub" }, `Service: ${fmtMoney(unit.serviceCharge)}`)),
-            el("div", { class: "invoice-box" }, el("div", { class: "kpi-label" }, "Lease"), el("strong", {}, unit.leaseStart || "—"), el("div", { class: "kpi-sub" }, `To: ${unit.leaseEnd || "Open"}`))
+            el("div", { class: "invoice-box" }, el("div", { class: "kpi-label" }, "Tenant"), el("strong", {}, occInMonth ? (ru.tenantName || "Tenant") : "Vacant"), el("div", { class: "kpi-sub" }, occInMonth ? (ru.tenantPhone || "—") : "—")),
+            el("div", { class: "invoice-box" }, el("div", { class: "kpi-label" }, "Rent / Fee"), el("strong", {}, fmtMoney(ru.monthlyRent)), el("div", { class: "kpi-sub" }, `Service: ${fmtMoney(ru.serviceCharge)}`)),
+            el("div", { class: "invoice-box" }, el("div", { class: "kpi-label" }, "Lease"), el("strong", {}, ru.leaseStart || "—"), el("div", { class: "kpi-sub" }, `To: ${ru.leaseEnd || "Open"}`))
           ),
           el("div", { class: "row-between", style: { marginBottom: "8px" } },
             el("h3", {}, t("payHistory")),
-            isUnitOccupiedInMonthWeb(unit, state.month)
+            occInMonth
               ? el("button", { class: "btn btn-outline btn-sm", onClick: () => openBillForm(null, unit.id) }, t("addBillBtn"))
               : el("span", { class: "kpi-sub" }, state.lang === "bn" ? "খালী মাসে বিল যোগ হবে না" : "No billing for vacant month")
           ),
@@ -4193,6 +4517,7 @@
     }
 
     function renderStatementModal(s) {
+      const monthProfile = resolveProfileForMonthWeb(state.profile, state.month);
       const sortedTxs = [...s.monthTxs].sort((a, b) => (a.date || "").localeCompare(b.date || ""));
       const sortedBills = [...s.monthBills].sort((a, b) => (a.unitNumber || "").localeCompare(b.unitNumber || ""));
       const totalBilled = sortedBills.reduce((acc, b) => acc + (Number(b.totalAmount) || 0), 0);
@@ -4203,9 +4528,9 @@
         el("div", { class: "modal", style: { maxWidth: "820px" } },
           el("div", { class: "invoice-header" },
             el("div", {},
-              el("h2", {}, state.profile.propertyName || "Kazi Villa"),
-              el("div", { style: { opacity: 0.85, fontSize: "12.5px", marginTop: "4px" } }, state.profile.propertyAddress || ""),
-              el("div", { style: { opacity: 0.85, fontSize: "12.5px" } }, [state.profile.landlordName, state.profile.landlordPhone].filter(Boolean).join(" • "))
+              el("h2", {}, monthProfile.propertyName || "Kazi Villa"),
+              el("div", { style: { opacity: 0.85, fontSize: "12.5px", marginTop: "4px" } }, monthProfile.propertyAddress || ""),
+              el("div", { style: { opacity: 0.85, fontSize: "12.5px" } }, [monthProfile.landlordName, monthProfile.landlordPhone].filter(Boolean).join(" • "))
             ),
             el("div", { style: { textAlign: "right" } },
               el("div", { style: { color: "var(--gold)", fontSize: "11px", fontWeight: 700, letterSpacing: "0.08em" } }, t("statementTitle").toUpperCase()),
@@ -5305,7 +5630,7 @@
             el("div", { class: "topbar" },
               el("div", {},
                 el("h1", {}, navItems.find(([k]) => k === state.tab)[1]),
-                el("div", { class: "sub" }, `${state.profile.propertyName || "Kazi Villa"} • ${t("syncSub")}`)
+                el("div", { class: "sub" }, `${resolveProfileForMonthWeb(state.profile, state.month).propertyName || "Kazi Villa"} • ${t("syncSub")}`)
               ),
               el("div", { style: { display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" } },
                 langToggle(),

@@ -108,7 +108,7 @@ fun UnitDetailScreen(
     reminders: List<ReminderLog>,
     selectedMonth: String,
     onBack: () -> Unit,
-    onSaveUnit: (RentalUnit, () -> Unit) -> Unit,
+    onSaveUnit: (RentalUnit, String, () -> Unit) -> Unit,
     onDeleteUnit: (String, () -> Unit) -> Unit,
     onSaveBill: (RentBill, () -> Unit) -> Unit,
     onMarkBillPaid: (RentBill, Double, String, PaymentMethod, Boolean, () -> Unit) -> Unit,
@@ -121,7 +121,10 @@ fun UnitDetailScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val s = appStrings()
-    val currency = profile.currencySymbol.ifBlank { "৳" }
+    val resolvedUnit = remember(unit, selectedMonth) { FormatUtils.resolveUnitForMonth(unit, selectedMonth) }
+    val resolvedProfile = remember(profile, selectedMonth) { FormatUtils.resolveProfileForMonth(profile, selectedMonth) }
+    val occupiedInMonth = remember(resolvedUnit, selectedMonth) { FormatUtils.isUnitOccupiedInMonth(resolvedUnit, selectedMonth) }
+    val currency = resolvedProfile.currencySymbol.ifBlank { "৳" }
     var activeTab by remember { mutableIntStateOf(0) }
     var showEditUnit by remember { mutableStateOf(false) }
     var showDeleteUnit by remember { mutableStateOf(false) }
@@ -142,9 +145,9 @@ fun UnitDetailScreen(
             TopAppBar(
                 title = {
                     Column {
-                        Text(unit.unitNumber, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(resolvedUnit.unitNumber, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
-                            text = unit.buildingName.ifBlank { profile.propertyName },
+                            text = resolvedUnit.buildingName.ifBlank { resolvedProfile.propertyName },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -168,7 +171,7 @@ fun UnitDetailScreen(
         },
         floatingActionButton = {
             when (activeTab) {
-                1 -> if (FormatUtils.isUnitOccupiedInMonth(unit, selectedMonth)) {
+                1 -> if (occupiedInMonth) {
                     FloatingActionButton(
                         onClick = { showCreateBill = true },
                         modifier = Modifier.testTag("unit_add_bill_fab"),
@@ -177,8 +180,8 @@ fun UnitDetailScreen(
                 2 -> FloatingActionButton(
                     onClick = {
                         editTicket = MaintenanceRecord(
-                            unitId = unit.id,
-                            unitNumber = unit.unitNumber,
+                            unitId = resolvedUnit.id,
+                            unitNumber = resolvedUnit.unitNumber,
                             reportedDate = FormatUtils.todayIso(),
                         )
                     },
@@ -209,40 +212,40 @@ fun UnitDetailScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         StatusBadge(
-                            text = if (unit.occupied) s.statusOccupied else s.statusVacant,
-                            tone = if (unit.occupied) Tone.PAID else Tone.NEUTRAL,
+                            text = if (occupiedInMonth) s.statusOccupied else s.statusVacant,
+                            tone = if (occupiedInMonth) Tone.PAID else Tone.NEUTRAL,
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = unit.tenantName.ifBlank { s.statusVacant },
+                            text = resolvedUnit.tenantName.ifBlank { s.statusVacant },
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
                         )
                         Text(
-                            text = "${FormatUtils.currency(unit.monthlyRent, currency)} ${s.perMonthSuffix} • ${s.dueDayLabel(unit.dueDay)}",
+                            text = "${FormatUtils.currency(resolvedUnit.monthlyRent, currency)} ${s.perMonthSuffix} • ${s.dueDayLabel(resolvedUnit.dueDay)} (${FormatUtils.monthShortLabel(selectedMonth)})",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
                         )
                     }
                     Row {
-                        IconButton(onClick = { MessagingDispatcher.dialPhone(context, unit.tenantPhone) }) {
+                        IconButton(onClick = { MessagingDispatcher.dialPhone(context, resolvedUnit.tenantPhone) }) {
                             Icon(Icons.Rounded.Call, contentDescription = "Call", tint = MaterialTheme.colorScheme.primary)
                         }
                         IconButton(
                             onClick = {
                                 val msg = FormatUtils.renderTemplate(
-                                    profile.rentReminderTemplate,
-                                    unit.tenantName,
-                                    unit.unitNumber,
-                                    unit.buildingName.ifBlank { profile.propertyName },
+                                    resolvedProfile.rentReminderTemplate,
+                                    resolvedUnit.tenantName,
+                                    resolvedUnit.unitNumber,
+                                    resolvedUnit.buildingName.ifBlank { resolvedProfile.propertyName },
                                     selectedMonth,
-                                    FormatUtils.currency(unit.monthlyRent + unit.serviceCharge, currency),
+                                    FormatUtils.currency(resolvedUnit.monthlyRent + resolvedUnit.serviceCharge, currency),
                                     FormatUtils.nextMonthDueDate(
                                         selectedMonth,
-                                        if (unit.dueDay in 1L..28L && unit.dueDay != 5L) unit.dueDay.toInt() else FormatUtils.DEFAULT_DUE_DAY_NEXT_MONTH,
+                                        if (resolvedUnit.dueDay in 1L..28L && resolvedUnit.dueDay != 5L) resolvedUnit.dueDay.toInt() else FormatUtils.DEFAULT_DUE_DAY_NEXT_MONTH,
                                     ),
                                 )
-                                MessagingDispatcher.sendViaWhatsApp(context, unit.tenantPhone, msg)
+                                MessagingDispatcher.sendViaWhatsApp(context, resolvedUnit.tenantPhone, msg)
                                 onLogReminder(LogChannel.WHATSAPP, ReminderType.MONTHLY_DUE, msg)
                             },
                         ) {
@@ -251,15 +254,15 @@ fun UnitDetailScreen(
                         IconButton(
                             onClick = {
                                 val msg = FormatUtils.renderTemplate(
-                                    profile.rentReminderTemplate,
-                                    unit.tenantName,
-                                    unit.unitNumber,
-                                    unit.buildingName.ifBlank { profile.propertyName },
+                                    resolvedProfile.rentReminderTemplate,
+                                    resolvedUnit.tenantName,
+                                    resolvedUnit.unitNumber,
+                                    resolvedUnit.buildingName.ifBlank { resolvedProfile.propertyName },
                                     selectedMonth,
-                                    FormatUtils.currency(unit.monthlyRent + unit.serviceCharge, currency),
+                                    FormatUtils.currency(resolvedUnit.monthlyRent + resolvedUnit.serviceCharge, currency),
                                     FormatUtils.nextMonthDueDate(
                                         selectedMonth,
-                                        if (unit.dueDay in 1L..28L && unit.dueDay != 5L) unit.dueDay.toInt() else FormatUtils.DEFAULT_DUE_DAY_NEXT_MONTH,
+                                        if (resolvedUnit.dueDay in 1L..28L && resolvedUnit.dueDay != 5L) resolvedUnit.dueDay.toInt() else FormatUtils.DEFAULT_DUE_DAY_NEXT_MONTH,
                                     ),
                                 )
                                 MessagingDispatcher.sendViaImo(context, msg)
@@ -297,12 +300,12 @@ fun UnitDetailScreen(
                             DetailInfoCard(
                                 title = s.leaseTermsTitle,
                                 rows = listOf(
-                                    s.monthlyRentRow to FormatUtils.currency(unit.monthlyRent, currency),
-                                    s.serviceChargeRow to FormatUtils.currency(unit.serviceCharge, currency),
-                                    s.depositRow to FormatUtils.currency(unit.securityDeposit, currency),
-                                    s.dueDayRow to s.dueDayOfMonthValue(unit.dueDay),
-                                    s.floorLayoutRow to listOf(unit.floor, unit.unitType).filter { it.isNotBlank() }.joinToString(" • ").ifBlank { "—" },
-                                    s.leasePeriodRow to listOf(unit.leaseStart, unit.leaseEnd).filter { it.isNotBlank() }.joinToString(" → ").ifBlank { "—" },
+                                    s.monthlyRentRow to FormatUtils.currency(resolvedUnit.monthlyRent, currency),
+                                    s.serviceChargeRow to FormatUtils.currency(resolvedUnit.serviceCharge, currency),
+                                    s.depositRow to FormatUtils.currency(resolvedUnit.securityDeposit, currency),
+                                    s.dueDayRow to s.dueDayOfMonthValue(resolvedUnit.dueDay),
+                                    s.floorLayoutRow to listOf(resolvedUnit.floor, resolvedUnit.unitType).filter { it.isNotBlank() }.joinToString(" • ").ifBlank { "—" },
+                                    s.leasePeriodRow to listOf(resolvedUnit.leaseStart, resolvedUnit.leaseEnd).filter { it.isNotBlank() }.joinToString(" → ").ifBlank { "—" },
                                 ),
                             )
                         }
@@ -310,14 +313,14 @@ fun UnitDetailScreen(
                             DetailInfoCard(
                                 title = s.tenantDetailsTitle,
                                 rows = listOf(
-                                    s.fullNameRow to unit.tenantName.ifBlank { "—" },
-                                    s.phoneRow to unit.tenantPhone.ifBlank { "—" },
-                                    s.emailRow to unit.tenantEmail.ifBlank { "—" },
-                                    s.emergencyRow to unit.emergencyContact.ifBlank { "—" },
+                                    s.fullNameRow to resolvedUnit.tenantName.ifBlank { "—" },
+                                    s.phoneRow to resolvedUnit.tenantPhone.ifBlank { "—" },
+                                    s.emailRow to resolvedUnit.tenantEmail.ifBlank { "—" },
+                                    s.emergencyRow to resolvedUnit.emergencyContact.ifBlank { "—" },
                                 ),
                             )
                         }
-                        if (unit.notes.isNotBlank()) {
+                        if (resolvedUnit.notes.isNotBlank()) {
                             item {
                                 Surface(
                                     modifier = Modifier.fillMaxWidth(),
@@ -328,7 +331,7 @@ fun UnitDetailScreen(
                                     Column(modifier = Modifier.padding(16.dp)) {
                                         Text(s.notesTitle, style = MaterialTheme.typography.titleMedium)
                                         Spacer(Modifier.height(6.dp))
-                                        Text(unit.notes, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(resolvedUnit.notes, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 }
                             }
@@ -337,7 +340,7 @@ fun UnitDetailScreen(
 
                     1 -> {
                         if (unitBills.isEmpty()) {
-                            val canBillSelectedMonth = FormatUtils.isUnitOccupiedInMonth(unit, selectedMonth)
+                            val canBillSelectedMonth = occupiedInMonth
                             item {
                                 EmptyStatePanel(
                                     icon = Icons.Rounded.ReceiptLong,
@@ -354,12 +357,14 @@ fun UnitDetailScreen(
                             }
                         } else {
                             items(unitBills, key = { it.id }) { bill ->
+                                val billUnit = FormatUtils.resolveUnitForMonth(unit, bill.billingMonth)
+                                val billProfile = FormatUtils.resolveProfileForMonth(profile, bill.billingMonth)
                                 UnitBillCard(
                                     bill = bill,
-                                    currency = currency,
+                                    currency = billProfile.currencySymbol.ifBlank { currency },
                                     onGeneratePdf = {
                                         scope.launch {
-                                            RentBillPdfGenerator.generatePdf(context, bill, unit, profile)
+                                            RentBillPdfGenerator.generatePdf(context, bill, billUnit, billProfile)
                                                 .onSuccess { RentBillPdfGenerator.openPdf(context, it) }
                                                 .onFailure { Toast.makeText(context, "Could not generate PDF.", Toast.LENGTH_SHORT).show() }
                                         }
@@ -367,15 +372,15 @@ fun UnitDetailScreen(
                                     onShareWhatsApp = {
                                         scope.launch {
                                             val msg = FormatUtils.renderTemplate(
-                                                if (bill.statusEnum == BillStatus.PAID) profile.receiptTemplate else profile.rentReminderTemplate,
+                                                if (bill.statusEnum == BillStatus.PAID) billProfile.receiptTemplate else billProfile.rentReminderTemplate,
                                                 bill.tenantName,
                                                 bill.unitNumber,
-                                                unit.buildingName.ifBlank { profile.propertyName },
+                                                billUnit.buildingName.ifBlank { billProfile.propertyName },
                                                 bill.billingMonth,
                                                 FormatUtils.currency(bill.balanceDue.takeIf { it > 0 } ?: bill.totalAmount, currency),
                                                 bill.dueDate,
                                             )
-                                            val pdf = RentBillPdfGenerator.generatePdf(context, bill, unit, profile).getOrNull()
+                                            val pdf = RentBillPdfGenerator.generatePdf(context, bill, billUnit, billProfile).getOrNull()
                                             MessagingDispatcher.sendViaWhatsApp(context, bill.tenantPhone, msg, pdf)
                                             onLogReminder(LogChannel.WHATSAPP, if (bill.statusEnum == BillStatus.PAID) ReminderType.RECEIPT else ReminderType.MONTHLY_DUE, msg)
                                         }
@@ -468,28 +473,29 @@ fun UnitDetailScreen(
 
     if (showEditUnit) {
         UnitFormSheet(
-            initialUnit = unit,
+            initialUnit = resolvedUnit,
+            initialEffectiveMonth = selectedMonth,
             onDismiss = { showEditUnit = false },
-            onSave = { updated -> onSaveUnit(updated) { showEditUnit = false } },
+            onSave = { updated, effMonth -> onSaveUnit(updated, effMonth) { showEditUnit = false } },
         )
     }
 
     if (showDeleteUnit) {
         ConfirmDeleteDialog(
-            title = s.deleteUnitConfirmTitle(unit.unitNumber),
+            title = s.deleteUnitConfirmTitle(resolvedUnit.unitNumber),
             message = s.deleteUnitConfirmMsg,
             onDismiss = { showDeleteUnit = false },
             onConfirm = {
                 showDeleteUnit = false
-                onDeleteUnit(unit.id, onBack)
+                onDeleteUnit(resolvedUnit.id, onBack)
             },
         )
     }
 
     if (showCreateBill) {
         BillFormSheet(
-            units = listOf(unit),
-            preselectedUnit = unit,
+            units = listOf(resolvedUnit),
+            preselectedUnit = resolvedUnit,
             monthKey = selectedMonth,
             existingBills = bills,
             currencySymbol = currency,
@@ -499,10 +505,12 @@ fun UnitDetailScreen(
     }
 
     editTargetBill?.let { target ->
+        val billMonth = target.billingMonth.ifBlank { selectedMonth }
+        val unitForTarget = FormatUtils.resolveUnitForMonth(unit, billMonth)
         BillFormSheet(
-            units = listOf(unit),
-            preselectedUnit = unit,
-            monthKey = target.billingMonth.ifBlank { selectedMonth },
+            units = listOf(unitForTarget),
+            preselectedUnit = unitForTarget,
+            monthKey = billMonth,
             initialBill = target,
             existingBills = bills,
             currencySymbol = currency,

@@ -232,11 +232,12 @@ class RentViewModel(
         val txs = (txUi as? UiState.Success)?.data.orEmpty()
         val maintenance = (mntUi as? UiState.Success)?.data.orEmpty()
 
-        val occupied = units.count { it.occupied }
-        val vacant = units.size - occupied
+        val monthUnits = units.map { FormatUtils.resolveUnitForMonth(it, month) }
+        val occupiedUnitsInMonth = monthUnits.filter { FormatUtils.isUnitOccupiedInMonth(it, month) }
+        val occupied = occupiedUnitsInMonth.size
+        val vacant = monthUnits.size - occupied
 
         val monthBills = bills.filter { it.billingMonth == month }
-        val occupiedUnitsInMonth = units.filter { FormatUtils.isUnitOccupiedInMonth(it, month) }
         val expectedRent = if (monthBills.isNotEmpty()) {
             monthBills.sumOf { it.totalAmount }
         } else {
@@ -244,7 +245,7 @@ class RentViewModel(
         }
         val collectedRent = monthBills.sumOf { it.paidAmount }
         val pendingRent = monthBills.sumOf { it.balanceDue }
-        val unitsMap = units.associateBy { it.id }
+        val unitsMap = monthUnits.associateBy { it.id }
         val allUnitIds = occupiedUnitsInMonth.map { it.id }.filter { it.isNotBlank() }.toSet()
         val previousArrearsPending = allUnitIds.sumOf { uid ->
             val unitObj = unitsMap[uid]
@@ -375,10 +376,14 @@ class RentViewModel(
         }
     }
 
-    fun saveProfile(profile: LandlordProfile, onSuccess: () -> Unit = {}) {
+    fun saveProfile(
+        profile: LandlordProfile,
+        effectiveMonth: String = _selectedMonth.value,
+        onSuccess: () -> Unit = {},
+    ) {
         viewModelScope.launch {
             _isBusy.value = true
-            val result = repository.saveProfile(_activeWorkspaceId.value, profile)
+            val result = repository.saveProfile(_activeWorkspaceId.value, profile, effectiveMonth)
             _isBusy.value = false
             result.onSuccess {
                 _messages.tryEmit("Settings saved.")
@@ -389,10 +394,14 @@ class RentViewModel(
         }
     }
 
-    fun saveUnit(unit: RentalUnit, onSuccess: (String) -> Unit = {}) {
+    fun saveUnit(
+        unit: RentalUnit,
+        effectiveMonth: String = _selectedMonth.value,
+        onSuccess: (String) -> Unit = {},
+    ) {
         viewModelScope.launch {
             _isBusy.value = true
-            val result = repository.saveUnit(_activeWorkspaceId.value, unit)
+            val result = repository.saveUnit(_activeWorkspaceId.value, unit, effectiveMonth)
             _isBusy.value = false
             result.onSuccess { id ->
                 _messages.tryEmit(if (unit.id.isBlank()) "Unit ${unit.unitNumber} added." else "Unit updated.")
@@ -447,7 +456,8 @@ class RentViewModel(
             )
             return
         }
-        val occupied = units.filter { FormatUtils.isUnitOccupiedInMonth(it, monthKey) }
+        val resolvedUnits = units.map { FormatUtils.resolveUnitForMonth(it, monthKey) }
+        val occupied = resolvedUnits.filter { FormatUtils.isUnitOccupiedInMonth(it, monthKey) }
         if (occupied.isEmpty()) {
             _messages.tryEmit("এই মাসে কোনো ভাড়া থাকা ফ্ল্যাট নেই (খালী ফ্ল্যাটে কোনো বিল যোগ হয়নি)। / No occupied units in ${FormatUtils.monthLabel(monthKey)} to bill.")
             return
@@ -505,7 +515,9 @@ class RentViewModel(
     }
 
     fun syncPreviousArrearsForMonth(monthKey: String, bills: List<RentBill>) {
-        val unitsMap = (unitsState.value as? UiState.Success)?.data.orEmpty().associateBy { it.id }
+        val unitsMap = (unitsState.value as? UiState.Success)?.data.orEmpty()
+            .map { FormatUtils.resolveUnitForMonth(it, monthKey) }
+            .associateBy { it.id }
         val monthBills = bills.filter { it.billingMonth == monthKey }
         val seenUnits = mutableSetOf<String>()
         val targets = mutableListOf<Pair<RentBill, Double>>()

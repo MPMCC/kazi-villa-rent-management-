@@ -110,7 +110,8 @@ fun RemindersScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val s = appStrings()
-    val currency = profile.currencySymbol.ifBlank { "৳" }
+    val monthProfile = remember(profile, monthKey) { FormatUtils.resolveProfileForMonth(profile, monthKey) }
+    val currency = monthProfile.currencySymbol.ifBlank { "৳" }
 
     var enabled by remember(profile.reminderEnabled) { mutableStateOf(profile.reminderEnabled) }
     var dayOfMonth by remember(profile.reminderDayOfMonth) { mutableStateOf(profile.reminderDayOfMonth.toString()) }
@@ -131,8 +132,9 @@ fun RemindersScreen(
         }
     }
 
-    val unitsMap = remember(units) { units.associateBy { it.id } }
-    val pendingQueue = remember(units, bills, monthKey) {
+    val resolvedUnits = remember(units, monthKey) { units.map { FormatUtils.resolveUnitForMonth(it, monthKey) } }
+    val unitsMap = remember(resolvedUnits) { resolvedUnits.associateBy { it.id } }
+    val pendingQueue = remember(resolvedUnits, bills, monthKey) {
         val monthBills = bills.filter {
             it.billingMonth == monthKey && it.statusEnum != BillStatus.PAID && it.balanceDue > 0.0
         }
@@ -150,7 +152,7 @@ fun RemindersScreen(
                 )
             }
         } else {
-            units.filter { FormatUtils.isUnitOccupiedInMonth(it, monthKey) }.map { u ->
+            resolvedUnits.filter { FormatUtils.isUnitOccupiedInMonth(it, monthKey) }.map { u ->
                 QueueItem(
                     unitId = u.id,
                     unitNumber = u.unitNumber,
@@ -319,15 +321,15 @@ fun RemindersScreen(
                 val unit = unitsMap[item.unitId]
                 val isBangla = LocalAppLanguage.current == AppLanguage.BANGLA
                 val template = if (item.isOverdue) {
-                    profile.overdueTemplate.ifBlank { DEFAULT_OVERDUE_TEMPLATE }
+                    monthProfile.overdueTemplate.ifBlank { DEFAULT_OVERDUE_TEMPLATE }
                 } else {
-                    profile.rentReminderTemplate.ifBlank { DEFAULT_RENT_TEMPLATE }
+                    monthProfile.rentReminderTemplate.ifBlank { DEFAULT_RENT_TEMPLATE }
                 }
                 val message = FormatUtils.renderTemplate(
                     template = template,
                     tenantName = item.tenantName,
                     unitNumber = item.unitNumber,
-                    propertyName = unit?.buildingName?.ifBlank { profile.propertyName } ?: profile.propertyName,
+                    propertyName = unit?.buildingName?.ifBlank { monthProfile.propertyName } ?: monthProfile.propertyName,
                     monthKey = monthKey,
                     amountFormatted = FormatUtils.currency(item.amount, currency),
                     dueDate = item.dueDate,
@@ -460,7 +462,10 @@ fun RemindersScreen(
                                     TextButton(
                                         onClick = {
                                             scope.launch {
-                                                val pdf = RentBillPdfGenerator.generatePdf(context, item.bill, unit, profile).getOrNull()
+                                                val bMonth = item.bill.billingMonth.ifBlank { monthKey }
+                                                val pdfUnit = units.firstOrNull { it.id == item.bill.unitId }?.let { FormatUtils.resolveUnitForMonth(it, bMonth) }
+                                                val pdfProfile = FormatUtils.resolveProfileForMonth(profile, bMonth)
+                                                val pdf = RentBillPdfGenerator.generatePdf(context, item.bill, pdfUnit, pdfProfile).getOrNull()
                                                 MessagingDispatcher.sendViaWhatsApp(context, item.tenantPhone, message, pdf)
                                             }
                                         },
@@ -481,7 +486,10 @@ fun RemindersScreen(
                                     TextButton(
                                         onClick = {
                                             scope.launch {
-                                                val pdf = RentBillPdfGenerator.generatePdf(context, item.bill, unit, profile).getOrNull()
+                                                val bMonth = item.bill.billingMonth.ifBlank { monthKey }
+                                                val pdfUnit = units.firstOrNull { it.id == item.bill.unitId }?.let { FormatUtils.resolveUnitForMonth(it, bMonth) }
+                                                val pdfProfile = FormatUtils.resolveProfileForMonth(profile, bMonth)
+                                                val pdf = RentBillPdfGenerator.generatePdf(context, item.bill, pdfUnit, pdfProfile).getOrNull()
                                                 MessagingDispatcher.sendViaImo(context, message, pdf)
                                             }
                                         },
@@ -681,21 +689,26 @@ private fun TemplateEditorSheet(
 @Composable
 fun PropertySettingsSheet(
     profile: LandlordProfile,
+    initialEffectiveMonth: String = FormatUtils.defaultBillingMonthKey(),
     onDismiss: () -> Unit,
-    onSave: (LandlordProfile) -> Unit,
+    onSave: (LandlordProfile, String) -> Unit,
     sharedMemberCount: Int = 0,
     onOpenSharedAccess: (() -> Unit)? = null,
     onCheckForUpdate: (() -> Unit)? = null,
 ) {
     val s = appStrings()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var propertyName by remember { mutableStateOf(profile.propertyName) }
-    var landlordName by remember { mutableStateOf(profile.landlordName) }
-    var landlordPhone by remember { mutableStateOf(profile.landlordPhone) }
-    var landlordEmail by remember { mutableStateOf(profile.landlordEmail) }
-    var address by remember { mutableStateOf(profile.propertyAddress) }
-    var currency by remember { mutableStateOf(profile.currencySymbol.ifBlank { "৳" }) }
-    var paymentInfo by remember { mutableStateOf(profile.paymentInstructions) }
+    var effectiveMonth by remember { mutableStateOf(FormatUtils.normalizeMonthKeyOrDefault(initialEffectiveMonth)) }
+    val resolvedInitial = remember(profile, initialEffectiveMonth) {
+        FormatUtils.resolveProfileForMonth(profile, initialEffectiveMonth)
+    }
+    var propertyName by remember { mutableStateOf(resolvedInitial.propertyName) }
+    var landlordName by remember { mutableStateOf(resolvedInitial.landlordName) }
+    var landlordPhone by remember { mutableStateOf(resolvedInitial.landlordPhone) }
+    var landlordEmail by remember { mutableStateOf(resolvedInitial.landlordEmail) }
+    var address by remember { mutableStateOf(resolvedInitial.propertyAddress) }
+    var currency by remember { mutableStateOf(resolvedInitial.currencySymbol.ifBlank { "৳" }) }
+    var paymentInfo by remember { mutableStateOf(resolvedInitial.paymentInstructions) }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(
@@ -827,6 +840,13 @@ fun PropertySettingsSheet(
                 }
             }
 
+            EffectiveMonthSelectorCard(
+                anchorMonth = initialEffectiveMonth,
+                chosenMonth = effectiveMonth,
+                onMonthChanged = { effectiveMonth = it },
+                hintText = s.profileEffectiveMonthHint(FormatUtils.monthLabel(effectiveMonth)),
+            )
+
             OutlinedTextField(value = propertyName, onValueChange = { propertyName = it }, label = { Text(s.propertyNameLabel) }, singleLine = true, modifier = Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(value = landlordName, onValueChange = { landlordName = it }, label = { Text(s.ownerManagerLabel) }, singleLine = true, modifier = Modifier.weight(1f))
@@ -869,7 +889,8 @@ fun PropertySettingsSheet(
                                 propertyAddress = address.trim(),
                                 currencySymbol = currency.trim().ifBlank { "৳" },
                                 paymentInstructions = paymentInfo.trim(),
-                            )
+                            ),
+                            effectiveMonth,
                         )
                     },
                     modifier = Modifier.testTag("save_settings_button"),

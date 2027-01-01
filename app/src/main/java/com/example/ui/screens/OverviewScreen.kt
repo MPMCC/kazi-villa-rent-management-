@@ -93,7 +93,8 @@ fun OverviewScreen(
     onOpenSharedAccess: () -> Unit = {},
 ) {
     val s = appStrings()
-    val currency = profile.currencySymbol.ifBlank { "৳" }
+    val monthProfile = FormatUtils.resolveProfileForMonth(profile, summary.monthKey)
+    val currency = monthProfile.currencySymbol.ifBlank { "৳" }
     val pendingBills = bills
         .filter { it.billingMonth == summary.monthKey && it.statusEnum != BillStatus.PAID }
         .sortedBy { it.dueDate }
@@ -175,7 +176,7 @@ fun OverviewScreen(
                                 fontWeight = FontWeight.SemiBold,
                             )
                             Text(
-                                text = profile.propertyName.ifBlank { "Kazi Villa" },
+                                text = monthProfile.propertyName.ifBlank { "Kazi Villa" },
                                 style = MaterialTheme.typography.headlineLarge,
                                 color = Color.White,
                                 maxLines = 1,
@@ -279,7 +280,7 @@ fun OverviewScreen(
                         )
                         Spacer(Modifier.width(10.dp))
                         Text(
-                            text = s.sharedModeBanner(profile.propertyName.ifBlank { "Kazi Villa" }),
+                            text = s.sharedModeBanner(monthProfile.propertyName.ifBlank { "Kazi Villa" }),
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
                             modifier = Modifier.weight(1f),

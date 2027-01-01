@@ -239,21 +239,464 @@ object FormatUtils {
     }
 
     private val MONTH_PREFIX_REGEX = Regex("^\\d{4}-\\d{2}")
+    private val STRICT_MONTH_REGEX = Regex("^\\d{4}-\\d{2}$")
+    const val BASELINE_MONTH_KEY = "0000-00"
+    private const val MAX_HISTORY_JSON_CHARS = 23500
+
+    fun normalizeMonthKeyOrDefault(raw: String, fallback: String = defaultBillingMonthKey()): String {
+        val candidate = raw.trim().take(7)
+        if (STRICT_MONTH_REGEX.matches(candidate)) return candidate
+        val fb = fallback.trim().take(7)
+        return if (STRICT_MONTH_REGEX.matches(fb)) fb else currentMonthKey()
+    }
+
+    data class UnitMonthSnapshot(
+        val buildingName: String = "",
+        val monthlyRent: Double = 0.0,
+        val serviceCharge: Double = 0.0,
+        val securityDeposit: Double = 0.0,
+        val dueDay: Long = DEFAULT_DUE_DAY_NEXT_MONTH.toLong(),
+        val status: String = com.example.data.UnitOccupancyStatus.VACANT.name,
+        val tenantName: String = "",
+        val tenantPhone: String = "",
+        val tenantEmail: String = "",
+        val leaseStart: String = "",
+        val leaseEnd: String = "",
+    )
+
+    data class ProfileMonthSnapshot(
+        val propertyName: String = "Kazi Villa",
+        val landlordName: String = "",
+        val landlordPhone: String = "",
+        val landlordEmail: String = "",
+        val propertyAddress: String = "",
+        val paymentInstructions: String = "",
+    )
+
+    private fun UnitMonthSnapshot.toMap(): Map<String, Any> = mapOf(
+        "buildingName" to buildingName,
+        "monthlyRent" to monthlyRent,
+        "serviceCharge" to serviceCharge,
+        "securityDeposit" to securityDeposit,
+        "dueDay" to dueDay,
+        "status" to status,
+        "tenantName" to tenantName,
+        "tenantPhone" to tenantPhone,
+        "tenantEmail" to tenantEmail,
+        "leaseStart" to leaseStart,
+        "leaseEnd" to leaseEnd,
+    )
+
+    private fun unitSnapshotFromMap(m: Map<String, String>, fallback: com.example.data.RentalUnit): UnitMonthSnapshot =
+        UnitMonthSnapshot(
+            buildingName = m["buildingName"] ?: fallback.buildingName,
+            monthlyRent = m["monthlyRent"]?.toDoubleOrNull()?.coerceIn(0.0, 100_000_000.0) ?: fallback.monthlyRent,
+            serviceCharge = m["serviceCharge"]?.toDoubleOrNull()?.coerceIn(0.0, 100_000_000.0) ?: fallback.serviceCharge,
+            securityDeposit = m["securityDeposit"]?.toDoubleOrNull()?.coerceIn(0.0, 100_000_000.0) ?: fallback.securityDeposit,
+            dueDay = m["dueDay"]?.toLongOrNull()?.coerceIn(1L, 28L) ?: fallback.dueDay.coerceIn(1L, 28L),
+            status = com.example.data.UnitOccupancyStatus.safeParse(m["status"] ?: fallback.status).name,
+            tenantName = m["tenantName"] ?: fallback.tenantName,
+            tenantPhone = m["tenantPhone"] ?: fallback.tenantPhone,
+            tenantEmail = m["tenantEmail"] ?: fallback.tenantEmail,
+            leaseStart = m["leaseStart"] ?: fallback.leaseStart,
+            leaseEnd = m["leaseEnd"] ?: fallback.leaseEnd,
+        )
+
+    private fun snapshotFromUnit(unit: com.example.data.RentalUnit): UnitMonthSnapshot =
+        UnitMonthSnapshot(
+            buildingName = unit.buildingName.trim().take(100),
+            monthlyRent = unit.monthlyRent.coerceIn(0.0, 100_000_000.0),
+            serviceCharge = unit.serviceCharge.coerceIn(0.0, 100_000_000.0),
+            securityDeposit = unit.securityDeposit.coerceIn(0.0, 100_000_000.0),
+            dueDay = unit.dueDay.coerceIn(1L, 28L),
+            status = com.example.data.UnitOccupancyStatus.safeParse(unit.status).name,
+            tenantName = unit.tenantName.trim().take(100),
+            tenantPhone = unit.tenantPhone.trim().take(40),
+            tenantEmail = unit.tenantEmail.trim().take(120),
+            leaseStart = unit.leaseStart.trim().take(20),
+            leaseEnd = unit.leaseEnd.trim().take(20),
+        )
+
+    private fun applyUnitSnapshot(unit: com.example.data.RentalUnit, s: UnitMonthSnapshot): com.example.data.RentalUnit =
+        unit.copy(
+            buildingName = s.buildingName,
+            monthlyRent = s.monthlyRent,
+            serviceCharge = s.serviceCharge,
+            securityDeposit = s.securityDeposit,
+            dueDay = s.dueDay.coerceIn(1L, 28L),
+            status = com.example.data.UnitOccupancyStatus.safeParse(s.status).name,
+            tenantName = s.tenantName,
+            tenantPhone = s.tenantPhone,
+            tenantEmail = s.tenantEmail,
+            leaseStart = s.leaseStart,
+            leaseEnd = s.leaseEnd,
+        )
+
+    private fun ProfileMonthSnapshot.toMap(): Map<String, Any> = mapOf(
+        "propertyName" to propertyName,
+        "landlordName" to landlordName,
+        "landlordPhone" to landlordPhone,
+        "landlordEmail" to landlordEmail,
+        "propertyAddress" to propertyAddress,
+        "paymentInstructions" to paymentInstructions,
+    )
+
+    private fun profileSnapshotFromMap(
+        m: Map<String, String>,
+        fallback: com.example.data.LandlordProfile,
+    ): ProfileMonthSnapshot = ProfileMonthSnapshot(
+        propertyName = (m["propertyName"] ?: fallback.propertyName).ifBlank { "Kazi Villa" },
+        landlordName = m["landlordName"] ?: fallback.landlordName,
+        landlordPhone = m["landlordPhone"] ?: fallback.landlordPhone,
+        landlordEmail = m["landlordEmail"] ?: fallback.landlordEmail,
+        propertyAddress = m["propertyAddress"] ?: fallback.propertyAddress,
+        paymentInstructions = m["paymentInstructions"] ?: fallback.paymentInstructions,
+    )
+
+    private fun snapshotFromProfile(profile: com.example.data.LandlordProfile): ProfileMonthSnapshot =
+        ProfileMonthSnapshot(
+            propertyName = profile.propertyName.trim().ifBlank { "Kazi Villa" }.take(100),
+            landlordName = profile.landlordName.trim().take(100),
+            landlordPhone = profile.landlordPhone.trim().take(40),
+            landlordEmail = profile.landlordEmail.trim().take(120),
+            propertyAddress = profile.propertyAddress.trim().take(250),
+            paymentInstructions = profile.paymentInstructions.trim().take(400),
+        )
+
+    private fun applyProfileSnapshot(
+        profile: com.example.data.LandlordProfile,
+        s: ProfileMonthSnapshot,
+    ): com.example.data.LandlordProfile = profile.copy(
+        propertyName = s.propertyName.ifBlank { "Kazi Villa" },
+        landlordName = s.landlordName,
+        landlordPhone = s.landlordPhone,
+        landlordEmail = s.landlordEmail,
+        propertyAddress = s.propertyAddress,
+        paymentInstructions = s.paymentInstructions,
+    )
+
+    // Pure-Kotlin nested JSON object-of-objects codec (works in both Android runtime and pure-JVM unit tests).
+    private class PureJsonCursor(private val src: String) {
+        var pos = 0
+
+        fun skipWs() {
+            while (pos < src.length && src[pos].isWhitespace()) pos++
+        }
+
+        fun peek(): Char? {
+            skipWs()
+            return if (pos < src.length) src[pos] else null
+        }
+
+        fun readString(): String {
+            skipWs()
+            if (pos >= src.length || src[pos] != '"') return ""
+            pos++
+            val sb = StringBuilder()
+            while (pos < src.length) {
+                val ch = src[pos++]
+                if (ch == '"') break
+                if (ch == '\\' && pos < src.length) {
+                    val esc = src[pos++]
+                    when (esc) {
+                        '"' -> sb.append('"')
+                        '\\' -> sb.append('\\')
+                        '/' -> sb.append('/')
+                        'b' -> sb.append('\b')
+                        'f' -> sb.append('\u000C')
+                        'n' -> sb.append('\n')
+                        'r' -> sb.append('\r')
+                        't' -> sb.append('\t')
+                        'u' -> {
+                            if (pos + 4 <= src.length) {
+                                val hex = src.substring(pos, pos + 4)
+                                val code = hex.toIntOrNull(16)
+                                if (code != null) {
+                                    sb.append(code.toChar())
+                                    pos += 4
+                                }
+                            }
+                        }
+                        else -> sb.append(esc)
+                    }
+                } else {
+                    sb.append(ch)
+                }
+            }
+            return sb.toString()
+        }
+
+        fun skipValue() {
+            when (peek()) {
+                '"' -> readString()
+                '{' -> {
+                    pos++
+                    while (pos < src.length) {
+                        if (peek() == '}') {
+                            pos++
+                            return
+                        }
+                        readString()
+                        skipWs()
+                        if (pos < src.length && src[pos] == ':') pos++
+                        skipValue()
+                        if (peek() == ',') pos++
+                    }
+                }
+                '[' -> {
+                    pos++
+                    while (pos < src.length) {
+                        if (peek() == ']') {
+                            pos++
+                            return
+                        }
+                        skipValue()
+                        if (peek() == ',') pos++
+                    }
+                }
+                else -> {
+                    while (pos < src.length && src[pos] != ',' && src[pos] != '}' && src[pos] != ']' && !src[pos].isWhitespace()) {
+                        pos++
+                    }
+                }
+            }
+        }
+
+        fun readScalarAsString(): String? {
+            return when (peek()) {
+                '"' -> readString()
+                '{', '[' -> {
+                    skipValue()
+                    null
+                }
+                'n' -> {
+                    skipValue()
+                    null
+                }
+                else -> {
+                    val start = pos
+                    while (pos < src.length && src[pos] != ',' && src[pos] != '}' && src[pos] != ']' && !src[pos].isWhitespace()) {
+                        pos++
+                    }
+                    src.substring(start, pos).takeIf { it.isNotEmpty() && it != "null" }
+                }
+            }
+        }
+
+        fun readFlatObject(): Map<String, String> {
+            skipWs()
+            if (pos >= src.length || src[pos] != '{') {
+                skipValue()
+                return emptyMap()
+            }
+            pos++
+            val result = linkedMapOf<String, String>()
+            while (pos < src.length) {
+                val p = peek() ?: break
+                if (p == '}') {
+                    pos++
+                    break
+                }
+                val key = readString()
+                skipWs()
+                if (pos < src.length && src[pos] == ':') pos++
+                val v = readScalarAsString()
+                if (key.isNotEmpty() && v != null) {
+                    result[key] = v
+                }
+                if (peek() == ',') pos++
+            }
+            return result
+        }
+
+        fun readNestedObject(): Map<String, Map<String, String>> {
+            skipWs()
+            if (pos >= src.length || src[pos] != '{') return emptyMap()
+            pos++
+            val result = linkedMapOf<String, Map<String, String>>()
+            while (pos < src.length) {
+                val p = peek() ?: break
+                if (p == '}') {
+                    pos++
+                    break
+                }
+                val key = readString()
+                skipWs()
+                if (pos < src.length && src[pos] == ':') pos++
+                val inner = readFlatObject()
+                if (key.isNotEmpty() && inner.isNotEmpty()) {
+                    result[key] = inner
+                }
+                if (peek() == ',') pos++
+            }
+            return result
+        }
+    }
+
+    private fun escapeJsonString(raw: String): String {
+        val sb = StringBuilder(raw.length + 8)
+        sb.append('"')
+        for (ch in raw) {
+            when (ch) {
+                '"' -> sb.append("\\\"")
+                '\\' -> sb.append("\\\\")
+                '\b' -> sb.append("\\b")
+                '\u000C' -> sb.append("\\f")
+                '\n' -> sb.append("\\n")
+                '\r' -> sb.append("\\r")
+                '\t' -> sb.append("\\t")
+                else -> {
+                    if (ch.code < 0x20) {
+                        sb.append(String.format(Locale.US, "\\u%04x", ch.code))
+                    } else {
+                        sb.append(ch)
+                    }
+                }
+            }
+        }
+        sb.append('"')
+        return sb.toString()
+    }
+
+    private fun encodeNestedJson(entries: Map<String, Map<String, Any>>): String {
+        if (entries.isEmpty()) return ""
+        val ordered = entries.toSortedMap()
+        fun buildFor(map: Map<String, Map<String, Any>>): String = buildString {
+            append('{')
+            var firstMonth = true
+            for ((mk, fields) in map) {
+                if (!firstMonth) append(',')
+                firstMonth = false
+                append(escapeJsonString(mk)).append(":{")
+                var firstField = true
+                for ((k, v) in fields) {
+                    if (!firstField) append(',')
+                    firstField = false
+                    append(escapeJsonString(k)).append(':')
+                    when (v) {
+                        is Number -> {
+                            if (v is Double && v % 1.0 == 0.0 && v >= Long.MIN_VALUE.toDouble() && v <= Long.MAX_VALUE.toDouble()) {
+                                append(v.toLong())
+                            } else {
+                                append(v.toString())
+                            }
+                        }
+                        is Boolean -> append(if (v) "true" else "false")
+                        else -> append(escapeJsonString(v.toString()))
+                    }
+                }
+                append('}')
+            }
+            append('}')
+        }
+        var current = ordered
+        var encoded = buildFor(current)
+        while (encoded.length > MAX_HISTORY_JSON_CHARS && current.size > 1) {
+            val dropKey = current.keys.firstOrNull { it != BASELINE_MONTH_KEY } ?: current.keys.first()
+            current = current.filterKeys { it != dropKey }.toSortedMap()
+            encoded = buildFor(current)
+        }
+        return if (encoded.length <= MAX_HISTORY_JSON_CHARS) encoded else ""
+    }
+
+    fun parseUnitHistory(unit: com.example.data.RentalUnit): Map<String, UnitMonthSnapshot> {
+        val raw = unit.monthlyHistory.trim()
+        if (raw.isEmpty() || !raw.startsWith("{")) return emptyMap()
+        val parsed = runCatching { PureJsonCursor(raw).readNestedObject() }.getOrDefault(emptyMap())
+        val result = linkedMapOf<String, UnitMonthSnapshot>()
+        for ((mk, fields) in parsed) {
+            if (mk == BASELINE_MONTH_KEY || STRICT_MONTH_REGEX.matches(mk)) {
+                result[mk] = unitSnapshotFromMap(fields, unit)
+            }
+        }
+        return result
+    }
+
+    fun resolveUnitForMonth(unit: com.example.data.RentalUnit, monthKey: String): com.example.data.RentalUnit {
+        if (unit.monthlyHistory.isBlank() || !MONTH_PREFIX_REGEX.containsMatchIn(monthKey)) return unit
+        val target = monthKey.trim().take(7)
+        val history = parseUnitHistory(unit)
+        if (history.isEmpty()) return unit
+        val bestKey = history.keys.filter { it <= target }.maxOrNull() ?: return unit
+        val snap = history[bestKey] ?: return unit
+        return applyUnitSnapshot(unit, snap)
+    }
+
+    fun applyUnitUpdateForMonth(
+        before: com.example.data.RentalUnit?,
+        edited: com.example.data.RentalUnit,
+        effectiveMonth: String,
+    ): com.example.data.RentalUnit {
+        val effMonth = normalizeMonthKeyOrDefault(effectiveMonth)
+        val baseForHistory = before ?: edited
+        val history = parseUnitHistory(baseForHistory).toMutableMap()
+        if (before != null && history.keys.none { it < effMonth }) {
+            history[BASELINE_MONTH_KEY] = snapshotFromUnit(before)
+        }
+        history[effMonth] = snapshotFromUnit(edited)
+        val latest = history.maxByOrNull { it.key }?.value ?: snapshotFromUnit(edited)
+        val encoded = encodeNestedJson(history.mapValues { it.value.toMap() })
+        return applyUnitSnapshot(edited, latest).copy(monthlyHistory = encoded)
+    }
+
+    fun parseProfileHistory(profile: com.example.data.LandlordProfile): Map<String, ProfileMonthSnapshot> {
+        val raw = profile.monthlyHistory.trim()
+        if (raw.isEmpty() || !raw.startsWith("{")) return emptyMap()
+        val parsed = runCatching { PureJsonCursor(raw).readNestedObject() }.getOrDefault(emptyMap())
+        val result = linkedMapOf<String, ProfileMonthSnapshot>()
+        for ((mk, fields) in parsed) {
+            if (mk == BASELINE_MONTH_KEY || STRICT_MONTH_REGEX.matches(mk)) {
+                result[mk] = profileSnapshotFromMap(fields, profile)
+            }
+        }
+        return result
+    }
+
+    fun resolveProfileForMonth(
+        profile: com.example.data.LandlordProfile,
+        monthKey: String,
+    ): com.example.data.LandlordProfile {
+        if (profile.monthlyHistory.isBlank() || !MONTH_PREFIX_REGEX.containsMatchIn(monthKey)) return profile
+        val target = monthKey.trim().take(7)
+        val history = parseProfileHistory(profile)
+        if (history.isEmpty()) return profile
+        val bestKey = history.keys.filter { it <= target }.maxOrNull() ?: return profile
+        val snap = history[bestKey] ?: return profile
+        return applyProfileSnapshot(profile, snap)
+    }
+
+    fun applyProfileUpdateForMonth(
+        before: com.example.data.LandlordProfile?,
+        edited: com.example.data.LandlordProfile,
+        effectiveMonth: String,
+    ): com.example.data.LandlordProfile {
+        val effMonth = normalizeMonthKeyOrDefault(effectiveMonth)
+        val baseForHistory = before ?: edited
+        val history = parseProfileHistory(baseForHistory).toMutableMap()
+        if (before != null && history.keys.none { it < effMonth }) {
+            history[BASELINE_MONTH_KEY] = snapshotFromProfile(before)
+        }
+        history[effMonth] = snapshotFromProfile(edited)
+        val latest = history.maxByOrNull { it.key }?.value ?: snapshotFromProfile(edited)
+        val encoded = encodeNestedJson(history.mapValues { it.value.toMap() })
+        return applyProfileSnapshot(edited, latest).copy(monthlyHistory = encoded)
+    }
 
     /**
      * Returns true if [unit] was occupied during [monthKey] ("YYYY-MM").
-     * A unit is considered vacant for [monthKey] if its status is VACANT, if its `leaseStart`
-     * falls in a later month, or if its `leaseEnd` fell in an earlier month.
+     * Resolves month-specific snapshot history before checking status and lease dates so
+     * future-month changes never alter past months' occupancy.
      */
     fun isUnitOccupiedInMonth(unit: com.example.data.RentalUnit, monthKey: String): Boolean {
-        if (!unit.occupied) return false
+        val resolved = resolveUnitForMonth(unit, monthKey)
+        if (!resolved.occupied) return false
         if (!MONTH_PREFIX_REGEX.containsMatchIn(monthKey)) return true
         val targetMonth = monthKey.take(7)
-        val start = unit.leaseStart.trim()
+        val start = resolved.leaseStart.trim()
         if (MONTH_PREFIX_REGEX.containsMatchIn(start) && start.take(7) > targetMonth) {
             return false
         }
-        val end = unit.leaseEnd.trim()
+        val end = resolved.leaseEnd.trim()
         if (MONTH_PREFIX_REGEX.containsMatchIn(end) && end.take(7) < targetMonth) {
             return false
         }
@@ -263,11 +706,10 @@ object FormatUtils {
     /**
      * Computes unpaid arrears from bills prior to [targetMonthKey] for [unitId].
      * When [unit] is provided:
+     * - Resolves [unit] for [targetMonthKey] so past-month history is preserved.
      * - Returns 0.0 if [unit] was vacant during [targetMonthKey].
      * - Ignores prior bills earlier than the current tenant's `leaseStart` month so a previous tenant's
      *   balance before a vacancy does not roll onto a new lease.
-     * Walks backwards chronologically and stops once a prior bill with `previousArrears > 0`
-     * is encountered, because that bill already rolled older unpaid balances into its total.
      */
     fun calculatePreviousArrears(
         bills: List<com.example.data.RentBill>,
@@ -276,8 +718,9 @@ object FormatUtils {
         unit: com.example.data.RentalUnit? = null,
     ): Double {
         if (unitId.isBlank() || targetMonthKey.isBlank()) return 0.0
-        if (unit != null && !isUnitOccupiedInMonth(unit, targetMonthKey)) return 0.0
-        val leaseStartMonth = unit?.takeIf { it.occupied }?.leaseStart?.trim()
+        val resolvedUnit = unit?.let { resolveUnitForMonth(it, targetMonthKey) }
+        if (resolvedUnit != null && !isUnitOccupiedInMonth(resolvedUnit, targetMonthKey)) return 0.0
+        val leaseStartMonth = resolvedUnit?.takeIf { it.occupied }?.leaseStart?.trim()
             ?.takeIf { MONTH_PREFIX_REGEX.containsMatchIn(it) }
             ?.take(7)
         val priorBills = bills

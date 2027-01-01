@@ -158,6 +158,11 @@ interface AppStrings {
     val perMonthSuffix: String
     val deleteUnitConfirmTitle: (String) -> String
     val deleteUnitConfirmMsg: String
+    val effectiveFromMonthLabel: String
+    val thisMonthChipLabel: (String) -> String
+    val nextMonthChipLabel: (String) -> String
+    val unitEffectiveMonthHint: (String) -> String
+    val profileEffectiveMonthHint: (String) -> String
 
     // Unit Detail
     val tabOverview: String
@@ -487,6 +492,15 @@ object EnglishStrings : AppStrings {
     override val perMonthSuffix = "/ mo"
     override val deleteUnitConfirmTitle: (String) -> String = { u -> "Delete $u?" }
     override val deleteUnitConfirmMsg = "This removes the unit profile. Existing bills and ledger records remain saved."
+    override val effectiveFromMonthLabel = "Effective From Month"
+    override val thisMonthChipLabel: (String) -> String = { m -> "This Month ($m)" }
+    override val nextMonthChipLabel: (String) -> String = { m -> "Next Month ($m)" }
+    override val unitEffectiveMonthHint: (String) -> String = { m ->
+        "Updates rent, tenant & billing from $m onward. Earlier months remain unchanged."
+    }
+    override val profileEffectiveMonthHint: (String) -> String = { m ->
+        "Updates owner & property details from $m onward. Earlier months' bills & statements remain unchanged."
+    }
 
     override val tabOverview = "Overview"
     override val tabBills = "Bills"
@@ -818,6 +832,15 @@ object BanglaStrings : AppStrings {
     override val perMonthSuffix = "/ মাস"
     override val deleteUnitConfirmTitle: (String) -> String = { u -> "$u মুছে ফেলবেন?" }
     override val deleteUnitConfirmMsg = "ফ্ল্যাটের প্রোফাইল মুছে যাবে, তবে আগের বিল ও আয়-ব্যয়ের হিসাব থেকে যাবে।"
+    override val effectiveFromMonthLabel = "কার্যকর মাস"
+    override val thisMonthChipLabel: (String) -> String = { m -> "এই মাস ($m)" }
+    override val nextMonthChipLabel: (String) -> String = { m -> "পরের মাস ($m)" }
+    override val unitEffectiveMonthHint: (String) -> String = { m ->
+        "শুধু $m ও তার পরের মাসগুলোতে এই ভাড়া ও তথ্য হিসাব হবে — আগের মাসের হিসাব পরিবর্তন হবে না।"
+    }
+    override val profileEffectiveMonthHint: (String) -> String = { m ->
+        "শুধু $m থেকে নতুন মালিক ও বাড়ির তথ্য দেখাবে — আগের মাসের PDF বিল ও হিসাব পরিবর্তন হবে না।"
+    }
 
     override val tabOverview = "তথ্য"
     override val tabBills = "বিল"

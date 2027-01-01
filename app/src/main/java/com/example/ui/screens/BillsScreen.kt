@@ -108,7 +108,8 @@ fun BillsScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val s = appStrings()
-    val currency = profile.currencySymbol.ifBlank { "৳" }
+    val monthProfile = remember(profile, monthKey) { FormatUtils.resolveProfileForMonth(profile, monthKey) }
+    val currency = monthProfile.currencySymbol.ifBlank { "৳" }
     var filter by remember { mutableStateOf("ALL") }
     var showCreateBill by remember { mutableStateOf(false) }
     var editTarget by remember { mutableStateOf<RentBill?>(null) }
@@ -127,7 +128,8 @@ fun BillsScreen(
         }
     }
 
-    val unitsMap = remember(units) { units.associateBy { it.id } }
+    val resolvedUnits = remember(units, monthKey) { units.map { FormatUtils.resolveUnitForMonth(it, monthKey) } }
+    val unitsMap = remember(resolvedUnits) { resolvedUnits.associateBy { it.id } }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -281,7 +283,7 @@ fun BillsScreen(
             }
 
             if (monthBills.isEmpty()) {
-                val hasOccupiedInMonth = units.any { FormatUtils.isUnitOccupiedInMonth(it, monthKey) }
+                val hasOccupiedInMonth = resolvedUnits.any { FormatUtils.isUnitOccupiedInMonth(it, monthKey) }
                 item {
                     EmptyStatePanel(
                         icon = Icons.Rounded.ReceiptLong,
@@ -294,7 +296,10 @@ fun BillsScreen(
                 }
             } else {
                 items(monthBills, key = { it.id }) { bill ->
-                    val unit = unitsMap[bill.unitId]
+                    val billMonth = bill.billingMonth.ifBlank { monthKey }
+                    val unit = units.firstOrNull { it.id == bill.unitId }?.let { FormatUtils.resolveUnitForMonth(it, billMonth) }
+                    val billProfile = FormatUtils.resolveProfileForMonth(profile, billMonth)
+                    val billCurrency = billProfile.currencySymbol.ifBlank { currency }
                     val isPaid = bill.statusEnum == BillStatus.PAID
                     val isOverdue = !isPaid && (bill.statusEnum == BillStatus.OVERDUE || bill.dueDate < FormatUtils.todayIso())
 
@@ -388,7 +393,7 @@ fun BillsScreen(
                                     OutlinedButton(
                                         onClick = {
                                             scope.launch {
-                                                RentBillPdfGenerator.generatePdf(context, bill, unit, profile)
+                                                RentBillPdfGenerator.generatePdf(context, bill, unit, billProfile)
                                                     .onSuccess { RentBillPdfGenerator.openPdf(context, it) }
                                                     .onFailure { Toast.makeText(context, "PDF generation failed.", Toast.LENGTH_SHORT).show() }
                                             }
@@ -452,15 +457,15 @@ fun BillsScreen(
                                             onClick = {
                                                 scope.launch {
                                                     val msg = FormatUtils.renderTemplate(
-                                                        if (isPaid) profile.receiptTemplate else if (isOverdue) profile.overdueTemplate else profile.rentReminderTemplate,
+                                                        if (isPaid) billProfile.receiptTemplate else if (isOverdue) billProfile.overdueTemplate else billProfile.rentReminderTemplate,
                                                         bill.tenantName,
                                                         bill.unitNumber,
-                                                        unit?.buildingName?.ifBlank { profile.propertyName } ?: profile.propertyName,
+                                                        unit?.buildingName?.ifBlank { billProfile.propertyName } ?: billProfile.propertyName,
                                                         bill.billingMonth,
-                                                        FormatUtils.currency(if (isPaid) bill.totalAmount else bill.balanceDue, currency),
+                                                        FormatUtils.currency(if (isPaid) bill.totalAmount else bill.balanceDue, billCurrency),
                                                         bill.dueDate,
                                                     )
-                                                    val pdf = RentBillPdfGenerator.generatePdf(context, bill, unit, profile).getOrNull()
+                                                    val pdf = RentBillPdfGenerator.generatePdf(context, bill, unit, billProfile).getOrNull()
                                                     MessagingDispatcher.sendViaWhatsApp(context, bill.tenantPhone, msg, pdf)
                                                     onLogReminder(bill, LogChannel.WHATSAPP, if (isPaid) ReminderType.RECEIPT else if (isOverdue) ReminderType.OVERDUE else ReminderType.MONTHLY_DUE, msg)
                                                 }
@@ -487,15 +492,15 @@ fun BillsScreen(
                                             onClick = {
                                                 scope.launch {
                                                     val msg = FormatUtils.renderTemplate(
-                                                        if (isPaid) profile.receiptTemplate else if (isOverdue) profile.overdueTemplate else profile.rentReminderTemplate,
+                                                        if (isPaid) billProfile.receiptTemplate else if (isOverdue) billProfile.overdueTemplate else billProfile.rentReminderTemplate,
                                                         bill.tenantName,
                                                         bill.unitNumber,
-                                                        unit?.buildingName?.ifBlank { profile.propertyName } ?: profile.propertyName,
+                                                        unit?.buildingName?.ifBlank { billProfile.propertyName } ?: billProfile.propertyName,
                                                         bill.billingMonth,
-                                                        FormatUtils.currency(if (isPaid) bill.totalAmount else bill.balanceDue, currency),
+                                                        FormatUtils.currency(if (isPaid) bill.totalAmount else bill.balanceDue, billCurrency),
                                                         bill.dueDate,
                                                     )
-                                                    val pdf = RentBillPdfGenerator.generatePdf(context, bill, unit, profile).getOrNull()
+                                                    val pdf = RentBillPdfGenerator.generatePdf(context, bill, unit, billProfile).getOrNull()
                                                     MessagingDispatcher.sendViaImo(context, msg, pdf)
                                                     onLogReminder(bill, LogChannel.IMO, if (isPaid) ReminderType.RECEIPT else if (isOverdue) ReminderType.OVERDUE else ReminderType.MONTHLY_DUE, msg)
                                                 }
@@ -553,15 +558,15 @@ fun BillsScreen(
     }
 
     if (showCreateBill) {
-        if (units.isEmpty()) {
+        if (resolvedUnits.isEmpty()) {
             showCreateBill = false
             Toast.makeText(context, "Add a rental unit before creating a bill.", Toast.LENGTH_SHORT).show()
         } else {
             BillFormSheet(
-                units = units,
-                preselectedUnit = units.firstOrNull { FormatUtils.isUnitOccupiedInMonth(it, monthKey) }
-                    ?: units.firstOrNull { it.occupied }
-                    ?: units.first(),
+                units = resolvedUnits,
+                preselectedUnit = resolvedUnits.firstOrNull { FormatUtils.isUnitOccupiedInMonth(it, monthKey) }
+                    ?: resolvedUnits.firstOrNull { it.occupied }
+                    ?: resolvedUnits.first(),
                 monthKey = monthKey,
                 existingBills = bills,
                 currencySymbol = currency,
@@ -572,13 +577,16 @@ fun BillsScreen(
     }
 
     editTarget?.let { target ->
+        val editMonth = target.billingMonth.ifBlank { monthKey }
+        val editUnits = units.map { FormatUtils.resolveUnitForMonth(it, editMonth) }
+        val editCurrency = FormatUtils.resolveProfileForMonth(profile, editMonth).currencySymbol.ifBlank { "৳" }
         BillFormSheet(
-            units = units,
-            preselectedUnit = unitsMap[target.unitId],
-            monthKey = target.billingMonth.ifBlank { monthKey },
+            units = editUnits,
+            preselectedUnit = editUnits.firstOrNull { it.id == target.unitId },
+            monthKey = editMonth,
             initialBill = target,
             existingBills = bills,
-            currencySymbol = currency,
+            currencySymbol = editCurrency,
             onDismiss = { editTarget = null },
             onSave = { updated -> onSaveBill(updated) { editTarget = null } },
         )

@@ -84,6 +84,7 @@ service cloud.firestore {
         && isOptString(data, 'rentReminderTemplate', 800)
         && isOptString(data, 'overdueTemplate', 800)
         && isOptString(data, 'receiptTemplate', 800)
+        && isOptString(data, 'monthlyHistory', 24000)
         && isValidTimestamp(data.createdAt)
         && isValidTimestamp(data.updatedAt);
     }
@@ -109,6 +110,7 @@ service cloud.firestore {
         && (!('toLetEnabled' in data) || data.toLetEnabled is bool)
         && isOptString(data, 'availableFrom', 20)
         && isOptString(data, 'publicNote', 600)
+        && isOptString(data, 'monthlyHistory', 24000)
         && isValidTimestamp(data.createdAt)
         && isValidTimestamp(data.updatedAt);
     }
@@ -331,7 +333,7 @@ service cloud.firestore {
           'propertyAddress', 'currencySymbol', 'paymentInstructions',
           'reminderEnabled', 'reminderDayOfMonth', 'reminderHour', 'reminderMinute',
           'defaultChannel', 'rentReminderTemplate', 'overdueTemplate', 'receiptTemplate',
-          'createdAt', 'updatedAt'
+          'monthlyHistory', 'createdAt', 'updatedAt'
         ])
         && isValidLandlordProfile(incoming(), userId);
 
@@ -345,7 +347,7 @@ service cloud.firestore {
           'propertyAddress', 'currencySymbol', 'paymentInstructions',
           'reminderEnabled', 'reminderDayOfMonth', 'reminderHour', 'reminderMinute',
           'defaultChannel', 'rentReminderTemplate', 'overdueTemplate', 'receiptTemplate',
-          'updatedAt'
+          'monthlyHistory', 'updatedAt'
         ]);
 
       allow delete: if false;
@@ -366,7 +368,7 @@ service cloud.firestore {
             'monthlyRent', 'serviceCharge', 'securityDeposit', 'dueDay', 'status',
             'tenantName', 'tenantPhone', 'tenantEmail', 'leaseStart', 'leaseEnd',
             'emergencyContact', 'notes', 'toLetEnabled', 'availableFrom', 'publicNote',
-            'createdAt', 'updatedAt'
+            'monthlyHistory', 'createdAt', 'updatedAt'
           ])
           && isValidRentalUnit(incoming(), userId);
 
@@ -380,7 +382,7 @@ service cloud.firestore {
             'monthlyRent', 'serviceCharge', 'securityDeposit', 'dueDay', 'status',
             'tenantName', 'tenantPhone', 'tenantEmail', 'leaseStart', 'leaseEnd',
             'emergencyContact', 'notes', 'toLetEnabled', 'availableFrom', 'publicNote',
-            'updatedAt'
+            'monthlyHistory', 'updatedAt'
           ]);
 
         allow delete: if canAccessWorkspace(userId) && isValidId(unitId);

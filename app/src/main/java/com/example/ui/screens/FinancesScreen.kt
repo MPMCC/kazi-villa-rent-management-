@@ -113,7 +113,8 @@ fun FinancesScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val s = appStrings()
-    val currency = profile.currencySymbol.ifBlank { "৳" }
+    val monthProfile = remember(profile, summary.monthKey) { FormatUtils.resolveProfileForMonth(profile, summary.monthKey) }
+    val currency = monthProfile.currencySymbol.ifBlank { "৳" }
     var filter by remember { mutableStateOf("ALL") }
     var editTx by remember { mutableStateOf<LedgerTransaction?>(null) }
     var deleteTx by remember { mutableStateOf<LedgerTransaction?>(null) }
@@ -179,7 +180,7 @@ fun FinancesScreen(
                                 MonthlyStatementPdfGenerator.generatePdf(
                                     context = context,
                                     monthKey = summary.monthKey,
-                                    profile = profile,
+                                    profile = monthProfile,
                                     bills = bills,
                                     transactions = transactions,
                                 ).onSuccess { file ->
@@ -502,7 +503,7 @@ fun FinancesScreen(
 
     readyPdfFile?.let { file ->
         val monthLbl = FormatUtils.monthLabel(summary.monthKey)
-        val shareMsg = "${profile.propertyName.ifBlank { "Kazi Villa" }} — Monthly Income & Expense Statement ($monthLbl)\n" +
+        val shareMsg = "${monthProfile.propertyName.ifBlank { "Kazi Villa" }} — Monthly Income & Expense Statement ($monthLbl)\n" +
             "${s.incomeLabel}: ${FormatUtils.currency(summary.monthIncome, currency)} | " +
             "${s.expensesLabel}: ${FormatUtils.currency(summary.monthExpense, currency)} | " +
             "Net: ${FormatUtils.currency(summary.netOperatingIncome, currency)}"

@@ -367,33 +367,41 @@ class RentRepository(
         }
     }
 
-    suspend fun saveProfile(workspaceId: String, profile: LandlordProfile): Result<Unit> {
+    suspend fun saveProfile(
+        workspaceId: String,
+        profile: LandlordProfile,
+        effectiveMonth: String = com.example.util.FormatUtils.defaultBillingMonthKey(),
+    ): Result<Unit> {
         val path = "users/$workspaceId"
         return try {
             requireSignedInUserId()
-            val propertyName = profile.propertyName.trim().ifBlank { "Kazi Villa" }.take(100)
-            val currency = profile.currencySymbol.trim().ifBlank { "৳" }.take(8)
-            val day = profile.reminderDayOfMonth.coerceIn(1L, 28L)
-            val hour = profile.reminderHour.coerceIn(0L, 23L)
-            val minute = profile.reminderMinute.coerceIn(0L, 59L)
+            val effMonth = com.example.util.FormatUtils.normalizeMonthKeyOrDefault(effectiveMonth)
             val docRef = userDoc(workspaceId)
             val snapshot = docRef.get().await()
+            val beforeProfile = if (snapshot.exists()) snapshot.toObject(LandlordProfile::class.java) else null
+            val merged = com.example.util.FormatUtils.applyProfileUpdateForMonth(beforeProfile, profile, effMonth)
+            val propertyName = merged.propertyName.trim().ifBlank { "Kazi Villa" }.take(100)
+            val currency = merged.currencySymbol.trim().ifBlank { "৳" }.take(8)
+            val day = merged.reminderDayOfMonth.coerceIn(1L, 28L)
+            val hour = merged.reminderHour.coerceIn(0L, 23L)
+            val minute = merged.reminderMinute.coerceIn(0L, 59L)
             val common = mapOf(
                 "propertyName" to propertyName,
-                "landlordName" to profile.landlordName.trim().take(100),
-                "landlordPhone" to profile.landlordPhone.trim().take(40),
-                "landlordEmail" to profile.landlordEmail.trim().take(120),
-                "propertyAddress" to profile.propertyAddress.trim().take(250),
+                "landlordName" to merged.landlordName.trim().take(100),
+                "landlordPhone" to merged.landlordPhone.trim().take(40),
+                "landlordEmail" to merged.landlordEmail.trim().take(120),
+                "propertyAddress" to merged.propertyAddress.trim().take(250),
                 "currencySymbol" to currency,
-                "paymentInstructions" to profile.paymentInstructions.trim().take(400),
-                "reminderEnabled" to profile.reminderEnabled,
+                "paymentInstructions" to merged.paymentInstructions.trim().take(400),
+                "reminderEnabled" to merged.reminderEnabled,
                 "reminderDayOfMonth" to day,
                 "reminderHour" to hour,
                 "reminderMinute" to minute,
-                "defaultChannel" to ReminderChannel.safeParse(profile.defaultChannel).name,
-                "rentReminderTemplate" to profile.rentReminderTemplate.trim().take(800),
-                "overdueTemplate" to profile.overdueTemplate.trim().take(800),
-                "receiptTemplate" to profile.receiptTemplate.trim().take(800),
+                "defaultChannel" to ReminderChannel.safeParse(merged.defaultChannel).name,
+                "rentReminderTemplate" to merged.rentReminderTemplate.trim().take(800),
+                "overdueTemplate" to merged.overdueTemplate.trim().take(800),
+                "receiptTemplate" to merged.receiptTemplate.trim().take(800),
+                "monthlyHistory" to merged.monthlyHistory.take(24000),
                 "updatedAt" to FieldValue.serverTimestamp(),
             )
             val before = if (snapshot.exists()) snapshot.data else null
@@ -413,7 +421,7 @@ class RentRepository(
                 entityType = "SETTINGS",
                 entityId = workspaceId,
                 entityLabel = propertyName,
-                summary = "Updated property & reminder settings",
+                summary = "Updated property & owner settings ($effMonth)",
                 changes = buildDiff(
                     before,
                     common,
@@ -428,7 +436,7 @@ class RentRepository(
                     ),
                 ),
             )
-            runCatching { syncPublicProfile(workspaceId, profile) }
+            runCatching { syncPublicProfile(workspaceId, merged) }
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -439,34 +447,17 @@ class RentRepository(
     }
 
     // --- Units CRUD ---
-    suspend fun saveUnit(workspaceId: String, unit: RentalUnit): Result<String> {
+    suspend fun saveUnit(
+        workspaceId: String,
+        unit: RentalUnit,
+        effectiveMonth: String = com.example.util.FormatUtils.defaultBillingMonthKey(),
+    ): Result<String> {
         var path = "users/$workspaceId/units"
         return try {
             requireSignedInUserId()
+            val effMonth = com.example.util.FormatUtils.normalizeMonthKeyOrDefault(effectiveMonth)
             val unitNumber = unit.unitNumber.trim().take(40)
             require(unitNumber.isNotEmpty()) { "Unit number is required." }
-            val common = mapOf(
-                "unitNumber" to unitNumber,
-                "buildingName" to unit.buildingName.trim().take(100),
-                "floor" to unit.floor.trim().take(30),
-                "unitType" to unit.unitType.trim().take(60),
-                "monthlyRent" to unit.monthlyRent.coerceIn(0.0, 100_000_000.0),
-                "serviceCharge" to unit.serviceCharge.coerceIn(0.0, 100_000_000.0),
-                "securityDeposit" to unit.securityDeposit.coerceIn(0.0, 100_000_000.0),
-                "dueDay" to unit.dueDay.coerceIn(1L, 28L),
-                "status" to UnitOccupancyStatus.safeParse(unit.status).name,
-                "tenantName" to unit.tenantName.trim().take(100),
-                "tenantPhone" to unit.tenantPhone.trim().take(40),
-                "tenantEmail" to unit.tenantEmail.trim().take(120),
-                "leaseStart" to unit.leaseStart.trim().take(20),
-                "leaseEnd" to unit.leaseEnd.trim().take(20),
-                "emergencyContact" to unit.emergencyContact.trim().take(120),
-                "notes" to unit.notes.trim().take(600),
-                "toLetEnabled" to unit.toLetEnabled,
-                "availableFrom" to unit.availableFrom.trim().take(20),
-                "publicNote" to unit.publicNote.trim().take(600),
-                "updatedAt" to FieldValue.serverTimestamp(),
-            )
             val docRef = if (unit.id.isBlank()) {
                 unitsCol(workspaceId).document()
             } else {
@@ -474,7 +465,33 @@ class RentRepository(
             }
             path = docRef.path
             val isCreate = unit.id.isBlank()
-            val before = if (!isCreate) runCatching { docRef.get().await().data }.getOrNull() else null
+            val beforeSnap = if (!isCreate) runCatching { docRef.get().await() }.getOrNull() else null
+            val before = beforeSnap?.takeIf { it.exists() }?.data
+            val beforeUnit = beforeSnap?.takeIf { it.exists() }?.toObject(RentalUnit::class.java)
+            val merged = com.example.util.FormatUtils.applyUnitUpdateForMonth(beforeUnit, unit, effMonth)
+            val common = mapOf(
+                "unitNumber" to unitNumber,
+                "buildingName" to merged.buildingName.trim().take(100),
+                "floor" to merged.floor.trim().take(30),
+                "unitType" to merged.unitType.trim().take(60),
+                "monthlyRent" to merged.monthlyRent.coerceIn(0.0, 100_000_000.0),
+                "serviceCharge" to merged.serviceCharge.coerceIn(0.0, 100_000_000.0),
+                "securityDeposit" to merged.securityDeposit.coerceIn(0.0, 100_000_000.0),
+                "dueDay" to merged.dueDay.coerceIn(1L, 28L),
+                "status" to UnitOccupancyStatus.safeParse(merged.status).name,
+                "tenantName" to merged.tenantName.trim().take(100),
+                "tenantPhone" to merged.tenantPhone.trim().take(40),
+                "tenantEmail" to merged.tenantEmail.trim().take(120),
+                "leaseStart" to merged.leaseStart.trim().take(20),
+                "leaseEnd" to merged.leaseEnd.trim().take(20),
+                "emergencyContact" to merged.emergencyContact.trim().take(120),
+                "notes" to merged.notes.trim().take(600),
+                "toLetEnabled" to merged.toLetEnabled,
+                "availableFrom" to merged.availableFrom.trim().take(20),
+                "publicNote" to merged.publicNote.trim().take(600),
+                "monthlyHistory" to merged.monthlyHistory.take(24000),
+                "updatedAt" to FieldValue.serverTimestamp(),
+            )
             if (isCreate) {
                 docRef.set(
                     common + mapOf(
@@ -485,6 +502,67 @@ class RentRepository(
             } else {
                 docRef.update(common).await()
             }
+
+            // Sync ONLY existing bill(s) for effectiveMonth so updating rent/status in the Units tab
+            // reflects in that month's billing/overview immediately without altering earlier months.
+            if (!isCreate) {
+                runCatching {
+                    val unitForEff = com.example.util.FormatUtils.resolveUnitForMonth(merged, effMonth)
+                    val occInEff = com.example.util.FormatUtils.isUnitOccupiedInMonth(unitForEff, effMonth)
+                    val effBills = billsCol(workspaceId)
+                        .whereEqualTo("unitId", docRef.id)
+                        .whereEqualTo("billingMonth", effMonth)
+                        .get()
+                        .await()
+                    for (billDoc in effBills.documents) {
+                        val b = billDoc.toObject(RentBill::class.java) ?: continue
+                        if (occInEff) {
+                            val newBase = unitForEff.monthlyRent.coerceIn(0.0, 100_000_000.0)
+                            val newSvc = unitForEff.serviceCharge.coerceIn(0.0, 100_000_000.0)
+                            val newTotal = (newBase + b.utilityCharge + newSvc + b.otherCharges + b.previousArrears - b.discount)
+                                .coerceAtLeast(0.0)
+                            val newPaid = b.paidAmount.coerceIn(0.0, newTotal)
+                            val newStatus = when {
+                                newTotal <= 0.0 -> BillStatus.PAID.name
+                                newPaid >= newTotal -> BillStatus.PAID.name
+                                newPaid > 0.0 -> BillStatus.PARTIAL.name
+                                b.status == BillStatus.OVERDUE.name -> BillStatus.OVERDUE.name
+                                else -> BillStatus.PENDING.name
+                            }
+                            val newTenant = unitForEff.tenantName.trim().ifBlank { b.tenantName }.ifBlank { "Tenant" }.take(100)
+                            val newPhone = unitForEff.tenantPhone.trim().ifBlank { b.tenantPhone }.take(40)
+                            billDoc.reference.update(
+                                mapOf(
+                                    "unitNumber" to unitNumber,
+                                    "tenantName" to newTenant,
+                                    "tenantPhone" to newPhone,
+                                    "baseRent" to newBase,
+                                    "serviceCharge" to newSvc,
+                                    "totalAmount" to newTotal,
+                                    "paidAmount" to newPaid,
+                                    "status" to newStatus,
+                                    "updatedAt" to FieldValue.serverTimestamp(),
+                                )
+                            ).await()
+                        } else if (b.paidAmount <= 0.0) {
+                            billDoc.reference.update(
+                                mapOf(
+                                    "unitNumber" to unitNumber,
+                                    "baseRent" to 0.0,
+                                    "serviceCharge" to 0.0,
+                                    "utilityCharge" to 0.0,
+                                    "otherCharges" to 0.0,
+                                    "previousArrears" to 0.0,
+                                    "totalAmount" to 0.0,
+                                    "status" to BillStatus.PAID.name,
+                                    "updatedAt" to FieldValue.serverTimestamp(),
+                                )
+                            ).await()
+                        }
+                    }
+                }
+            }
+
             val label = buildString {
                 append(unitNumber)
                 val tName = common["tenantName"]?.toString().orEmpty()
@@ -496,7 +574,7 @@ class RentRepository(
                 entityType = "UNIT",
                 entityId = docRef.id,
                 entityLabel = label,
-                summary = if (isCreate) "Added unit $unitNumber" else "Updated unit $unitNumber",
+                summary = if (isCreate) "Added unit $unitNumber ($effMonth)" else "Updated unit $unitNumber ($effMonth)",
                 changes = buildDiff(
                     before,
                     common,
@@ -517,7 +595,7 @@ class RentRepository(
             runCatching {
                 val profSnap = userDoc(workspaceId).get().await()
                 val prof = if (profSnap.exists()) profSnap.toObject(LandlordProfile::class.java) else null
-                syncPublicListingForUnit(workspaceId, unit, docRef.id, prof)
+                syncPublicListingForUnit(workspaceId, merged, docRef.id, prof)
             }
             Result.success(docRef.id)
         } catch (e: CancellationException) {

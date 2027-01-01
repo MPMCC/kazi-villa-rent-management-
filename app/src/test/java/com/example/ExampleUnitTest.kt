@@ -303,5 +303,101 @@ class ExampleUnitTest {
         )
         assertEquals(0.0, deficitFirst.previousSavedCarry, 0.01)
     }
+
+    @Test
+    fun unitMonthlyTimeline_preservesEarlierMonthsWhenFutureMonthUpdated() {
+        val originalDec = com.example.data.RentalUnit(
+            id = "u_2a",
+            unitNumber = "2-A",
+            buildingName = "কাজী ভিলা",
+            monthlyRent = 8000.0,
+            serviceCharge = 500.0,
+            status = com.example.data.UnitOccupancyStatus.OCCUPIED.name,
+            tenantName = "কামাল উদ্দিন",
+            tenantPhone = "01711000000",
+            leaseStart = "2026-01-01",
+        )
+
+        // Increase rent + switch tenant starting January 2027
+        val editedForJan = originalDec.copy(
+            monthlyRent = 10000.0,
+            serviceCharge = 700.0,
+            tenantName = "নতুন ভাড়াটিয়া (জামাল)",
+            tenantPhone = "01811000000",
+            leaseStart = "2027-01-01",
+        )
+        val storedAfterJanUpdate = com.example.util.FormatUtils.applyUnitUpdateForMonth(
+            before = originalDec,
+            edited = editedForJan,
+            effectiveMonth = "2027-01",
+        )
+
+        // Top-level carries latest (2027-01)
+        assertEquals(10000.0, storedAfterJanUpdate.monthlyRent, 0.01)
+        assertEquals("নতুন ভাড়াটিয়া (জামাল)", storedAfterJanUpdate.tenantName)
+
+        // December 2026 MUST retain the old rent, service charge, and tenant!
+        val decResolved = com.example.util.FormatUtils.resolveUnitForMonth(storedAfterJanUpdate, "2026-12")
+        assertEquals(8000.0, decResolved.monthlyRent, 0.01)
+        assertEquals(500.0, decResolved.serviceCharge, 0.01)
+        assertEquals("কামাল উদ্দিন", decResolved.tenantName)
+        assertTrue(com.example.util.FormatUtils.isUnitOccupiedInMonth(storedAfterJanUpdate, "2026-12"))
+
+        // January & February 2027 reflect the new rent & tenant
+        val janResolved = com.example.util.FormatUtils.resolveUnitForMonth(storedAfterJanUpdate, "2027-01")
+        assertEquals(10000.0, janResolved.monthlyRent, 0.01)
+        assertEquals(700.0, janResolved.serviceCharge, 0.01)
+        val febResolved = com.example.util.FormatUtils.resolveUnitForMonth(storedAfterJanUpdate, "2027-02")
+        assertEquals(10000.0, febResolved.monthlyRent, 0.01)
+        assertEquals("নতুন ভাড়াটিয়া (জামাল)", febResolved.tenantName)
+
+        // Editing December 2026 later MUST NOT clobber January 2027's scheduled update
+        val decPatch = decResolved.copy(monthlyRent = 8500.0)
+        val afterDecBackEdit = com.example.util.FormatUtils.applyUnitUpdateForMonth(
+            before = storedAfterJanUpdate,
+            edited = decPatch,
+            effectiveMonth = "2026-12",
+        )
+        assertEquals(8500.0, com.example.util.FormatUtils.resolveUnitForMonth(afterDecBackEdit, "2026-12").monthlyRent, 0.01)
+        assertEquals(8000.0, com.example.util.FormatUtils.resolveUnitForMonth(afterDecBackEdit, "2026-11").monthlyRent, 0.01)
+        assertEquals(10000.0, com.example.util.FormatUtils.resolveUnitForMonth(afterDecBackEdit, "2027-01").monthlyRent, 0.01)
+    }
+
+    @Test
+    fun profileMonthlyTimeline_preservesEarlierMonthsWhenOwnerChangesForNextMonth() {
+        val originalProfile = com.example.data.LandlordProfile(
+            userId = "ws1",
+            propertyName = "KAZI VILLA",
+            landlordName = "কাজী বশির আহমেদ",
+            landlordPhone = "+8801820642875",
+            propertyAddress = "Cumilla",
+            paymentInstructions = "bKash 01820642875",
+        )
+
+        // Next month (2027-01) landlord changes
+        val nextOwner = originalProfile.copy(
+            landlordName = "কাজী সিয়াম",
+            landlordPhone = "01812238476",
+            paymentInstructions = "Nagad 01812238476",
+        )
+        val savedAfterChange = com.example.util.FormatUtils.applyProfileUpdateForMonth(
+            before = originalProfile,
+            edited = nextOwner,
+            effectiveMonth = "2027-01",
+        )
+
+        // Earlier month (2026-12) still shows previous owner & phone in bills/PDFs
+        val decProfile = com.example.util.FormatUtils.resolveProfileForMonth(savedAfterChange, "2026-12")
+        assertEquals("কাজী বশির আহমেদ", decProfile.landlordName)
+        assertEquals("+8801820642875", decProfile.landlordPhone)
+        assertEquals("bKash 01820642875", decProfile.paymentInstructions)
+
+        // Effective month (2027-01) & future month (2027-03) show new owner
+        val janProfile = com.example.util.FormatUtils.resolveProfileForMonth(savedAfterChange, "2027-01")
+        assertEquals("কাজী সিয়াম", janProfile.landlordName)
+        assertEquals("01812238476", janProfile.landlordPhone)
+        val marProfile = com.example.util.FormatUtils.resolveProfileForMonth(savedAfterChange, "2027-03")
+        assertEquals("কাজী সিয়াম", marProfile.landlordName)
+    }
 }
 

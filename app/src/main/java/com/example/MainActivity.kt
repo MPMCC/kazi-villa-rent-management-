@@ -90,6 +90,7 @@ import com.example.util.LocalAppLanguage
 import com.example.util.LocalAppStrings
 import com.example.util.AppUpdateChecker
 import com.example.util.AppUpdateInfo
+import com.example.util.FormatUtils
 import com.example.util.LocalSetAppLanguage
 import com.example.util.UnavailableReason
 import com.example.util.UpdateCheckResult
@@ -372,6 +373,7 @@ private fun AuthenticatedShell(
     // Full-screen Unit Profile Detail overlay
     val selectedUnit = selectedUnitId?.let { id -> units.firstOrNull { it.id == id } }
     if (selectedUnit != null) {
+        val resolvedForLog = FormatUtils.resolveUnitForMonth(selectedUnit, selectedMonth)
         UnitDetailScreen(
             unit = selectedUnit,
             profile = profile,
@@ -380,7 +382,7 @@ private fun AuthenticatedShell(
             reminders = reminders,
             selectedMonth = selectedMonth,
             onBack = { selectedUnitId = null },
-            onSaveUnit = { updated, done -> viewModel.saveUnit(updated) { done() } },
+            onSaveUnit = { updated, effMonth, done -> viewModel.saveUnit(updated, effMonth) { done() } },
             onDeleteUnit = { unitId, done -> viewModel.deleteUnit(unitId, done) },
             onSaveBill = { bill, done -> viewModel.saveBill(bill) { done() } },
             onMarkBillPaid = { bill, amt, date, method, ledger, done ->
@@ -394,8 +396,8 @@ private fun AuthenticatedShell(
                 viewModel.logReminderSent(
                     unitId = selectedUnit.id,
                     unitNumber = selectedUnit.unitNumber,
-                    tenantName = selectedUnit.tenantName.ifBlank { "Tenant" },
-                    tenantPhone = selectedUnit.tenantPhone,
+                    tenantName = resolvedForLog.tenantName.ifBlank { "Tenant" },
+                    tenantPhone = resolvedForLog.tenantPhone,
                     billingMonth = selectedMonth,
                     channel = channel,
                     type = type,
@@ -525,8 +527,10 @@ private fun AuthenticatedShell(
                                     units = units,
                                     profile = profile,
                                     selectedMonth = selectedMonth,
+                                    onPreviousMonth = { viewModel.shiftSelectedMonth(-1) },
+                                    onNextMonth = { viewModel.shiftSelectedMonth(1) },
                                     onUnitClick = { id -> selectedUnitId = id },
-                                    onSaveUnit = { unit, done -> viewModel.saveUnit(unit) { done() } },
+                                    onSaveUnit = { unit, effMonth, done -> viewModel.saveUnit(unit, effMonth) { done() } },
                                     onLogReminder = { unit, channel, type, body ->
                                         viewModel.logReminderSent(
                                             unitId = unit.id,
@@ -600,7 +604,7 @@ private fun AuthenticatedShell(
                                     units = units,
                                     bills = bills,
                                     reminders = reminders,
-                                    onSaveProfile = { updated, done -> viewModel.saveProfile(updated, done) },
+                                    onSaveProfile = { updated, done -> viewModel.saveProfile(updated, selectedMonth) { done() } },
                                     onLogReminder = { uId, uNum, tName, tPhone, mKey, ch, type, body ->
                                         viewModel.logReminderSent(uId, uNum, tName, tPhone, mKey, ch, type, body)
                                     },
@@ -616,18 +620,21 @@ private fun AuthenticatedShell(
     }
 
     if (showAddUnitSheet) {
+        val resolvedProfileForAdd = FormatUtils.resolveProfileForMonth(profile, selectedMonth)
         UnitFormSheet(
-            initialUnit = RentalUnit(buildingName = profile.propertyName),
+            initialUnit = RentalUnit(buildingName = resolvedProfileForAdd.propertyName),
+            initialEffectiveMonth = selectedMonth,
             onDismiss = { showAddUnitSheet = false },
-            onSave = { unit -> viewModel.saveUnit(unit) { showAddUnitSheet = false } },
+            onSave = { unit, effMonth -> viewModel.saveUnit(unit, effMonth) { showAddUnitSheet = false } },
         )
     }
 
     if (showSettingsSheet) {
         PropertySettingsSheet(
             profile = profile,
+            initialEffectiveMonth = selectedMonth,
             onDismiss = { showSettingsSheet = false },
-            onSave = { updated -> viewModel.saveProfile(updated) { showSettingsSheet = false } },
+            onSave = { updated, effMonth -> viewModel.saveProfile(updated, effMonth) { showSettingsSheet = false } },
             sharedMemberCount = ownedInvites.size,
             onOpenSharedAccess = {
                 showSettingsSheet = false

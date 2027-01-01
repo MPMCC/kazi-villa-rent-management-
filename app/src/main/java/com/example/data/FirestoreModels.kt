@@ -179,6 +179,7 @@ data class LandlordProfile(
     val rentReminderTemplate: String = DEFAULT_RENT_TEMPLATE,
     val overdueTemplate: String = DEFAULT_OVERDUE_TEMPLATE,
     val receiptTemplate: String = DEFAULT_RECEIPT_TEMPLATE,
+    val monthlyHistory: String = "",
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null,
 ) {
@@ -209,6 +210,7 @@ data class RentalUnit(
     val toLetEnabled: Boolean = false,
     val availableFrom: String = "",
     val publicNote: String = "",
+    val monthlyHistory: String = "",
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null,
 ) {

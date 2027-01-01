@@ -27,6 +27,9 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Apartment
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.Chat
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.ChevronLeft
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Public
@@ -73,6 +76,7 @@ import com.example.data.RentalUnit
 import com.example.data.UnitOccupancyStatus
 import com.example.notifications.MessagingDispatcher
 import com.example.ui.components.EmptyStatePanel
+import com.example.ui.components.MonthSelectorBar
 import com.example.ui.components.StatusBadge
 import com.example.ui.components.Tone
 import com.example.ui.theme.ImoBlue
@@ -85,22 +89,27 @@ fun UnitsScreen(
     units: List<RentalUnit>,
     profile: LandlordProfile,
     selectedMonth: String,
+    onPreviousMonth: () -> Unit = {},
+    onNextMonth: () -> Unit = {},
     onUnitClick: (String) -> Unit,
-    onSaveUnit: (RentalUnit, () -> Unit) -> Unit,
+    onSaveUnit: (RentalUnit, String, () -> Unit) -> Unit,
     onLogReminder: (RentalUnit, LogChannel, ReminderType, String) -> Unit,
 ) {
     val context = LocalContext.current
     val s = appStrings()
-    val currency = profile.currencySymbol.ifBlank { "৳" }
+    val monthProfile = remember(profile, selectedMonth) { FormatUtils.resolveProfileForMonth(profile, selectedMonth) }
+    val monthUnits = remember(units, selectedMonth) { units.map { FormatUtils.resolveUnitForMonth(it, selectedMonth) } }
+    val currency = monthProfile.currencySymbol.ifBlank { "৳" }
     var searchQuery by remember { mutableStateOf("") }
     var statusFilter by remember { mutableStateOf("ALL") }
     var showAddDialog by remember { mutableStateOf(false) }
 
-    val filteredUnits = remember(units, searchQuery, statusFilter) {
-        units.filter { unit ->
+    val filteredUnits = remember(monthUnits, selectedMonth, searchQuery, statusFilter) {
+        monthUnits.filter { unit ->
+            val occ = FormatUtils.isUnitOccupiedInMonth(unit, selectedMonth)
             val matchesFilter = when (statusFilter) {
-                "OCCUPIED" -> unit.occupied
-                "VACANT" -> !unit.occupied
+                "OCCUPIED" -> occ
+                "VACANT" -> !occ
                 else -> true
             }
             val q = searchQuery.trim().lowercase()
@@ -134,6 +143,7 @@ fun UnitsScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
+                val occCount = monthUnits.count { FormatUtils.isUnitOccupiedInMonth(it, selectedMonth) }
                 Column {
                     Text(
                         text = s.unitProfilesTitle,
@@ -141,11 +151,19 @@ fun UnitsScreen(
                         color = MaterialTheme.colorScheme.onBackground,
                     )
                     Text(
-                        text = s.unitCountsSummary(units.size, units.count { it.occupied }, units.count { !it.occupied }),
+                        text = s.unitCountsSummary(monthUnits.size, occCount, monthUnits.size - occCount),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+            }
+
+            item {
+                MonthSelectorBar(
+                    monthKey = selectedMonth,
+                    onPrevious = onPreviousMonth,
+                    onNext = onNextMonth,
+                )
             }
 
             item {
@@ -258,13 +276,14 @@ fun UnitsScreen(
                 }
             } else {
                 items(filteredUnits, key = { it.id }) { unit ->
+                    val occupiedInMonth = FormatUtils.isUnitOccupiedInMonth(unit, selectedMonth)
                     val buildVacantAd = {
-                        val isUpcoming = unit.occupied && unit.toLetEnabled
+                        val isUpcoming = occupiedInMonth && unit.toLetEnabled
                         val desc = if (isUpcoming) unit.publicNote else unit.publicNote.ifBlank { unit.notes }
                         FormatUtils.buildVacantUnitAdText(
-                            propertyName = unit.buildingName.ifBlank { profile.propertyName },
-                            propertyAddress = profile.propertyAddress,
-                            contactPhone = profile.landlordPhone.ifBlank { FormatUtils.DEFAULT_PUBLIC_CONTACT_PHONE },
+                            propertyName = unit.buildingName.ifBlank { monthProfile.propertyName },
+                            propertyAddress = monthProfile.propertyAddress,
+                            contactPhone = monthProfile.landlordPhone.ifBlank { FormatUtils.DEFAULT_PUBLIC_CONTACT_PHONE },
                             unitNumber = unit.unitNumber,
                             floor = unit.floor,
                             unitType = unit.unitType,
@@ -279,15 +298,16 @@ fun UnitsScreen(
                     }
                     UnitProfileCard(
                         unit = unit,
+                        occupiedInMonth = occupiedInMonth,
                         currency = currency,
                         onClick = { onUnitClick(unit.id) },
                         onCall = { MessagingDispatcher.dialPhone(context, unit.tenantPhone) },
                         onWhatsApp = {
                             val msg = FormatUtils.renderTemplate(
-                                template = profile.rentReminderTemplate,
+                                template = monthProfile.rentReminderTemplate,
                                 tenantName = unit.tenantName,
                                 unitNumber = unit.unitNumber,
-                                propertyName = unit.buildingName.ifBlank { profile.propertyName },
+                                propertyName = unit.buildingName.ifBlank { monthProfile.propertyName },
                                 monthKey = selectedMonth,
                                 amountFormatted = FormatUtils.currency(unit.monthlyRent + unit.serviceCharge, currency),
                                 dueDate = FormatUtils.nextMonthDueDate(
@@ -300,10 +320,10 @@ fun UnitsScreen(
                         },
                         onImo = {
                             val msg = FormatUtils.renderTemplate(
-                                template = profile.rentReminderTemplate,
+                                template = monthProfile.rentReminderTemplate,
                                 tenantName = unit.tenantName,
                                 unitNumber = unit.unitNumber,
-                                propertyName = unit.buildingName.ifBlank { profile.propertyName },
+                                propertyName = unit.buildingName.ifBlank { monthProfile.propertyName },
                                 monthKey = selectedMonth,
                                 amountFormatted = FormatUtils.currency(unit.monthlyRent + unit.serviceCharge, currency),
                                 dueDate = FormatUtils.nextMonthDueDate(
@@ -331,10 +351,11 @@ fun UnitsScreen(
 
     if (showAddDialog) {
         UnitFormSheet(
-            initialUnit = RentalUnit(buildingName = profile.propertyName),
+            initialUnit = RentalUnit(buildingName = monthProfile.propertyName),
+            initialEffectiveMonth = selectedMonth,
             onDismiss = { showAddDialog = false },
-            onSave = { newUnit ->
-                onSaveUnit(newUnit) { showAddDialog = false }
+            onSave = { newUnit, effMonth ->
+                onSaveUnit(newUnit, effMonth) { showAddDialog = false }
             },
         )
     }
@@ -343,6 +364,7 @@ fun UnitsScreen(
 @Composable
 private fun UnitProfileCard(
     unit: RentalUnit,
+    occupiedInMonth: Boolean,
     currency: String,
     onClick: () -> Unit,
     onCall: () -> Unit,
@@ -393,8 +415,8 @@ private fun UnitProfileCard(
                         )
                         Spacer(Modifier.width(8.dp))
                         StatusBadge(
-                            text = if (unit.occupied) s.statusOccupied else s.statusVacant,
-                            tone = if (unit.occupied) Tone.PAID else Tone.NEUTRAL,
+                            text = if (occupiedInMonth) s.statusOccupied else s.statusVacant,
+                            tone = if (occupiedInMonth) Tone.PAID else Tone.NEUTRAL,
                         )
                     }
                     Text(
@@ -424,7 +446,7 @@ private fun UnitProfileCard(
                 }
             }
 
-            if (unit.occupied && unit.tenantName.isNotBlank()) {
+            if (occupiedInMonth && unit.tenantName.isNotBlank()) {
                 Spacer(Modifier.height(12.dp))
                 Surface(
                     shape = RoundedCornerShape(14.dp),
@@ -550,15 +572,113 @@ private fun UnitProfileCard(
     }
 }
 
+@Composable
+fun EffectiveMonthSelectorCard(
+    anchorMonth: String,
+    chosenMonth: String,
+    onMonthChanged: (String) -> Unit,
+    hintText: String,
+) {
+    val s = appStrings()
+    val safeAnchor = FormatUtils.normalizeMonthKeyOrDefault(anchorMonth)
+    val nextAnchor = FormatUtils.shiftMonth(safeAnchor, 1)
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.CalendarMonth,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Text(
+                        text = s.effectiveFromMonthLabel,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(
+                        onClick = { onMonthChanged(FormatUtils.shiftMonth(chosenMonth, -1)) },
+                        modifier = Modifier.testTag("effective_month_prev"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.ChevronLeft,
+                            contentDescription = "Previous effective month",
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                    Text(
+                        text = FormatUtils.monthLabel(chosenMonth),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    IconButton(
+                        onClick = { onMonthChanged(FormatUtils.shiftMonth(chosenMonth, 1)) },
+                        modifier = Modifier.testTag("effective_month_next"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.ChevronRight,
+                            contentDescription = "Next effective month",
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = chosenMonth == safeAnchor,
+                    onClick = { onMonthChanged(safeAnchor) },
+                    label = { Text(s.thisMonthChipLabel(FormatUtils.monthShortLabel(safeAnchor))) },
+                    modifier = Modifier.testTag("effective_month_current_chip"),
+                )
+                FilterChip(
+                    selected = chosenMonth == nextAnchor,
+                    onClick = { onMonthChanged(nextAnchor) },
+                    label = { Text(s.nextMonthChipLabel(FormatUtils.monthShortLabel(nextAnchor))) },
+                    modifier = Modifier.testTag("effective_month_next_chip"),
+                )
+            }
+            Text(
+                text = hintText,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun UnitFormSheet(
     initialUnit: RentalUnit,
+    initialEffectiveMonth: String = FormatUtils.defaultBillingMonthKey(),
     onDismiss: () -> Unit,
-    onSave: (RentalUnit) -> Unit,
+    onSave: (RentalUnit, String) -> Unit,
 ) {
     val s = appStrings()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var effectiveMonth by remember(initialUnit.id, initialEffectiveMonth) {
+        mutableStateOf(FormatUtils.normalizeMonthKeyOrDefault(initialEffectiveMonth))
+    }
     var unitNumber by remember { mutableStateOf(initialUnit.unitNumber) }
     var buildingName by remember { mutableStateOf(initialUnit.buildingName) }
     var floor by remember { mutableStateOf(initialUnit.floor) }
@@ -595,6 +715,13 @@ fun UnitFormSheet(
             Text(
                 text = if (initialUnit.id.isBlank()) s.addUnit else s.editUnitProfile,
                 style = MaterialTheme.typography.headlineMedium,
+            )
+
+            EffectiveMonthSelectorCard(
+                anchorMonth = initialEffectiveMonth,
+                chosenMonth = effectiveMonth,
+                onMonthChanged = { effectiveMonth = it },
+                hintText = s.unitEffectiveMonthHint(FormatUtils.monthLabel(effectiveMonth)),
             )
 
             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
@@ -848,7 +975,8 @@ fun UnitFormSheet(
                                 toLetEnabled = toLetEnabled,
                                 availableFrom = availableFrom.trim(),
                                 publicNote = publicNote.trim(),
-                            )
+                            ),
+                            effectiveMonth,
                         )
                     },
                     modifier = Modifier.testTag("save_unit_button"),
