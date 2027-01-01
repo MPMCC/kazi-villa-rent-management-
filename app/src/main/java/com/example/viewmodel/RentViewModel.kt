@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
@@ -192,6 +193,27 @@ class RentViewModel(
         _activeWorkspaceId.flatMapLatest { wsId ->
             repository.observeAgreements(wsId)
         }.toSafeUiState("agreements", "Failed to load agreements.")
+
+    init {
+        viewModelScope.launch {
+            combine(_activeWorkspaceId, profileState, unitsState) { wsId, pState, uState ->
+                val profile = (pState as? UiState.Success)?.data ?: return@combine null
+                val units = (uState as? UiState.Success)?.data ?: return@combine null
+                val vacantSig = units
+                    .filter { !it.occupied }
+                    .joinToString("|") {
+                        "${it.id}:${it.unitNumber}:${it.floor}:${it.unitType}:${it.monthlyRent}:${it.serviceCharge}:${it.securityDeposit}:${it.notes}"
+                    }
+                val profSig = "${profile.propertyName}:${profile.landlordName}:${profile.landlordPhone}:${profile.propertyAddress}:${profile.currencySymbol}"
+                Triple(wsId, "$wsId#$profSig#$vacantSig", Pair(profile, units))
+            }
+                .distinctUntilChanged { a, b -> a?.second == b?.second && a?.first == b?.first }
+                .collect { entry ->
+                    val (wsId, _, data) = entry ?: return@collect
+                    repository.syncWorkspacePublicToLet(wsId, data.first, data.second)
+                }
+        }
+    }
 
     val summaryState: StateFlow<DashboardSummary> = combine(
         _selectedMonth,

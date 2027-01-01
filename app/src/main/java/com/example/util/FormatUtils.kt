@@ -164,6 +164,51 @@ object FormatUtils {
         return if (amount % 1.0 == 0.0) amount.toLong().toString() else amount.toString()
     }
 
+    const val DEFAULT_PUBLIC_CONTACT_PHONE = "+8801820642875"
+    const val PUBLIC_TOLET_URL = "https://mahadi1993.github.io/kazi-villa-rent-management/to-let/"
+
+    fun buildVacantUnitAdText(
+        propertyName: String,
+        propertyAddress: String,
+        contactPhone: String,
+        unitNumber: String,
+        floor: String,
+        unitType: String,
+        monthlyRent: Double,
+        serviceCharge: Double,
+        securityDeposit: Double,
+        currencySymbol: String = "৳",
+        description: String = "",
+        listingId: String = "",
+    ): String {
+        val safeProp = propertyName.ifBlank { "Kazi Villa (কাজী ভিলা)" }
+        val safePhone = contactPhone.ifBlank { DEFAULT_PUBLIC_CONTACT_PHONE }
+        val url = if (listingId.isNotBlank()) "${PUBLIC_TOLET_URL}?unit=$listingId" else PUBLIC_TOLET_URL
+        return buildString {
+            appendLine("🏠 বাসা ভাড়া দেওয়া হবে (TO-LET) — $safeProp")
+            appendLine("📌 ফ্ল্যাট: $unitNumber" +
+                listOfNotNull(
+                    floor.takeIf { it.isNotBlank() }?.let { "তলা: $it" },
+                    unitType.takeIf { it.isNotBlank() },
+                ).joinToString(" • ").let { if (it.isNotBlank()) " ($it)" else "" })
+            appendLine("💰 মাসিক ভাড়া: ${currency(monthlyRent, currencySymbol)}")
+            if (serviceCharge > 0) {
+                appendLine("⚡ সার্ভিস চার্জ: ${currency(serviceCharge, currencySymbol)}")
+            }
+            if (securityDeposit > 0) {
+                appendLine("🔐 অগ্রিম/জামানত: ${currency(securityDeposit, currencySymbol)}")
+            }
+            if (propertyAddress.isNotBlank()) {
+                appendLine("📍 ঠিকানা: $propertyAddress")
+            }
+            if (description.isNotBlank()) {
+                appendLine("📝 বিবরণ: $description")
+            }
+            appendLine("📞 বিস্তারিত জানতে যোগাযোগ করুন: $safePhone")
+            append("🔗 অনলাইনে দেখুন: $url")
+        }
+    }
+
     /**
      * Computes unpaid arrears from bills prior to [targetMonthKey] for [unitId].
      * Walks backwards chronologically and stops once a prior bill with `previousArrears > 0`

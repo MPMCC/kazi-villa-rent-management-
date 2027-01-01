@@ -38,6 +38,8 @@ class RentRepository(
     private fun agreementsCol(workspaceId: String) = userDoc(workspaceId).collection("agreements")
     private fun activityLogsCol(workspaceId: String) = userDoc(workspaceId).collection("activity_logs")
     private fun invitesCol() = db.collection("workspace_invites")
+    private fun publicProfilesCol() = db.collection("public_profiles")
+    private fun publicListingsCol() = db.collection("public_listings")
 
     private fun buildDiff(
         before: Map<String, Any?>?,
@@ -340,6 +342,7 @@ class RentRepository(
                     "userId" to uid,
                     "propertyName" to "Kazi Villa",
                     "landlordName" to (displayName.orEmpty().take(100)),
+                    "landlordPhone" to com.example.util.FormatUtils.DEFAULT_PUBLIC_CONTACT_PHONE,
                     "landlordEmail" to (email.orEmpty().take(120)),
                     "currencySymbol" to "৳",
                     "reminderEnabled" to true,
@@ -425,6 +428,7 @@ class RentRepository(
                     ),
                 ),
             )
+            runCatching { syncPublicProfile(workspaceId, profile) }
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -507,6 +511,11 @@ class RentRepository(
                     ),
                 ),
             )
+            runCatching {
+                val profSnap = userDoc(workspaceId).get().await()
+                val prof = if (profSnap.exists()) profSnap.toObject(LandlordProfile::class.java) else null
+                syncPublicListingForUnit(workspaceId, unit, docRef.id, prof)
+            }
             Result.success(docRef.id)
         } catch (e: CancellationException) {
             throw e
@@ -533,12 +542,129 @@ class RentRepository(
                 summary = "Deleted unit $uNum",
                 changes = before?.let { "Rent: ${it["monthlyRent"] ?: 0} | Tenant: ${it["tenantName"] ?: "—"}" }.orEmpty(),
             )
+            runCatching { deletePublicListing(workspaceId, unitId) }
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.DELETE, path)
             Result.failure(e)
+        }
+    }
+
+    // --- Public Rental Showcase Auto-Sync ---
+    suspend fun syncPublicProfile(workspaceId: String, profile: LandlordProfile?) {
+        if (workspaceId.isBlank() || auth.currentUser == null) return
+        val propertyName = profile?.propertyName?.trim()?.takeIf { it.isNotEmpty() }?.take(100) ?: "Kazi Villa"
+        val contactPhone = profile?.landlordPhone?.trim()?.takeIf { it.isNotEmpty() }?.take(40)
+            ?: com.example.util.FormatUtils.DEFAULT_PUBLIC_CONTACT_PHONE
+        val currency = profile?.currencySymbol?.trim()?.takeIf { it.isNotEmpty() }?.take(8) ?: "৳"
+        val landlordName = profile?.landlordName?.trim()?.take(100).orEmpty()
+        val propertyAddress = profile?.propertyAddress?.trim()?.take(250).orEmpty()
+        val docRef = publicProfilesCol().document(workspaceId)
+        val snap = runCatching { docRef.get().await() }.getOrNull()
+        val existingDesc = snap?.getString("description")?.trim()?.take(800).orEmpty()
+        val defaultDesc = "পরিবারবান্ধব নিরাপদ আবাসন — $propertyName। ২৪ ঘণ্টা সিসিটিভি নিরাপত্তা, গ্যাস-বিদ্যুৎ-পানি সুবিধা এবং পর্যাপ্ত আলো-বাতাসযুক্ত ফ্ল্যাট।"
+        val mutable = hashMapOf<String, Any>(
+            "propertyName" to propertyName,
+            "landlordName" to landlordName,
+            "contactPhone" to contactPhone,
+            "propertyAddress" to propertyAddress,
+            "description" to existingDesc.ifBlank { defaultDesc }.take(800),
+            "currencySymbol" to currency,
+            "updatedAt" to FieldValue.serverTimestamp(),
+        )
+        if (snap != null && snap.exists()) {
+            docRef.update(mutable).await()
+        } else {
+            docRef.set(
+                mutable + mapOf(
+                    "ownerId" to workspaceId,
+                    "createdAt" to FieldValue.serverTimestamp(),
+                )
+            ).await()
+        }
+    }
+
+    suspend fun syncPublicListingForUnit(
+        workspaceId: String,
+        unit: RentalUnit,
+        unitId: String,
+        profile: LandlordProfile?,
+    ) {
+        if (workspaceId.isBlank() || unitId.isBlank() || auth.currentUser == null) return
+        val listingId = "${workspaceId}_$unitId"
+        val docRef = publicListingsCol().document(listingId)
+        val snap = runCatching { docRef.get().await() }.getOrNull()
+        if (UnitOccupancyStatus.safeParse(unit.status) != UnitOccupancyStatus.VACANT) {
+            if (snap != null && snap.exists()) {
+                docRef.delete().await()
+            }
+            return
+        }
+        val unitNumber = unit.unitNumber.trim().take(40)
+        if (unitNumber.isEmpty()) return
+        val propertyName = unit.buildingName.trim().ifBlank { profile?.propertyName?.trim().orEmpty() }
+            .ifBlank { "Kazi Villa" }.take(100)
+        val contactPhone = profile?.landlordPhone?.trim()?.takeIf { it.isNotEmpty() }?.take(40)
+            ?: com.example.util.FormatUtils.DEFAULT_PUBLIC_CONTACT_PHONE
+        val propertyAddress = profile?.propertyAddress?.trim()?.take(250).orEmpty()
+        val mutable = hashMapOf<String, Any>(
+            "propertyName" to propertyName,
+            "propertyAddress" to propertyAddress,
+            "contactPhone" to contactPhone,
+            "unitNumber" to unitNumber,
+            "floor" to unit.floor.trim().take(30),
+            "unitType" to unit.unitType.trim().take(60),
+            "monthlyRent" to unit.monthlyRent.coerceIn(0.0, 100_000_000.0),
+            "serviceCharge" to unit.serviceCharge.coerceIn(0.0, 100_000_000.0),
+            "securityDeposit" to unit.securityDeposit.coerceIn(0.0, 100_000_000.0),
+            "description" to unit.notes.trim().take(600),
+            "status" to UnitOccupancyStatus.VACANT.name,
+            "updatedAt" to FieldValue.serverTimestamp(),
+        )
+        if (snap != null && snap.exists()) {
+            docRef.update(mutable).await()
+        } else {
+            docRef.set(
+                mutable + mapOf(
+                    "ownerId" to workspaceId,
+                    "unitId" to unitId,
+                    "createdAt" to FieldValue.serverTimestamp(),
+                )
+            ).await()
+        }
+    }
+
+    suspend fun deletePublicListing(workspaceId: String, unitId: String) {
+        if (workspaceId.isBlank() || unitId.isBlank() || auth.currentUser == null) return
+        val listingId = "${workspaceId}_$unitId"
+        val docRef = publicListingsCol().document(listingId)
+        val snap = runCatching { docRef.get().await() }.getOrNull()
+        if (snap != null && snap.exists()) {
+            docRef.delete().await()
+        }
+    }
+
+    suspend fun syncWorkspacePublicToLet(
+        workspaceId: String,
+        profile: LandlordProfile?,
+        units: List<RentalUnit>,
+    ) {
+        if (workspaceId.isBlank() || auth.currentUser == null) return
+        runCatching { syncPublicProfile(workspaceId, profile) }
+        val existingPublic = runCatching {
+            publicListingsCol().whereEqualTo("ownerId", workspaceId).get().await().documents
+        }.getOrDefault(emptyList())
+        val vacantUnits = units.filter { it.id.isNotBlank() && UnitOccupancyStatus.safeParse(it.status) == UnitOccupancyStatus.VACANT }
+        val vacantIds = vacantUnits.map { "${workspaceId}_${it.id}" }.toSet()
+        for (doc in existingPublic) {
+            if (doc.id !in vacantIds) {
+                runCatching { doc.reference.delete().await() }
+            }
+        }
+        for (unit in vacantUnits) {
+            runCatching { syncPublicListingForUnit(workspaceId, unit, unit.id, profile) }
         }
     }
 

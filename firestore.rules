@@ -251,6 +251,36 @@ service cloud.firestore {
         && isValidTimestamp(data.createdAt);
     }
 
+    function isValidPublicProfile(data, ownerId) {
+      return data.ownerId == ownerId
+        && data.propertyName is string && data.propertyName.size() >= 1 && data.propertyName.size() <= 100
+        && data.contactPhone is string && data.contactPhone.size() >= 1 && data.contactPhone.size() <= 40
+        && data.currencySymbol is string && data.currencySymbol.size() >= 1 && data.currencySymbol.size() <= 8
+        && isOptString(data, 'landlordName', 100)
+        && isOptString(data, 'propertyAddress', 250)
+        && isOptString(data, 'description', 800)
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPublicListing(data) {
+      return isValidId(data.ownerId)
+        && isValidId(data.unitId)
+        && data.propertyName is string && data.propertyName.size() >= 1 && data.propertyName.size() <= 100
+        && data.contactPhone is string && data.contactPhone.size() >= 1 && data.contactPhone.size() <= 40
+        && data.unitNumber is string && data.unitNumber.size() >= 1 && data.unitNumber.size() <= 40
+        && isNonNegNumber(data.monthlyRent)
+        && isNonNegNumber(data.serviceCharge)
+        && isNonNegNumber(data.securityDeposit)
+        && data.status == 'VACANT'
+        && isOptString(data, 'propertyAddress', 250)
+        && isOptString(data, 'floor', 30)
+        && isOptString(data, 'unitType', 60)
+        && isOptString(data, 'description', 600)
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
     // --- Shared Access Invites ---
     match /workspace_invites/{inviteId} {
       allow get: if isSignedIn()
@@ -539,6 +569,70 @@ service cloud.firestore {
         allow update: if false;
         allow delete: if isOwner(userId) && isValidId(logId);
       }
+    }
+
+    // --- Public Rental Showcase (Read-only for visitors; write-locked to workspace owner/managers) ---
+    match /public_profiles/{ownerId} {
+      allow get, list: if true;
+
+      allow create: if canAccessWorkspace(ownerId)
+        && isValidId(ownerId)
+        && isValidPublicProfile(incoming(), ownerId)
+        && incoming().keys().hasAll([
+          'ownerId', 'propertyName', 'contactPhone', 'currencySymbol', 'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'ownerId', 'propertyName', 'landlordName', 'contactPhone',
+          'propertyAddress', 'description', 'currencySymbol', 'createdAt', 'updatedAt'
+        ]);
+
+      allow update: if canAccessWorkspace(ownerId)
+        && isValidId(ownerId)
+        && isValidPublicProfile(incoming(), ownerId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'propertyName', 'landlordName', 'contactPhone',
+          'propertyAddress', 'description', 'currencySymbol', 'updatedAt'
+        ]);
+
+      allow delete: if canAccessWorkspace(ownerId) && isValidId(ownerId);
+    }
+
+    match /public_listings/{listingId} {
+      allow get, list: if true;
+
+      allow create: if isValidId(listingId)
+        && isValidId(incoming().ownerId)
+        && isValidId(incoming().unitId)
+        && canAccessWorkspace(incoming().ownerId)
+        && listingId == incoming().ownerId + '_' + incoming().unitId
+        && isValidPublicListing(incoming())
+        && incoming().keys().hasAll([
+          'ownerId', 'unitId', 'propertyName', 'contactPhone', 'unitNumber',
+          'monthlyRent', 'serviceCharge', 'securityDeposit', 'status', 'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'ownerId', 'unitId', 'propertyName', 'propertyAddress', 'contactPhone',
+          'unitNumber', 'floor', 'unitType', 'monthlyRent', 'serviceCharge',
+          'securityDeposit', 'description', 'status', 'createdAt', 'updatedAt'
+        ]);
+
+      allow update: if isValidId(listingId)
+        && isValidPublicListing(incoming())
+        && canAccessWorkspace(existing().ownerId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().unitId == existing().unitId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'propertyName', 'propertyAddress', 'contactPhone',
+          'unitNumber', 'floor', 'unitType', 'monthlyRent', 'serviceCharge',
+          'securityDeposit', 'description', 'status', 'updatedAt'
+        ]);
+
+      allow delete: if isValidId(listingId)
+        && resource != null
+        && canAccessWorkspace(existing().ownerId);
     }
   }
 }

@@ -587,4 +587,124 @@ test("Activity logs enforce actorUid authenticity, append-only immutability, and
   );
 });
 
+test("Public To-Let listings and house profile: public read, owner/manager write only, VACANT-only enforced", async () => {
+  const unauthDb = testEnv.unauthenticatedContext().firestore();
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const eveDb = testEnv.authenticatedContext("eve_intruder", {
+    email: "eve@example.com",
+    email_verified: true,
+  }).firestore();
+  const created = pastDate(5000);
+
+  // Owner publishes public building profile
+  await assertSucceeds(
+    aliceDb.collection("public_profiles").doc(ALICE_UID).set({
+      ownerId: ALICE_UID,
+      propertyName: "Kazi Villa",
+      landlordName: "Kazi Bashir Ahmed",
+      contactPhone: "+8801820642875",
+      propertyAddress: "Dhaka, Bangladesh",
+      description: "Family-friendly residential building with 24/7 security.",
+      currencySymbol: "৳",
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
+  // Owner publishes VACANT unit listing with deterministic ID `${ownerId}_${unitId}`
+  const listingId = `${ALICE_UID}_unit_2a`;
+  await assertSucceeds(
+    aliceDb.collection("public_listings").doc(listingId).set({
+      ownerId: ALICE_UID,
+      unitId: "unit_2a",
+      propertyName: "Kazi Villa",
+      propertyAddress: "Dhaka, Bangladesh",
+      contactPhone: "+8801820642875",
+      unitNumber: "2-A",
+      floor: "2nd",
+      unitType: "3 Bed • Family",
+      monthlyRent: 16000,
+      serviceCharge: 1000,
+      securityDeposit: 32000,
+      description: "South-facing bright apartment.",
+      status: "VACANT",
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
+  // Reject OCCUPIED listing or leaked tenant PII fields
+  await assertFails(
+    aliceDb.collection("public_listings").doc(`${ALICE_UID}_unit_bad`).set({
+      ownerId: ALICE_UID,
+      unitId: "unit_bad",
+      propertyName: "Kazi Villa",
+      contactPhone: "+8801820642875",
+      unitNumber: "3-B",
+      monthlyRent: 15000,
+      serviceCharge: 500,
+      securityDeposit: 30000,
+      status: "OCCUPIED",
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+  await assertFails(
+    aliceDb.collection("public_listings").doc(`${ALICE_UID}_unit_pii`).set({
+      ownerId: ALICE_UID,
+      unitId: "unit_pii",
+      propertyName: "Kazi Villa",
+      contactPhone: "+8801820642875",
+      unitNumber: "3-C",
+      monthlyRent: 15000,
+      serviceCharge: 500,
+      securityDeposit: 30000,
+      tenantName: "Should Not Be Public",
+      status: "VACANT",
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
+  // Unauthenticated public visitors CAN read profiles and listings, CANNOT write or delete
+  await assertSucceeds(unauthDb.collection("public_profiles").get());
+  await assertSucceeds(unauthDb.collection("public_listings").get());
+  await assertSucceeds(unauthDb.collection("public_listings").doc(listingId).get());
+  await assertFails(unauthDb.collection("public_listings").doc(listingId).delete());
+  await assertFails(
+    unauthDb.collection("public_listings").doc(`${ALICE_UID}_unit_fake`).set({
+      ownerId: ALICE_UID,
+      unitId: "unit_fake",
+      propertyName: "Hijacked",
+      contactPhone: "+8801000000000",
+      unitNumber: "X-1",
+      monthlyRent: 1,
+      serviceCharge: 0,
+      securityDeposit: 0,
+      status: "VACANT",
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
+  // Cross-user Eve cannot hijack or delete Alice's public profile or listing
+  await assertFails(
+    eveDb.collection("public_profiles").doc(ALICE_UID).update({
+      contactPhone: "+8801999999999",
+      updatedAt: pastDate(1000),
+    })
+  );
+  await assertFails(eveDb.collection("public_listings").doc(listingId).delete());
+
+  // Owner Alice can update listing and delete it when unit becomes occupied
+  await assertSucceeds(
+    aliceDb.collection("public_listings").doc(listingId).update({
+      monthlyRent: 17000,
+      updatedAt: pastDate(1000),
+    })
+  );
+  await assertSucceeds(aliceDb.collection("public_listings").doc(listingId).delete());
+});
+
+
 

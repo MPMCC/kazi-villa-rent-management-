@@ -230,6 +230,46 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["userId", "actorUid", "action", "entityType", "entityId", "entityLabel", "summary", "source", "createdAt"]
+    },
+    "PublicProfile": {
+      "title": "PublicProfile",
+      "description": "Publicly readable Kazi Villa building profile and contact info for the rental showcase website.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "propertyName": { "type": "string" },
+        "landlordName": { "type": "string" },
+        "contactPhone": { "type": "string" },
+        "propertyAddress": { "type": "string" },
+        "description": { "type": "string" },
+        "currencySymbol": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "propertyName", "contactPhone", "currencySymbol", "createdAt", "updatedAt"]
+    },
+    "PublicListing": {
+      "title": "PublicListing",
+      "description": "Publicly readable vacant rental flat ad auto-synced whenever a unit is marked VACANT (no tenant PII).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "unitId": { "type": "string" },
+        "propertyName": { "type": "string" },
+        "propertyAddress": { "type": "string" },
+        "contactPhone": { "type": "string" },
+        "unitNumber": { "type": "string" },
+        "floor": { "type": "string" },
+        "unitType": { "type": "string" },
+        "monthlyRent": { "type": "number" },
+        "serviceCharge": { "type": "number" },
+        "securityDeposit": { "type": "number" },
+        "description": { "type": "string" },
+        "status": { "type": "string", "enum": ["VACANT"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "unitId", "propertyName", "contactPhone", "unitNumber", "monthlyRent", "serviceCharge", "securityDeposit", "status", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -268,6 +308,14 @@
     "/workspace_invites/{inviteId}": {
       "schema": { "$ref": "#/entities/WorkspaceInvite" },
       "description": "Shared access grants keyed deterministically as {ownerId}_{memberEmail} for instant membership verification."
+    },
+    "/public_profiles/{ownerId}": {
+      "schema": { "$ref": "#/entities/PublicProfile" },
+      "description": "Public house profile readable on the To-Let website without login."
+    },
+    "/public_listings/{listingId}": {
+      "schema": { "$ref": "#/entities/PublicListing" },
+      "description": "Public vacant flat ads keyed as {ownerId}_{unitId} readable on the To-Let website without login."
     }
   }
 }

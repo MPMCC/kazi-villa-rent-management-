@@ -120,6 +120,18 @@ object MessagingDispatcher {
         return digits
     }
 
+    fun openUrl(context: Context, url: String) {
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+        if (!tryStart(context, intent)) {
+            Toast.makeText(context, "Unable to open website.", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    fun shareSocialText(context: Context, message: String, chooserTitle: String = "Share To-Let Ad") {
+        copyMessageToClipboard(context, message, showToast = false)
+        shareGenericText(context, message, chooserTitle)
+    }
+
     private fun shareGenericText(context: Context, message: String, chooserTitle: String) {
         val fallback = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"

@@ -29,8 +29,10 @@ import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.Chat
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Send
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -180,6 +182,69 @@ fun UnitsScreen(
                 }
             }
 
+            item {
+                val vacantCount = units.count { !it.occupied }
+                val contactPhone = profile.landlordPhone.ifBlank { FormatUtils.DEFAULT_PUBLIC_CONTACT_PHONE }
+                val propName = profile.propertyName.ifBlank { "Kazi Villa" }
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Public,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(22.dp),
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "বাসা ভাড়া ওয়েবসাইট (To-Let)",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            )
+                            Text(
+                                text = if (vacantCount > 0) {
+                                    "$vacantCount টি খালি ফ্ল্যাট অনলাইনে লাইভ • $contactPhone"
+                                } else {
+                                    "সব ফ্ল্যাট ভাড়া আছে • খালি হলেই অটো অ্যাড যাবে"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        TextButton(
+                            onClick = { MessagingDispatcher.openUrl(context, FormatUtils.PUBLIC_TOLET_URL) },
+                            modifier = Modifier.testTag("units_open_tolet_web"),
+                        ) {
+                            Text("দেখুন")
+                        }
+                        IconButton(
+                            onClick = {
+                                val msg = "🏠 বাসা ভাড়া ও বাড়ির প্রোফাইল — $propName\nখালি ফ্ল্যাট: $vacantCount টি\n📞 বিস্তারিত জানতে যোগাযোগ করুন: $contactPhone\n🔗 ${FormatUtils.PUBLIC_TOLET_URL}"
+                                MessagingDispatcher.shareSocialText(context, msg, "Share To-Let Website")
+                            },
+                            modifier = Modifier.testTag("units_share_tolet_web"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Share,
+                                contentDescription = "Share To-Let portal",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
+                }
+            }
+
             if (filteredUnits.isEmpty()) {
                 item {
                     EmptyStatePanel(
@@ -193,6 +258,25 @@ fun UnitsScreen(
                 }
             } else {
                 items(filteredUnits, key = { it.id }) { unit ->
+                    val buildVacantAd = {
+                        val listingId = if (profile.userId.isNotBlank() && unit.id.isNotBlank()) {
+                            "${profile.userId}_${unit.id}"
+                        } else ""
+                        FormatUtils.buildVacantUnitAdText(
+                            propertyName = unit.buildingName.ifBlank { profile.propertyName },
+                            propertyAddress = profile.propertyAddress,
+                            contactPhone = profile.landlordPhone.ifBlank { FormatUtils.DEFAULT_PUBLIC_CONTACT_PHONE },
+                            unitNumber = unit.unitNumber,
+                            floor = unit.floor,
+                            unitType = unit.unitType,
+                            monthlyRent = unit.monthlyRent,
+                            serviceCharge = unit.serviceCharge,
+                            securityDeposit = unit.securityDeposit,
+                            currencySymbol = currency,
+                            description = unit.notes,
+                            listingId = listingId,
+                        )
+                    }
                     UnitProfileCard(
                         unit = unit,
                         currency = currency,
@@ -230,6 +314,15 @@ fun UnitsScreen(
                             MessagingDispatcher.sendViaImo(context, msg)
                             onLogReminder(unit, LogChannel.IMO, ReminderType.MONTHLY_DUE, msg)
                         },
+                        onShareToLetWhatsApp = {
+                            MessagingDispatcher.sendViaWhatsApp(context, "", buildVacantAd())
+                        },
+                        onShareToLetImo = {
+                            MessagingDispatcher.sendViaImo(context, buildVacantAd())
+                        },
+                        onShareToLetAll = {
+                            MessagingDispatcher.shareSocialText(context, buildVacantAd(), "বাসা ভাড়ার বিজ্ঞাপন শেয়ার")
+                        },
                     )
                 }
             }
@@ -255,6 +348,9 @@ private fun UnitProfileCard(
     onCall: () -> Unit,
     onWhatsApp: () -> Unit,
     onImo: () -> Unit,
+    onShareToLetWhatsApp: () -> Unit,
+    onShareToLetImo: () -> Unit,
+    onShareToLetAll: () -> Unit,
 ) {
     val s = appStrings()
     Surface(
@@ -384,6 +480,64 @@ private fun UnitProfileCard(
                                 imageVector = Icons.Rounded.Send,
                                 contentDescription = "Message on Imo",
                                 tint = ImoBlue,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
+                }
+            } else if (!unit.occupied) {
+                Spacer(Modifier.height(12.dp))
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Public,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "To-Let লাইভ আছে",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            )
+                            Text(
+                                text = "অ্যাড শেয়ার করুন",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        IconButton(onClick = onShareToLetWhatsApp) {
+                            Icon(
+                                imageVector = Icons.Rounded.Chat,
+                                contentDescription = "Share To-Let on WhatsApp",
+                                tint = WhatsAppGreen,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                        IconButton(onClick = onShareToLetImo) {
+                            Icon(
+                                imageVector = Icons.Rounded.Send,
+                                contentDescription = "Share To-Let on Imo",
+                                tint = ImoBlue,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                        IconButton(onClick = onShareToLetAll) {
+                            Icon(
+                                imageVector = Icons.Rounded.Share,
+                                contentDescription = "Share To-Let on Facebook or other apps",
+                                tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(20.dp),
                             )
                         }
