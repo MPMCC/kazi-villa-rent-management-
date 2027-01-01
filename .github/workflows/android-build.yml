@@ -35,28 +35,55 @@ jobs:
             yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
           fi
 
-      - name: Prepare debug keystore for Firebase SHA-1 match
-        run: |
-          if [ -f debug.keystore.base64 ]; then
-            tr -d '\r\n' < debug.keystore.base64 | base64 -d > debug.keystore
-          else
-            keytool -genkeypair -v \
-              -keystore debug.keystore \
-              -storepass android \
-              -alias androiddebugkey \
-              -keypass android \
-              -keyalg RSA \
-              -keysize 2048 \
-              -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
-          fi
-
       - name: Restore google-services.json from secret if missing
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
           if [ ! -f app/google-services.json ] && [ -n "$GOOGLE_SERVICES_JSON" ]; then
             printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+          fi
+
+      - name: Restore persistent debug keystore and verify Firebase SHA-1
+        env:
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
+            echo "Using debug keystore from GitHub secret DEBUG_KEYSTORE_BASE64."
+            printf '%s' "$DEBUG_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > debug.keystore
+          elif [ -f debug.keystore.base64 ]; then
+            echo "Using debug keystore from debug.keystore.base64."
+            tr -d '\r\n ' < debug.keystore.base64 | base64 -d > debug.keystore
+          else
+            echo "::error::Missing persistent signing keystore! Add debug.keystore.base64 to the repo or set GitHub Secret DEBUG_KEYSTORE_BASE64. Aborting so updates and Google Sign-In do not break."
+            exit 1
+          fi
+
+          ACTUAL_SHA1=$(keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey \
+            | awk -F'SHA1:' '/SHA1:/{gsub(/[[:space:]:]/,"",$2); print tolower($2); exit}')
+          if [ -z "$ACTUAL_SHA1" ]; then
+            echo "::error::Could not read SHA-1 from debug.keystore. Check that DEBUG_KEYSTORE_BASE64 / debug.keystore.base64 is valid."
+            exit 1
+          fi
+          echo "APK signing SHA-1: $ACTUAL_SHA1"
+
+          if [ -f app/google-services.json ]; then
+            python3 - "$ACTUAL_SHA1" <<'PY'
+          import json, sys
+          actual = sys.argv[1].strip().lower()
+          data = json.load(open("app/google-services.json", encoding="utf-8"))
+          hashes = set()
+          for client in data.get("client", []):
+              pkg = client.get("client_info", {}).get("android_client_info", {}).get("package_name")
+              if pkg == "com.aistudio.rentledger.bqrkvn":
+                  for oc in client.get("oauth_client", []):
+                      h = oc.get("android_info", {}).get("certificate_hash", "")
+                      if h:
+                          hashes.add(h.strip().lower())
+          if hashes and actual not in hashes:
+              print(f"::error::Keystore SHA-1 ({actual}) does NOT match app/google-services.json ({sorted(hashes)}). Google Sign-In would fail!")
+              sys.exit(1)
+          print(f"Verified SHA-1 matches app/google-services.json: {actual}")
+          PY
           fi
 
       - name: Grant execute permission for gradlew
