@@ -377,6 +377,14 @@ fun BillsScreen(
                                             fontWeight = FontWeight.Medium,
                                         )
                                     }
+                                    if (bill.securityDepositApplied > 0.0) {
+                                        Text(
+                                            text = s.depositShortTag(FormatUtils.currency(bill.securityDepositApplied, currency)),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            fontWeight = FontWeight.SemiBold,
+                                        )
+                                    }
                                 }
                             }
 
@@ -705,6 +713,19 @@ fun BillFormSheet(
     var discount by remember(initialBill?.id) {
         mutableStateOf(initialBill?.let { FormatUtils.formatEditableAmount(it.discount) }.orEmpty())
     }
+    val initialAutoDeposit = remember(initialBill?.id, selectedUnit.id, monthKey, isSelectedUnitOccupiedInMonth, initialAutoArrears) {
+        if (isEdit) {
+            initialBill?.securityDepositApplied ?: 0.0
+        } else if (!isSelectedUnitOccupiedInMonth) {
+            0.0
+        } else {
+            val gross = selectedUnit.monthlyRent + selectedUnit.serviceCharge + initialAutoArrears
+            FormatUtils.suggestedDepositDeduction(selectedUnit, monthKey, gross)
+        }
+    }
+    var securityDepositApplied by remember(initialBill?.id) {
+        mutableStateOf(FormatUtils.formatEditableAmount(initialAutoDeposit))
+    }
     val defaultNextDueDay = remember(selectedUnit.dueDay) {
         if (selectedUnit.dueDay in 1L..28L && selectedUnit.dueDay != 5L) selectedUnit.dueDay.toInt() else FormatUtils.DEFAULT_DUE_DAY_NEXT_MONTH
     }
@@ -788,6 +809,12 @@ fun BillFormSheet(
                                         val carried = FormatUtils.calculatePreviousArrears(existingBills, u.id, monthKey, u)
                                         autoDetectedArrears = carried
                                         previousArrears = FormatUtils.formatEditableAmount(carried)
+                                        val suggestedDep = FormatUtils.suggestedDepositDeduction(
+                                            u,
+                                            monthKey,
+                                            u.monthlyRent + u.serviceCharge + carried,
+                                        )
+                                        securityDepositApplied = FormatUtils.formatEditableAmount(suggestedDep)
                                     } else {
                                         baseRent = ""
                                         serviceCharge = ""
@@ -795,6 +822,7 @@ fun BillFormSheet(
                                         otherCharges = ""
                                         autoDetectedArrears = 0.0
                                         previousArrears = ""
+                                        securityDepositApplied = ""
                                     }
                                     val nextDay = if (u.dueDay in 1L..28L && u.dueDay != 5L) u.dueDay.toInt() else FormatUtils.DEFAULT_DUE_DAY_NEXT_MONTH
                                     dueDate = FormatUtils.nextMonthDueDate(monthKey, nextDay)
@@ -880,6 +908,95 @@ fun BillFormSheet(
                     Text(s.applyPriorArrearsBtn(FormatUtils.currency(detectedPriorForCurrent, currencySymbol)))
                 }
             }
+            val rent = (baseRent.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)
+            val svc = (serviceCharge.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)
+            val util = (utilityCharge.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)
+            val oth = (otherCharges.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)
+            val arr = (previousArrears.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)
+            val disc = (discount.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)
+            val depApplied = (securityDepositApplied.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)
+            val grossCharges = rent + svc + util + oth + arr
+            val total = (grossCharges - depApplied - disc).coerceAtLeast(0.0)
+            val existingPaid = initialBill?.paidAmount ?: 0.0
+            val newDue = (total - existingPaid).coerceAtLeast(0.0)
+            val unitDeposit = selectedUnit.securityDeposit.coerceAtLeast(0.0)
+            val isMoveOut = remember(selectedUnit, monthKey) {
+                FormatUtils.isMoveOutMonth(selectedUnit, monthKey)
+            }
+
+            if (isSelectedUnitOccupiedInMonth && (unitDeposit > 0.0 || depApplied > 0.0 || isMoveOut)) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (isMoveOut) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                    border = BorderStroke(
+                        1.dp,
+                        if (isMoveOut) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                    ),
+                    modifier = Modifier.fillMaxWidth().testTag("bill_deposit_adjustment_card"),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        if (isMoveOut) {
+                            Text(
+                                text = s.moveOutDepositBanner(FormatUtils.monthLabel(monthKey)),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                        if (unitDeposit > 0.0) {
+                            Text(
+                                text = s.depositHeldLabel(FormatUtils.currency(unitDeposit, currencySymbol)),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = FontWeight.Medium,
+                            )
+                        }
+                        OutlinedTextField(
+                            value = securityDepositApplied,
+                            onValueChange = { securityDepositApplied = it },
+                            label = { Text(s.depositDeductedField) },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth().testTag("bill_deposit_applied_input"),
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (unitDeposit > 0.0) {
+                                val suggested = minOf(unitDeposit, (grossCharges - disc).coerceAtLeast(0.0))
+                                OutlinedButton(
+                                    onClick = { securityDepositApplied = FormatUtils.formatEditableAmount(suggested) },
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 48.dp)
+                                        .testTag("apply_security_deposit_button"),
+                                ) {
+                                    Text(
+                                        text = s.applyFullDepositBtn(FormatUtils.currency(suggested, currencySymbol)),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                            if (depApplied > 0.0) {
+                                TextButton(
+                                    onClick = { securityDepositApplied = "" },
+                                    modifier = Modifier.heightIn(min = 48.dp).testTag("clear_security_deposit_button"),
+                                ) {
+                                    Text(s.clearDepositBtn)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             OutlinedTextField(
                 value = dueDate,
                 onValueChange = { dueDate = it },
@@ -898,29 +1015,65 @@ fun BillFormSheet(
                 modifier = Modifier.fillMaxWidth(),
             )
 
-            val rent = (baseRent.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)
-            val svc = (serviceCharge.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)
-            val util = (utilityCharge.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)
-            val oth = (otherCharges.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)
-            val arr = (previousArrears.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)
-            val disc = (discount.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)
-            val total = (rent + svc + util + oth + arr - disc).coerceAtLeast(0.0)
-            val existingPaid = initialBill?.paidAmount ?: 0.0
-            val newDue = (total - existingPaid).coerceAtLeast(0.0)
-
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = s.computedTotalLabel(FormatUtils.currencyExact(total, currencySymbol)),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Bold,
-                )
-                if (isEdit && existingPaid > 0.0) {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    if (depApplied > 0.0 || disc > 0.0) {
+                        Text(
+                            text = s.grossBeforeDepositLabel(FormatUtils.currencyExact(grossCharges, currencySymbol)),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    if (depApplied > 0.0) {
+                        Text(
+                            text = s.depositShortTag(FormatUtils.currencyExact(depApplied, currencySymbol)),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
                     Text(
-                        text = "${FormatUtils.currency(existingPaid, currencySymbol)} paid • ${s.balanceDueText(FormatUtils.currency(newDue, currencySymbol))}",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        text = s.computedTotalLabel(FormatUtils.currencyExact(total, currencySymbol)),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold,
                     )
+                    if (depApplied > 0.0) {
+                        when {
+                            newDue > 0.009 -> Text(
+                                text = s.depositShortfallDueText(FormatUtils.currencyExact(newDue, currencySymbol)),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.secondary,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            unitDeposit > depApplied + 0.009 -> Text(
+                                text = s.depositRefundBalanceText(FormatUtils.currencyExact(unitDeposit - depApplied, currencySymbol)),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            else -> Text(
+                                text = s.depositSettledPaidText,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                    }
+                    if (isEdit && existingPaid > 0.0) {
+                        Text(
+                            text = "${FormatUtils.currency(existingPaid, currencySymbol)} paid • ${s.balanceDueText(FormatUtils.currency(newDue, currencySymbol))}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
 
@@ -933,6 +1086,7 @@ fun BillFormSheet(
                         otherCharges = ""
                         previousArrears = ""
                         discount = ""
+                        securityDepositApplied = ""
                     },
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier
@@ -967,6 +1121,7 @@ fun BillFormSheet(
                                     otherCharges = oth,
                                     previousArrears = arr,
                                     discount = disc,
+                                    securityDepositApplied = depApplied,
                                     totalAmount = total,
                                     status = updatedStatus,
                                     dueDate = effectiveDueDate,
@@ -988,10 +1143,11 @@ fun BillFormSheet(
                                     otherCharges = oth,
                                     previousArrears = arr,
                                     discount = disc,
+                                    securityDepositApplied = depApplied,
                                     totalAmount = total,
                                     paidAmount = 0.0,
                                     dueDate = effectiveDueDate,
-                                    status = BillStatus.PENDING.name,
+                                    status = if (total <= 0.0) BillStatus.PAID.name else BillStatus.PENDING.name,
                                     notes = notes.trim(),
                                 )
                             )

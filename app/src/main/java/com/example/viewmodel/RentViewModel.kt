@@ -473,10 +473,14 @@ class RentViewModel(
             _isBusy.value = true
             var created = 0
             var withArrears = 0
+            var withDepositAdjusted = 0
             for (unit in toBill) {
                 val prevArrears = FormatUtils.calculatePreviousArrears(existingBills, unit.id, monthKey, unit)
                 if (prevArrears > 0.0) withArrears++
-                val total = unit.monthlyRent + unit.serviceCharge + prevArrears
+                val gross = unit.monthlyRent + unit.serviceCharge + prevArrears
+                val depositApplied = FormatUtils.suggestedDepositDeduction(unit, monthKey, gross)
+                if (depositApplied > 0.0) withDepositAdjusted++
+                val total = (gross - depositApplied).coerceAtLeast(0.0)
                 val dueDayNext = if (unit.dueDay in 1L..28L && unit.dueDay != 5L) {
                     unit.dueDay.toInt()
                 } else {
@@ -496,10 +500,16 @@ class RentViewModel(
                     otherCharges = 0.0,
                     previousArrears = prevArrears,
                     discount = 0.0,
+                    securityDepositApplied = depositApplied,
                     totalAmount = total,
                     paidAmount = 0.0,
                     dueDate = dueDate,
-                    status = BillStatus.PENDING.name,
+                    status = if (total <= 0.0) BillStatus.PAID.name else BillStatus.PENDING.name,
+                    notes = if (depositApplied > 0.0) {
+                        "বাসা ছাড়ার মাস: সিকিউরিটি ডিপোজিট সমন্বয় (${FormatUtils.currency(depositApplied)})"
+                    } else {
+                        ""
+                    },
                 )
                 if (repository.saveBill(_activeWorkspaceId.value, bill).isSuccess) {
                     created++
@@ -508,8 +518,9 @@ class RentViewModel(
             _isBusy.value = false
             val sampleDue = FormatUtils.nextMonthDueDate(monthKey, FormatUtils.DEFAULT_DUE_DAY_NEXT_MONTH)
             val arrearsNote = if (withArrears > 0) " • $withArrears with previous arrears" else ""
+            val depositNote = if (withDepositAdjusted > 0) " • $withDepositAdjusted move-out deposit adjusted" else ""
             _messages.tryEmit(
-                "Generated $created bill${if (created == 1) "" else "s"} for ${FormatUtils.monthLabel(monthKey)} (Due: $sampleDue$arrearsNote)."
+                "Generated $created bill${if (created == 1) "" else "s"} for ${FormatUtils.monthLabel(monthKey)} (Due: $sampleDue$arrearsNote$depositNote)."
             )
         }
     }
@@ -540,10 +551,13 @@ class RentViewModel(
             var totalAdded = 0.0
             for ((bill, expected) in targets) {
                 val delta = (expected - bill.previousArrears).coerceAtLeast(0.0)
-                val newTotal = (bill.baseRent + bill.serviceCharge + bill.utilityCharge + bill.otherCharges + expected - bill.discount)
-                    .coerceAtLeast(0.0)
+                val newTotal = (
+                    bill.baseRent + bill.serviceCharge + bill.utilityCharge + bill.otherCharges +
+                        expected - bill.securityDepositApplied - bill.discount
+                    ).coerceAtLeast(0.0)
                 val newStatus = when {
-                    newTotal > 0.0 && bill.paidAmount >= newTotal -> BillStatus.PAID.name
+                    newTotal <= 0.0 -> BillStatus.PAID.name
+                    bill.paidAmount >= newTotal -> BillStatus.PAID.name
                     bill.paidAmount > 0.0 -> BillStatus.PARTIAL.name
                     bill.statusEnum == BillStatus.OVERDUE -> BillStatus.OVERDUE.name
                     else -> BillStatus.PENDING.name

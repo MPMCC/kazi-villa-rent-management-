@@ -704,6 +704,37 @@ object FormatUtils {
     }
 
     /**
+     * Returns true if [monthKey] ("YYYY-MM") is the tenant's scheduled move-out month
+     * (unit is occupied in [monthKey] and `leaseEnd` falls inside [monthKey]).
+     */
+    fun isMoveOutMonth(unit: com.example.data.RentalUnit?, monthKey: String): Boolean {
+        if (unit == null || !MONTH_PREFIX_REGEX.containsMatchIn(monthKey)) return false
+        val targetMonth = monthKey.trim().take(7)
+        val resolved = resolveUnitForMonth(unit, targetMonth)
+        if (!isUnitOccupiedInMonth(resolved, targetMonth)) return false
+        val end = resolved.leaseEnd.trim()
+        return MONTH_PREFIX_REGEX.containsMatchIn(end) && end.take(7) == targetMonth
+    }
+
+    /**
+     * Calculates the automatic security deposit deduction for a move-out month,
+     * capped at [grossAfterDiscount] and the unit's recorded `securityDeposit`.
+     */
+    fun suggestedDepositDeduction(
+        unit: com.example.data.RentalUnit?,
+        monthKey: String,
+        grossAfterDiscount: Double,
+    ): Double {
+        if (unit == null || !MONTH_PREFIX_REGEX.containsMatchIn(monthKey)) return 0.0
+        val targetMonth = monthKey.trim().take(7)
+        val resolved = resolveUnitForMonth(unit, targetMonth)
+        if (!isMoveOutMonth(resolved, targetMonth)) return 0.0
+        val heldDeposit = resolved.securityDeposit.coerceAtLeast(0.0)
+        if (heldDeposit <= 0.0) return 0.0
+        return minOf(heldDeposit, grossAfterDiscount.coerceAtLeast(0.0))
+    }
+
+    /**
      * Computes unpaid arrears from bills prior to [targetMonthKey] for [unitId].
      * When [unit] is provided:
      * - Resolves [unit] for [targetMonthKey] so past-month history is preserved.

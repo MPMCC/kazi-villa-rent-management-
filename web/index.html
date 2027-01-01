@@ -882,6 +882,7 @@
         otherChargesLbl: "অন্যান্য চার্জ (৳)",
         arrearsLbl: "পূর্বের বকেয়া (৳)",
         discountLbl: "ছাড় / ডিসকাউন্ট (৳)",
+        depositAppliedLbl: "ডিপোজিট থেকে কর্তন (৳)",
         paidAmtLbl: "পরিশোধিত টাকা (৳)",
         billReqErr: "ফ্ল্যাট এবং ভাড়াটিয়ার নাম অবশ্যই দিন।",
         billDelConfirm: "এই বিলটি স্থায়ীভাবে মুছে ফেলতে চান?",
@@ -1169,6 +1170,7 @@
         otherChargesLbl: "Other Charges (৳)",
         arrearsLbl: "Previous Arrears (৳)",
         discountLbl: "Discount (৳)",
+        depositAppliedLbl: "Deduct from Deposit (৳)",
         paidAmtLbl: "Paid Amount (৳)",
         billReqErr: "Unit and tenant name are required.",
         billDelConfirm: "Delete this bill permanently?",
@@ -2505,10 +2507,17 @@
               if (occInEff) {
                 const newBase = Math.min(100000000, Math.max(0, Number(unitForEff.monthlyRent) || 0));
                 const newSvc = Math.min(100000000, Math.max(0, Number(unitForEff.serviceCharge) || 0));
-                const newTotal = Math.max(
+                const grossAfterDiscount = Math.max(
                   0,
                   newBase + (Number(b.utilityCharge) || 0) + newSvc + (Number(b.otherCharges) || 0) + (Number(b.previousArrears) || 0) - (Number(b.discount) || 0)
                 );
+                const existingDep = Number(b.securityDepositApplied) || 0;
+                const newDepositApplied = existingDep > 0
+                  ? Math.min(existingDep, grossAfterDiscount)
+                  : ((isMoveOutMonthWeb(unitForEff, effMonth) && (Number(b.paidAmount) || 0) <= 0)
+                      ? suggestedDepositDeductionWeb(unitForEff, effMonth, grossAfterDiscount)
+                      : 0);
+                const newTotal = Math.max(0, grossAfterDiscount - newDepositApplied);
                 const newPaid = Math.min(newTotal, Math.max(0, Number(b.paidAmount) || 0));
                 let newStatus = "PENDING";
                 if (newTotal <= 0 || newPaid >= newTotal) newStatus = "PAID";
@@ -2522,6 +2531,7 @@
                   tenantPhone: newPhone,
                   baseRent: newBase,
                   serviceCharge: newSvc,
+                  securityDepositApplied: newDepositApplied,
                   totalAmount: newTotal,
                   paidAmount: newPaid,
                   status: newStatus,
@@ -2535,6 +2545,7 @@
                   utilityCharge: 0,
                   otherCharges: 0,
                   previousArrears: 0,
+                  securityDepositApplied: 0,
                   totalAmount: 0,
                   status: "PAID",
                   updatedAt: serverTimestamp()
@@ -2681,6 +2692,25 @@
       return true;
     }
 
+    function isMoveOutMonthWeb(unit, monthKey) {
+      if (!unit || !monthKey || !/^\d{4}-\d{2}/.test(monthKey)) return false;
+      const target = String(monthKey).trim().slice(0, 7);
+      const r = resolveUnitForMonthWeb(unit, target);
+      if (!isUnitOccupiedInMonthWeb(r, target)) return false;
+      const end = String(r.leaseEnd || "").trim();
+      return /^\d{4}-\d{2}/.test(end) && end.slice(0, 7) === target;
+    }
+
+    function suggestedDepositDeductionWeb(unit, monthKey, grossAfterDiscount) {
+      if (!unit || !monthKey || !/^\d{4}-\d{2}/.test(monthKey)) return 0;
+      const target = String(monthKey).trim().slice(0, 7);
+      const r = resolveUnitForMonthWeb(unit, target);
+      if (!isMoveOutMonthWeb(r, target)) return 0;
+      const heldDeposit = Math.max(0, Number(r.securityDeposit) || 0);
+      if (heldDeposit <= 0) return 0;
+      return Math.min(heldDeposit, Math.max(0, Number(grossAfterDiscount) || 0));
+    }
+
     function calculatePreviousArrearsWeb(unitId, targetMonthKey, unitObj = null) {
       if (!unitId || !targetMonthKey) return 0;
       const baseUnit = unitObj || state.units.find(u => u.id === unitId) || null;
@@ -2743,10 +2773,11 @@
         const serviceCharge = Math.max(0, Number(b.serviceCharge) || 0);
         const otherCharges = Math.max(0, Number(b.otherCharges) || 0);
         const discount = Math.max(0, Number(b.discount) || 0);
-        const totalAmount = Math.max(0, baseRent + utilityCharge + serviceCharge + otherCharges + expected - discount);
+        const depositApplied = Math.max(0, Number(b.securityDepositApplied) || 0);
+        const totalAmount = Math.max(0, baseRent + utilityCharge + serviceCharge + otherCharges + expected - depositApplied - discount);
         const paidAmount = Math.min(totalAmount, Math.max(0, Number(b.paidAmount) || 0));
         let status = b.status || "PENDING";
-        if (totalAmount > 0 && paidAmount >= totalAmount) status = "PAID";
+        if (totalAmount <= 0 || paidAmount >= totalAmount) status = "PAID";
         else if (paidAmount > 0) status = "PARTIAL";
         else if (b.status === "OVERDUE") status = "OVERDUE";
         else status = "PENDING";
@@ -2795,6 +2826,7 @@
           otherCharges: String(existing.otherCharges ?? 0),
           previousArrears: String(existing.previousArrears ?? 0),
           discount: String(existing.discount ?? 0),
+          securityDepositApplied: String(existing.securityDepositApplied ?? 0),
           paidAmount: String(existing.paidAmount ?? 0),
           dueDate: existing.dueDate || nextMonthDueDate(state.month, 10),
           paidDate: existing.paidDate || "",
@@ -2811,6 +2843,8 @@
           || monthUnits[0];
         const occInMonth = unit ? isUnitOccupiedInMonthWeb(unit, mk) : false;
         const carried = (unit?.id && occInMonth) ? calculatePreviousArrearsWeb(unit.id, mk, unit) : 0;
+        const gross = (Number(unit?.monthlyRent) || 0) + (Number(unit?.serviceCharge) || 0) + carried;
+        const depSuggested = (unit && occInMonth) ? suggestedDepositDeductionWeb(unit, mk, gross) : 0;
         state.modalBillForm = {
           id: "",
           unitId: unit?.id || "",
@@ -2825,11 +2859,12 @@
           otherCharges: "0",
           previousArrears: String(carried),
           discount: "0",
+          securityDepositApplied: String(depSuggested),
           paidAmount: "0",
           dueDate: nextMonthDueDate(mk, unit?.dueDay),
           paidDate: "",
           paymentMethod: "",
-          status: "PENDING",
+          status: (occInMonth && Math.max(0, gross - depSuggested) <= 0) ? "PAID" : "PENDING",
           notes: ""
         };
       }
@@ -2851,7 +2886,8 @@
       const otherCharges = Math.max(0, Number(d.otherCharges) || 0);
       const previousArrears = Math.max(0, Number(d.previousArrears) || 0);
       const discount = Math.max(0, Number(d.discount) || 0);
-      const totalAmount = Math.max(0, baseRent + utilityCharge + serviceCharge + otherCharges + previousArrears - discount);
+      const securityDepositApplied = Math.max(0, Number(d.securityDepositApplied) || 0);
+      const totalAmount = Math.max(0, baseRent + utilityCharge + serviceCharge + otherCharges + previousArrears - securityDepositApplied - discount);
       if (!d.id && targetUnit && !isUnitOccupiedInMonthWeb(targetUnit, billingMonth) && totalAmount > 0) {
         state.formError = state.lang === "bn"
           ? `এই ফ্ল্যাটটি ${monthLabel(billingMonth)} মাসে খালী অবস্থায় ছিল। খালী মাসে কোনো ভাড়া বা টাকা যোগ করা যাবে না।`
@@ -2879,6 +2915,7 @@
         otherCharges,
         previousArrears,
         discount,
+        securityDepositApplied,
         totalAmount,
         paidAmount,
         dueDate,
@@ -2903,8 +2940,8 @@
         const diff = computeDiff(before, payload, [
           ["tenantName", "Tenant"], ["billingMonth", "Month"], ["baseRent", "Rent"],
           ["utilityCharge", "Utility"], ["serviceCharge", "Service"], ["otherCharges", "Other"],
-          ["previousArrears", "Arrears"], ["discount", "Discount"], ["totalAmount", "Total"],
-          ["paidAmount", "Paid"], ["dueDate", "Due"], ["status", "Status"], ["notes", "Notes"]
+          ["previousArrears", "Arrears"], ["discount", "Discount"], ["securityDepositApplied", "DepositUsed"],
+          ["totalAmount", "Total"], ["paidAmount", "Paid"], ["dueDate", "Due"], ["status", "Status"], ["notes", "Notes"]
         ]);
         logActivityWeb({
           action: before ? "UPDATE" : "CREATE",
@@ -2946,7 +2983,9 @@
         const baseRent = Math.max(0, Number(u.monthlyRent) || 0);
         const serviceCharge = Math.max(0, Number(u.serviceCharge) || 0);
         const previousArrears = calculatePreviousArrearsWeb(u.id, state.month, u);
-        const total = baseRent + serviceCharge + previousArrears;
+        const gross = baseRent + serviceCharge + previousArrears;
+        const securityDepositApplied = suggestedDepositDeductionWeb(u, state.month, gross);
+        const total = Math.max(0, gross - securityDepositApplied);
         const inv = `INV-${state.month.replace("-", "")}-${(u.unitNumber || "U").replace(/[^a-zA-Z0-9]/g, "").slice(0, 8)}`;
         const dueDate = nextMonthDueDate(state.month, u.dueDay);
         try {
@@ -2964,11 +3003,14 @@
             otherCharges: 0,
             previousArrears,
             discount: 0,
+            securityDepositApplied,
             totalAmount: total,
             paidAmount: 0,
             dueDate,
-            status: "PENDING",
-            notes: "Auto-generated from Web",
+            status: total <= 0 ? "PAID" : "PENDING",
+            notes: securityDepositApplied > 0
+              ? `বাসা ছাড়ার মাস: সিকিউরিটি ডিপোজিট সমন্বয় (${fmtMoney(securityDepositApplied)})`
+              : "Auto-generated from Web",
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp()
           });
@@ -2979,7 +3021,7 @@
             entityId: ref.id,
             entityLabel: `${inv} (${u.unitNumber})`,
             summary: `Auto-generated bill for ${u.unitNumber} (${state.month})`,
-            changes: `Total: ${total}${previousArrears > 0 ? ` (Arrears: ${previousArrears})` : ""} | Due: ${dueDate}`
+            changes: `Total: ${total}${previousArrears > 0 ? ` (Arrears: ${previousArrears})` : ""}${securityDepositApplied > 0 ? ` (Deposit: -${securityDepositApplied})` : ""} | Due: ${dueDate}`
           });
         } catch (err) {
           state.syncError = err?.message || "Failed to generate bill.";
@@ -3095,14 +3137,17 @@
       });
       const selectedUnitObj = resolvedUnitsForMonth.find(x => x.id === d.unitId) || null;
       const isOccupiedInTargetMonth = selectedUnitObj ? isUnitOccupiedInMonthWeb(selectedUnitObj, activeMonth) : true;
-      const liveTotal = Math.max(0,
+      const unitDeposit = Math.max(0, Number(selectedUnitObj?.securityDeposit) || 0);
+      const isMoveOut = selectedUnitObj ? isMoveOutMonthWeb(selectedUnitObj, activeMonth) : false;
+      const grossCharges =
         (Number(d.baseRent) || 0) +
         (Number(d.serviceCharge) || 0) +
         (Number(d.utilityCharge) || 0) +
         (Number(d.otherCharges) || 0) +
-        (Number(d.previousArrears) || 0) -
-        (Number(d.discount) || 0)
-      );
+        (Number(d.previousArrears) || 0);
+      const discountVal = Math.max(0, Number(d.discount) || 0);
+      const depAppliedVal = Math.max(0, Number(d.securityDepositApplied) || 0);
+      const liveTotal = Math.max(0, grossCharges - depAppliedVal - discountVal);
       const livePaid = Math.min(liveTotal, Math.max(0, Number(d.paidAmount) || 0));
       const liveBalance = Math.max(0, liveTotal - livePaid);
       const detectedPriorArrears = (d.unitId && isOccupiedInTargetMonth)
@@ -3110,6 +3155,7 @@
         : 0;
       const currentArrearsVal = Number(d.previousArrears) || 0;
       const arrearsDiff = detectedPriorArrears - currentArrearsVal;
+      const suggestedDeposit = Math.min(unitDeposit, Math.max(0, grossCharges - discountVal));
       return el("div", { class: "modal-backdrop", style: { zIndex: 60 }, onClick: e => { if (e.target === e.currentTarget) { state.modalBillForm = null; render(); } } },
         el("div", { class: "modal", style: { maxWidth: "680px" } },
           el("div", { class: "row-between", style: { marginBottom: "14px" } },
@@ -3147,13 +3193,16 @@
                 if (occ) {
                   d.baseRent = String(u.monthlyRent ?? 0);
                   d.serviceCharge = String(u.serviceCharge ?? 0);
-                  d.previousArrears = String(calculatePreviousArrearsWeb(u.id, mk, u));
+                  const carried = calculatePreviousArrearsWeb(u.id, mk, u);
+                  d.previousArrears = String(carried);
+                  d.securityDepositApplied = String(suggestedDepositDeductionWeb(u, mk, (Number(u.monthlyRent) || 0) + (Number(u.serviceCharge) || 0) + carried));
                 } else {
                   d.baseRent = "0";
                   d.serviceCharge = "0";
                   d.utilityCharge = "0";
                   d.otherCharges = "0";
                   d.previousArrears = "0";
+                  d.securityDepositApplied = "0";
                 }
                 d.dueDate = nextMonthDueDate(mk, u.dueDay);
                 if (!d.id) d.invoiceNumber = `INV-${mk.replace("-", "")}-${(u.unitNumber || "U").replace(/[^a-zA-Z0-9]/g, "").slice(0, 6)}`;
@@ -3173,13 +3222,16 @@
                   if (occ) {
                     d.baseRent = String(resolvedForNewMonth.monthlyRent ?? 0);
                     d.serviceCharge = String(resolvedForNewMonth.serviceCharge ?? 0);
-                    d.previousArrears = String(calculatePreviousArrearsWeb(resolvedForNewMonth.id, mk, resolvedForNewMonth));
+                    const carried = calculatePreviousArrearsWeb(resolvedForNewMonth.id, mk, resolvedForNewMonth);
+                    d.previousArrears = String(carried);
+                    d.securityDepositApplied = String(suggestedDepositDeductionWeb(resolvedForNewMonth, mk, (Number(resolvedForNewMonth.monthlyRent) || 0) + (Number(resolvedForNewMonth.serviceCharge) || 0) + carried));
                   } else {
                     d.baseRent = "0";
                     d.serviceCharge = "0";
                     d.utilityCharge = "0";
                     d.otherCharges = "0";
                     d.previousArrears = "0";
+                    d.securityDepositApplied = "0";
                   }
                   d.dueDate = nextMonthDueDate(mk, resolvedForNewMonth.dueDay);
                   d.invoiceNumber = `INV-${mk.replace("-", "")}-${(resolvedForNewMonth.unitNumber || "U").replace(/[^a-zA-Z0-9]/g, "").slice(0, 6)}`;
@@ -3200,6 +3252,47 @@
             genFieldInput(d, t("paidAmtLbl"), "paidAmount", "number", false, { min: 0 }),
             genFieldTextarea(d, t("notesLbl"), "notes", true)
           ),
+          (isOccupiedInTargetMonth && (unitDeposit > 0 || depAppliedVal > 0 || isMoveOut)) ? el("div", {
+            style: {
+              padding: "12px 14px",
+              borderRadius: "12px",
+              background: isMoveOut ? "#ECFDF5" : "#F8FAFC",
+              border: isMoveOut ? "1.5px solid var(--emerald-deep)" : "1px solid var(--border)",
+              marginBottom: "12px"
+            }
+          },
+            isMoveOut ? el("div", { style: { fontSize: "12.5px", fontWeight: 700, color: "var(--emerald-deep)", marginBottom: "6px" } },
+              state.lang === "bn"
+                ? `🏠 বাসা ছাড়ার মাস (${monthLabel(activeMonth)}): সিকিউরিটি ডিপোজিট থেকে ভাড়া কাটা হয়েছে — কম হলে নিচে অ্যাডজাস্ট করুন।`
+                : `🏠 Move-Out Month (${monthLabel(activeMonth)}): Rent auto-deducted from Security Deposit. Adjust below if short.`
+            ) : null,
+            el("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px", marginBottom: "8px" } },
+              el("span", { style: { fontSize: "12.5px", color: "var(--ink-secondary)", fontWeight: 600 } },
+                state.lang === "bn" ? `জমা সিকিউরিটি ডিপোজিট: ${fmtMoney(unitDeposit)}` : `Security Deposit Held: ${fmtMoney(unitDeposit)}`
+              ),
+              el("div", { style: { display: "flex", gap: "6px" } },
+                unitDeposit > 0 ? el("button", {
+                  type: "button",
+                  class: "btn btn-outline btn-sm",
+                  onClick: () => { d.securityDepositApplied = String(suggestedDeposit); render(); }
+                }, state.lang === "bn" ? `ডিপোজিট কাটুন (${fmtMoney(suggestedDeposit)})` : `Apply Deposit (${fmtMoney(suggestedDeposit)})`) : null,
+                depAppliedVal > 0 ? el("button", {
+                  type: "button",
+                  class: "btn btn-outline btn-sm",
+                  onClick: () => { d.securityDepositApplied = "0"; render(); }
+                }, state.lang === "bn" ? "বাদ দিন" : "Clear") : null
+              )
+            ),
+            el("div", { class: "field", style: { marginBottom: 0 } },
+              el("label", {}, t("depositAppliedLbl")),
+              el("input", {
+                type: "number",
+                min: 0,
+                value: d.securityDepositApplied ?? "0",
+                onInput: e => { d.securityDepositApplied = e.target.value; render(); }
+              })
+            )
+          ) : null,
           (isOccupiedInTargetMonth && arrearsDiff > 0.009) ? el("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px", padding: "9px 12px", borderRadius: "10px", background: "#FFF4E5", border: "1px solid #F59E0B", marginBottom: "10px", fontSize: "12.5px", color: "#9A3412" } },
             el("span", {}, state.lang === "bn"
               ? `আগের মাসের বকেয়া/মেয়াদোত্তীর্ণ পাওয়া গেছে: ${fmtMoney(detectedPriorArrears)}`
@@ -3223,13 +3316,32 @@
                 d.otherCharges = "0";
                 d.previousArrears = "0";
                 d.discount = "0";
+                d.securityDepositApplied = "0";
                 render();
               }
             }, state.lang === "bn" ? "৳০ করে দিন (খালী মাস)" : "Clear to ৳0 (Vacant Month)")
           ) : null,
-          el("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px", padding: "10px 14px", borderRadius: "10px", background: "var(--paid-bg)", marginBottom: "12px", fontWeight: 700, color: "var(--emerald-deep)" } },
-            el("span", {}, `Total: ${fmtMoney(liveTotal)}`),
-            el("span", {}, `${t("balanceCol") || "Balance"}: ${fmtMoney(liveBalance)}`)
+          el("div", { style: { padding: "10px 14px", borderRadius: "10px", background: "var(--paid-bg)", marginBottom: "12px", color: "var(--emerald-deep)" } },
+            (depAppliedVal > 0 || discountVal > 0) ? el("div", { style: { fontSize: "12px", color: "var(--ink-secondary)", marginBottom: "4px" } },
+              `${state.lang === "bn" ? "মোট বিল (ডিপোজিটের আগে)" : "Gross Charges"}: ${fmtMoney(grossCharges)} • ${state.lang === "bn" ? "ডিপোজিট কর্তন" : "Deposit Applied"}: -${fmtMoney(depAppliedVal)}`
+            ) : null,
+            el("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px", fontWeight: 700 } },
+              el("span", {}, `Total: ${fmtMoney(liveTotal)}`),
+              el("span", {}, `${t("balanceCol") || "Balance"}: ${fmtMoney(liveBalance)}`)
+            ),
+            depAppliedVal > 0 ? el("div", { style: { fontSize: "12.5px", fontWeight: 600, marginTop: "4px", color: liveBalance > 0.009 ? "#B45309" : "var(--emerald-deep)" } },
+              liveBalance > 0.009
+                ? (state.lang === "bn"
+                    ? `⚠️ ডিপোজিট কম পড়েছে • ভাড়াটিয়া দিবে: ${fmtMoney(liveBalance)}`
+                    : `⚠️ Deposit short • Tenant pays balance: ${fmtMoney(liveBalance)}`)
+                : (unitDeposit > depAppliedVal + 0.009
+                    ? (state.lang === "bn"
+                        ? `💚 ফেরতযোগ্য / অবশিষ্ট ডিপোজিট: ${fmtMoney(unitDeposit - depAppliedVal)}`
+                        : `💚 Refundable deposit balance: ${fmtMoney(unitDeposit - depAppliedVal)}`)
+                    : (state.lang === "bn"
+                        ? "✅ সম্পূর্ণ বিল সিকিউরিটি ডিপোজিট থেকে পরিশোধিত"
+                        : "✅ Fully covered by security deposit"))
+            ) : null
           ),
           state.formError ? el("div", { class: "auth-error", style: { marginBottom: "10px" } }, state.formError) : null,
           el("div", { style: { display: "flex", justifyContent: "flex-end", gap: "10px" } },
@@ -4213,6 +4325,10 @@
                     (Number(b.previousArrears) || 0) > 0
                       ? el("div", { style: { fontSize: "11px", color: "#B45309", fontWeight: 600 } },
                           state.lang === "bn" ? `বকেয়াসহ: ${fmtMoney(b.previousArrears)}` : `Incl. arrears ${fmtMoney(b.previousArrears)}`)
+                      : null,
+                    (Number(b.securityDepositApplied) || 0) > 0
+                      ? el("div", { style: { fontSize: "11px", color: "var(--emerald-deep)", fontWeight: 600 } },
+                          state.lang === "bn" ? `ডিপোজিট সমন্বয়: -${fmtMoney(b.securityDepositApplied)}` : `Deposit adjusted: -${fmtMoney(b.securityDepositApplied)}`)
                       : null
                   ),
                   el("td", {}, el("strong", {}, fmtMoney(bal))),
@@ -4393,8 +4509,11 @@
         bill.utilityCharge > 0 ? ["Utilities", bill.utilityCharge] : null,
         bill.otherCharges > 0 ? ["Other Charges", bill.otherCharges] : null,
         bill.previousArrears > 0 ? ["Previous Arrears", bill.previousArrears] : null,
+        (Number(bill.securityDepositApplied) || 0) > 0 ? ["Security Deposit Deducted", -Math.abs(Number(bill.securityDepositApplied))] : null,
         bill.discount > 0 ? ["Discount / Adjustment", -Math.abs(bill.discount)] : null
       ].filter(Boolean);
+      const depUsed = Math.max(0, Number(bill.securityDepositApplied) || 0);
+      const unitHeldDeposit = Math.max(0, Number(unit?.securityDeposit) || 0);
 
       return el("div", { class: "modal-backdrop", onClick: e => { if (e.target === e.currentTarget) { state.modalBillId = null; render(); } } },
         el("div", { class: "modal" },
@@ -4428,6 +4547,18 @@
             el("thead", {}, el("tr", {}, el("th", {}, "Description"), el("th", { style: { textAlign: "right" } }, "Amount"))),
             el("tbody", {}, rows.map(([label, amt]) => el("tr", {}, el("td", {}, label), el("td", { style: { textAlign: "right", fontWeight: 600 } }, fmtMoney(amt, true, sym)))))
           ),
+          depUsed > 0 ? el("div", { class: "invoice-box", style: { marginTop: "12px", background: "#ECFDF5", borderColor: "var(--emerald-deep)" } },
+            el("div", { class: "kpi-label", style: { color: "var(--emerald-deep)" } }, "SECURITY DEPOSIT SETTLEMENT"),
+            el("div", { style: { fontSize: "13px", fontWeight: 600, marginTop: "4px" } },
+              [
+                unitHeldDeposit > 0 ? `Held: ${fmtMoney(unitHeldDeposit, true, sym)}` : null,
+                `Deducted: -${fmtMoney(depUsed, true, sym)}`,
+                unitHeldDeposit > depUsed + 0.009
+                  ? `Refundable Balance: ${fmtMoney(unitHeldDeposit - depUsed, true, sym)}`
+                  : (bal > 0.009 ? `Shortfall Payable by Tenant: ${fmtMoney(bal, true, sym)}` : "Fully Settled")
+              ].filter(Boolean).join("  •  ")
+            )
+          ) : null,
           el("div", { class: "invoice-summary" },
             el("div", { class: "row-between", style: { fontSize: "13px", opacity: 0.9 } }, el("span", {}, "Total Billed"), el("strong", {}, fmtMoney(bill.totalAmount, true, sym))),
             el("div", { class: "row-between", style: { fontSize: "13px", opacity: 0.9, marginTop: "4px" } }, el("span", {}, "Amount Paid"), el("strong", {}, fmtMoney(bill.paidAmount, true, sym))),

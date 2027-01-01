@@ -650,6 +650,15 @@ private fun UnitBillCard(
                     color = MaterialTheme.colorScheme.secondary,
                 )
             }
+            if (bill.securityDepositApplied > 0.0) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = s.depositShortTag(FormatUtils.currency(bill.securityDepositApplied, currency)),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
             Spacer(Modifier.height(10.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),

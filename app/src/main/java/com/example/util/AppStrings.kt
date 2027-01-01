@@ -239,6 +239,17 @@ interface AppStrings {
     val vacantMonthEditNote: (String) -> String
     val vacantShortTag: String
     val clearBillToZeroBtn: String
+    val depositDeductedField: String
+    val depositHeldLabel: (String) -> String
+    val moveOutDepositBanner: (String) -> String
+    val applyFullDepositBtn: (String) -> String
+    val clearDepositBtn: String
+    val depositShortTag: (String) -> String
+    val depositSettledPaidText: String
+    val depositShortfallDueText: (String) -> String
+    val depositRefundBalanceText: (String) -> String
+    val grossBeforeDepositLabel: (String) -> String
+    val leaseEndMoveOutHint: String
     val recordPaymentTitle: (String) -> String
     val balanceDueText: (String) -> String
     val amountReceivedLabel: String
@@ -583,6 +594,23 @@ object EnglishStrings : AppStrings {
     }
     override val vacantShortTag = "Vacant — no billing"
     override val clearBillToZeroBtn = "Clear to ৳0 (Vacant Month)"
+    override val depositDeductedField = "Deduct from Deposit (৳)"
+    override val depositHeldLabel: (String) -> String = { d -> "Security Deposit Held: $d" }
+    override val moveOutDepositBanner: (String) -> String = { m ->
+        "Move-out month ($m): Rent is auto-deducted from Security Deposit. Adjust below if deposit is short or damaged."
+    }
+    override val applyFullDepositBtn: (String) -> String = { d -> "Apply Deposit ($d)" }
+    override val clearDepositBtn = "Clear"
+    override val depositShortTag: (String) -> String = { amt -> "Deposit adjusted: -$amt" }
+    override val depositSettledPaidText = "Fully covered by security deposit (Marked Paid)"
+    override val depositShortfallDueText: (String) -> String = { bal ->
+        "Deposit short • Tenant pays balance: $bal"
+    }
+    override val depositRefundBalanceText: (String) -> String = { rem ->
+        "Refundable deposit balance: $rem"
+    }
+    override val grossBeforeDepositLabel: (String) -> String = { g -> "Gross Charges: $g" }
+    override val leaseEndMoveOutHint = "In the lease-end month, rent auto-deducts from Security Deposit."
     override val recordPaymentTitle: (String) -> String = { u -> "Record Payment • $u" }
     override val balanceDueText: (String) -> String = { b -> "Balance due: $b" }
     override val amountReceivedLabel = "Amount Received (৳)"
@@ -923,6 +951,23 @@ object BanglaStrings : AppStrings {
     }
     override val vacantShortTag = "খালী — বিল হবে না"
     override val clearBillToZeroBtn = "৳০ করে দিন (খালী মাস)"
+    override val depositDeductedField = "ডিপোজিট থেকে কর্তন (৳)"
+    override val depositHeldLabel: (String) -> String = { d -> "জমা সিকিউরিটি ডিপোজিট: $d" }
+    override val moveOutDepositBanner: (String) -> String = { m ->
+        "বাসা ছাড়ার মাস ($m): সিকিউরিটি ডিপোজিট থেকে ভাড়া স্বয়ংক্রিয়ভাবে কাটা হয়েছে। কম-বেশি হলে নিচে অ্যাডজাস্ট করুন।"
+    }
+    override val applyFullDepositBtn: (String) -> String = { d -> "ডিপোজিট কাটুন ($d)" }
+    override val clearDepositBtn = "বাদ দিন"
+    override val depositShortTag: (String) -> String = { amt -> "ডিপোজিট সমন্বয়: -$amt" }
+    override val depositSettledPaidText = "সম্পূর্ণ বিল সিকিউরিটি ডিপোজিট থেকে পরিশোধিত"
+    override val depositShortfallDueText: (String) -> String = { bal ->
+        "ডিপোজিট কম পড়েছে • ভাড়াটিয়া দিবে: $bal"
+    }
+    override val depositRefundBalanceText: (String) -> String = { rem ->
+        "ফেরতযোগ্য / অবশিষ্ট ডিপোজিট: $rem"
+    }
+    override val grossBeforeDepositLabel: (String) -> String = { g -> "মোট বিল (ডিপোজিটের আগে): $g" }
+    override val leaseEndMoveOutHint = "বাসা ছাড়ার মাসে ডিপোজিট থেকে ভাড়া স্বয়ংক্রিয়ভাবে সমন্বয় হবে।"
     override val recordPaymentTitle: (String) -> String = { u -> "পেমেন্ট গ্রহণ • $u" }
     override val balanceDueText: (String) -> String = { b -> "বকেয়া আছে: $b" }
     override val amountReceivedLabel = "প্রাপ্ত টাকা (৳)"

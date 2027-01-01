@@ -318,7 +318,12 @@ object MonthlyStatementPdfGenerator {
                         canvas.drawRect(MARGIN, y - 2f, PAGE_WIDTH - MARGIN, y + 17f, Paint().apply { color = c.warmBg })
                     }
                     canvas.drawText(truncate(bill.unitNumber, 10), MARGIN + 8f, y + 11f, paintBold)
-                    canvas.drawText(truncate(bill.tenantName, 22), MARGIN + 72f, y + 11f, paintText)
+                    val tenantDisplay = if (bill.securityDepositApplied > 0.0) {
+                        "${truncate(bill.tenantName, 16)} (Dep)"
+                    } else {
+                        truncate(bill.tenantName, 22)
+                    }
+                    canvas.drawText(tenantDisplay, MARGIN + 72f, y + 11f, paintText)
                     canvas.drawText(bill.dueDate, MARGIN + 205f, y + 11f, paintMuted)
                     canvas.drawText(FormatUtils.currency(bill.totalAmount, currency), MARGIN + 332f, y + 11f, paintRight)
                     canvas.drawText(FormatUtils.currency(bill.paidAmount, currency), MARGIN + 402f, y + 11f, Paint(paintRight).apply { color = c.paidColor })

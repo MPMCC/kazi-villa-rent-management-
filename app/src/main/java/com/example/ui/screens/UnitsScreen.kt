@@ -853,6 +853,11 @@ fun UnitFormSheet(
                         modifier = Modifier.weight(1f),
                     )
                 }
+                Text(
+                    text = s.leaseEndMoveOutHint,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 OutlinedTextField(
                     value = emergencyContact,
                     onValueChange = { emergencyContact = it },

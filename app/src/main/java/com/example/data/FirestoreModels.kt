@@ -236,6 +236,7 @@ data class RentBill(
     val otherCharges: Double = 0.0,
     val previousArrears: Double = 0.0,
     val discount: Double = 0.0,
+    val securityDepositApplied: Double = 0.0,
     val totalAmount: Double = 0.0,
     val paidAmount: Double = 0.0,
     val dueDate: String = "",

@@ -519,8 +519,16 @@ class RentRepository(
                         if (occInEff) {
                             val newBase = unitForEff.monthlyRent.coerceIn(0.0, 100_000_000.0)
                             val newSvc = unitForEff.serviceCharge.coerceIn(0.0, 100_000_000.0)
-                            val newTotal = (newBase + b.utilityCharge + newSvc + b.otherCharges + b.previousArrears - b.discount)
+                            val grossAfterDiscount = (newBase + b.utilityCharge + newSvc + b.otherCharges + b.previousArrears - b.discount)
                                 .coerceAtLeast(0.0)
+                            val newDepositApplied = if (b.securityDepositApplied > 0.0) {
+                                b.securityDepositApplied.coerceIn(0.0, grossAfterDiscount)
+                            } else if (com.example.util.FormatUtils.isMoveOutMonth(unitForEff, effMonth) && b.paidAmount <= 0.0) {
+                                com.example.util.FormatUtils.suggestedDepositDeduction(unitForEff, effMonth, grossAfterDiscount)
+                            } else {
+                                0.0
+                            }
+                            val newTotal = (grossAfterDiscount - newDepositApplied).coerceAtLeast(0.0)
                             val newPaid = b.paidAmount.coerceIn(0.0, newTotal)
                             val newStatus = when {
                                 newTotal <= 0.0 -> BillStatus.PAID.name
@@ -538,6 +546,7 @@ class RentRepository(
                                     "tenantPhone" to newPhone,
                                     "baseRent" to newBase,
                                     "serviceCharge" to newSvc,
+                                    "securityDepositApplied" to newDepositApplied,
                                     "totalAmount" to newTotal,
                                     "paidAmount" to newPaid,
                                     "status" to newStatus,
@@ -553,6 +562,7 @@ class RentRepository(
                                     "utilityCharge" to 0.0,
                                     "otherCharges" to 0.0,
                                     "previousArrears" to 0.0,
+                                    "securityDepositApplied" to 0.0,
                                     "totalAmount" to 0.0,
                                     "status" to BillStatus.PAID.name,
                                     "updatedAt" to FieldValue.serverTimestamp(),
@@ -774,11 +784,13 @@ class RentRepository(
             val other = bill.otherCharges.coerceIn(0.0, 100_000_000.0)
             val arrears = bill.previousArrears.coerceIn(0.0, 100_000_000.0)
             val discount = bill.discount.coerceIn(0.0, 100_000_000.0)
-            val total = (baseRent + utility + service + other + arrears - discount).coerceAtLeast(0.0)
+            val depositApplied = bill.securityDepositApplied.coerceIn(0.0, 100_000_000.0)
+            val total = (baseRent + utility + service + other + arrears - depositApplied - discount).coerceAtLeast(0.0)
             val paid = bill.paidAmount.coerceIn(0.0, total.coerceAtLeast(0.0))
 
             val computedStatus = when {
-                total > 0 && paid >= total -> BillStatus.PAID.name
+                total <= 0.0 -> BillStatus.PAID.name
+                paid >= total -> BillStatus.PAID.name
                 paid > 0 -> BillStatus.PARTIAL.name
                 bill.status == BillStatus.OVERDUE.name -> BillStatus.OVERDUE.name
                 else -> BillStatus.PENDING.name
@@ -796,6 +808,7 @@ class RentRepository(
                 "otherCharges" to other,
                 "previousArrears" to arrears,
                 "discount" to discount,
+                "securityDepositApplied" to depositApplied,
                 "totalAmount" to total,
                 "paidAmount" to paid,
                 "dueDate" to bill.dueDate.trim(),
@@ -842,6 +855,7 @@ class RentRepository(
                         "otherCharges" to "Other",
                         "previousArrears" to "Arrears",
                         "discount" to "Discount",
+                        "securityDepositApplied" to "DepositUsed",
                         "totalAmount" to "Total",
                         "paidAmount" to "Paid",
                         "dueDate" to "Due",

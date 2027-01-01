@@ -211,6 +211,7 @@ object RentBillPdfGenerator {
                 if (bill.utilityCharge > 0.0) add(LineItem("Utilities (Water / Gas / Electricity)", "Monthly metered or flat charges", bill.utilityCharge))
                 if (bill.otherCharges > 0.0) add(LineItem("Other Charges / Fees", "Parking, waste or miscellaneous", bill.otherCharges))
                 if (bill.previousArrears > 0.0) add(LineItem("Previous Arrears Carried Forward", "Unpaid balance from prior billing cycle", bill.previousArrears))
+                if (bill.securityDepositApplied > 0.0) add(LineItem("Security Deposit Deducted", "Move-out rent settlement from advance deposit", bill.securityDepositApplied, isDiscount = true))
                 if (bill.discount > 0.0) add(LineItem("Discount / Adjustment", "Credit applied to this invoice", bill.discount, isDiscount = true))
             }
 
@@ -275,6 +276,24 @@ object RentBillPdfGenerator {
             val infoLeft = MARGIN
             val infoWidth = PAGE_WIDTH - MARGIN - 265f - infoLeft
             var iy = y + 8f
+            if (bill.securityDepositApplied > 0.0) {
+                val heldDeposit = (unit?.securityDeposit ?: 0.0).coerceAtLeast(0.0)
+                val depositSummary = buildString {
+                    if (heldDeposit > 0.0) {
+                        append("Held: ${FormatUtils.currencyExact(heldDeposit, currency)} • ")
+                    }
+                    append("Deducted: -${FormatUtils.currencyExact(bill.securityDepositApplied, currency)}")
+                    if (heldDeposit > bill.securityDepositApplied + 0.009) {
+                        append(" • Refundable: ${FormatUtils.currencyExact(heldDeposit - bill.securityDepositApplied, currency)}")
+                    } else if (bill.balanceDue > 0.009) {
+                        append(" • Tenant Pays Balance: ${FormatUtils.currencyExact(bill.balanceDue, currency)}")
+                    }
+                }
+                canvas.drawText("SECURITY DEPOSIT SETTLEMENT", infoLeft, iy + 10f, labelPaint)
+                iy += 22f
+                drawWrappedText(canvas, depositSummary, infoLeft, iy, infoWidth, valueNormal, 13f)
+                iy += 34f
+            }
             if (profile.paymentInstructions.isNotBlank()) {
                 canvas.drawText("PAYMENT INSTRUCTIONS", infoLeft, iy + 10f, labelPaint)
                 iy += 24f

@@ -399,5 +399,48 @@ class ExampleUnitTest {
         val marProfile = com.example.util.FormatUtils.resolveProfileForMonth(savedAfterChange, "2027-03")
         assertEquals("কাজী সিয়াম", marProfile.landlordName)
     }
+
+    @Test
+    fun moveOutDepositDeduction_handlesFullCoverageAndShortfall() {
+        val unitWithLargeDeposit = com.example.data.RentalUnit(
+            id = "u_move1",
+            unitNumber = "2-A",
+            monthlyRent = 8000.0,
+            serviceCharge = 500.0,
+            securityDeposit = 12000.0,
+            status = com.example.data.UnitOccupancyStatus.OCCUPIED.name,
+            leaseStart = "2026-01-01",
+            leaseEnd = "2026-12-31",
+        )
+        // Not move-out month (Nov 2026) -> 0 deduction
+        assertFalse(com.example.util.FormatUtils.isMoveOutMonth(unitWithLargeDeposit, "2026-11"))
+        assertEquals(
+            0.0,
+            com.example.util.FormatUtils.suggestedDepositDeduction(unitWithLargeDeposit, "2026-11", 8500.0),
+            0.01,
+        )
+
+        // Move-out month (Dec 2026) -> deposit (12,000) covers full bill (8,500); net total = 0, refundable = 3,500
+        assertTrue(com.example.util.FormatUtils.isMoveOutMonth(unitWithLargeDeposit, "2026-12"))
+        val decDeduction = com.example.util.FormatUtils.suggestedDepositDeduction(unitWithLargeDeposit, "2026-12", 8500.0)
+        assertEquals(8500.0, decDeduction, 0.01)
+        assertEquals(0.0, (8500.0 - decDeduction).coerceAtLeast(0.0), 0.01)
+        assertEquals(3500.0, (unitWithLargeDeposit.securityDeposit - decDeduction).coerceAtLeast(0.0), 0.01)
+
+        // Shortfall case: deposit (5,000) < gross bill with arrears/charges (9,500) -> deducts 5,000, balance due = 4,500
+        val unitWithShortDeposit = unitWithLargeDeposit.copy(securityDeposit = 5000.0)
+        val shortDeduction = com.example.util.FormatUtils.suggestedDepositDeduction(unitWithShortDeposit, "2026-12", 9500.0)
+        assertEquals(5000.0, shortDeduction, 0.01)
+        assertEquals(4500.0, (9500.0 - shortDeduction).coerceAtLeast(0.0), 0.01)
+
+        // Vacant month after leaseEnd (Jan 2027) -> not occupied, no deduction
+        assertFalse(com.example.util.FormatUtils.isMoveOutMonth(unitWithLargeDeposit, "2027-01"))
+        assertEquals(
+            0.0,
+            com.example.util.FormatUtils.suggestedDepositDeduction(unitWithLargeDeposit, "2027-01", 8500.0),
+            0.01,
+        )
+    }
 }
+
 
