@@ -1,5 +1,6 @@
 package com.example.pdf
 
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
@@ -346,23 +347,41 @@ object RentBillPdfGenerator {
         FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
 
     fun openPdf(context: Context, file: File) {
-        val uri = getUri(context, file)
-        val intent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(uri, "application/pdf")
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
         try {
-            context.startActivity(Intent.createChooser(intent, "Open Rent Bill PDF"))
-        } catch (_: Exception) {
-            Toast.makeText(context, "No PDF viewer installed on this device.", Toast.LENGTH_SHORT).show()
+            val uri = getUri(context, file)
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/pdf")
+                clipData = ClipData.newRawUri("PDF Document", uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            val chooser = Intent.createChooser(intent, "Open PDF").apply {
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            context.startActivity(chooser)
+        } catch (e: Exception) {
+            Toast.makeText(
+                context,
+                "Could not open PDF viewer: ${e.localizedMessage ?: "No PDF app found"}",
+                Toast.LENGTH_SHORT,
+            ).show()
         }
     }
 
     fun sharePdf(context: Context, file: File, targetPackage: String? = null, message: String? = null) {
-        val uri = getUri(context, file)
+        val uri = try {
+            getUri(context, file)
+        } catch (e: Exception) {
+            Toast.makeText(
+                context,
+                "Unable to access PDF file for sharing.",
+                Toast.LENGTH_SHORT,
+            ).show()
+            return
+        }
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "application/pdf"
             putExtra(Intent.EXTRA_STREAM, uri)
+            clipData = ClipData.newRawUri("PDF Document", uri)
             if (!message.isNullOrBlank()) {
                 putExtra(Intent.EXTRA_TEXT, message)
             }
@@ -377,11 +396,15 @@ object RentBillPdfGenerator {
             val fallback = Intent(Intent.ACTION_SEND).apply {
                 type = "application/pdf"
                 putExtra(Intent.EXTRA_STREAM, uri)
+                clipData = ClipData.newRawUri("PDF Document", uri)
                 if (!message.isNullOrBlank()) putExtra(Intent.EXTRA_TEXT, message)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             try {
-                context.startActivity(Intent.createChooser(fallback, "Share Rent Bill PDF"))
+                val chooser = Intent.createChooser(fallback, "Share PDF").apply {
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                context.startActivity(chooser)
             } catch (_: Exception) {
                 Toast.makeText(context, "Unable to share PDF file.", Toast.LENGTH_SHORT).show()
             }

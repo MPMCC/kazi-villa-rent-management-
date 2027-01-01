@@ -219,10 +219,14 @@ object AgreementPdfGenerator {
             document.finishPage(page)
 
             val outDir = File(context.cacheDir, "agreements").apply { mkdirs() }
-            val safeUnit = agreement.unitNumber.replace(Regex("[^a-zA-Z0-9_-]"), "_")
-            val file = File(outDir, "Agreement_${safeUnit}_${agreement.agreementDate}.pdf")
-            FileOutputStream(file).use { document.writeTo(it) }
-            document.close()
+            val safeUnit = agreement.unitNumber.replace(Regex("[^a-zA-Z0-9_-]"), "_").ifBlank { "unit" }
+            val safeDate = agreement.agreementDate.replace(Regex("[^a-zA-Z0-9_-]"), "_").ifBlank { "agreement" }
+            val file = File(outDir, "Agreement_${safeUnit}_${safeDate}.pdf")
+            try {
+                FileOutputStream(file).use { document.writeTo(it) }
+            } finally {
+                document.close()
+            }
             Result.success(file)
         } catch (e: Exception) {
             Result.failure(e)
