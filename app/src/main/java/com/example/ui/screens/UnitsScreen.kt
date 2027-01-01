@@ -259,6 +259,8 @@ fun UnitsScreen(
             } else {
                 items(filteredUnits, key = { it.id }) { unit ->
                     val buildVacantAd = {
+                        val isUpcoming = unit.occupied && unit.toLetEnabled
+                        val desc = if (isUpcoming) unit.publicNote else unit.publicNote.ifBlank { unit.notes }
                         FormatUtils.buildVacantUnitAdText(
                             propertyName = unit.buildingName.ifBlank { profile.propertyName },
                             propertyAddress = profile.propertyAddress,
@@ -270,7 +272,9 @@ fun UnitsScreen(
                             serviceCharge = unit.serviceCharge,
                             securityDeposit = unit.securityDeposit,
                             currencySymbol = currency,
-                            description = unit.notes,
+                            description = desc,
+                            availableFrom = unit.availableFrom,
+                            isUpcoming = isUpcoming,
                         )
                     }
                     UnitProfileCard(
@@ -481,8 +485,10 @@ private fun UnitProfileCard(
                         }
                     }
                 }
-            } else if (!unit.occupied) {
-                Spacer(Modifier.height(12.dp))
+            }
+
+            if (unit.isToLetLive) {
+                Spacer(Modifier.height(10.dp))
                 Surface(
                     shape = RoundedCornerShape(14.dp),
                     color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f),
@@ -503,12 +509,12 @@ private fun UnitProfileCard(
                         Spacer(Modifier.width(8.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "To-Let লাইভ আছে",
+                                text = if (unit.occupied) "আগাম To-Let লাইভ" else "To-Let লাইভ আছে",
                                 style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer,
                             )
                             Text(
-                                text = "অ্যাড শেয়ার করুন",
+                                text = if (unit.availableFrom.isNotBlank()) "খালি হবে: ${unit.availableFrom}" else "অ্যাড শেয়ার করুন",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -569,6 +575,9 @@ fun UnitFormSheet(
     var leaseEnd by remember { mutableStateOf(initialUnit.leaseEnd) }
     var emergencyContact by remember { mutableStateOf(initialUnit.emergencyContact) }
     var notes by remember { mutableStateOf(initialUnit.notes) }
+    var toLetEnabled by remember { mutableStateOf(initialUnit.toLetEnabled) }
+    var availableFrom by remember { mutableStateOf(initialUnit.availableFrom) }
+    var publicNote by remember { mutableStateOf(initialUnit.publicNote) }
     var error by remember { mutableStateOf<String?>(null) }
 
     ModalBottomSheet(
@@ -734,6 +743,65 @@ fun UnitFormSheet(
                 modifier = Modifier.fillMaxWidth(),
             )
 
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "To-Let ওয়েবসাইটে আগাম বিজ্ঞাপন",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Text(
+                                text = if (status == UnitOccupancyStatus.OCCUPIED) {
+                                    "ভাড়াটিয়া ও বিল চালু রেখেই পরের মাসের বিজ্ঞাপন দেখান"
+                                } else {
+                                    "খালি ফ্ল্যাট এমনিতেই To-Let ওয়েবসাইটে দেখানো হয়"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        androidx.compose.material3.Switch(
+                            checked = status == UnitOccupancyStatus.VACANT || toLetEnabled,
+                            onCheckedChange = { if (status == UnitOccupancyStatus.OCCUPIED) toLetEnabled = it },
+                            enabled = status == UnitOccupancyStatus.OCCUPIED,
+                            modifier = Modifier.testTag("unit_tolet_switch"),
+                        )
+                    }
+                    if (status == UnitOccupancyStatus.VACANT || toLetEnabled) {
+                        OutlinedTextField(
+                            value = availableFrom,
+                            onValueChange = { availableFrom = it },
+                            label = { Text("কবে থেকে খালি হবে (ঐচ্ছিক)") },
+                            placeholder = { Text("YYYY-MM-DD (যেমন: 2027-02-01)") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth().testTag("unit_available_from_input"),
+                        )
+                        OutlinedTextField(
+                            value = publicNote,
+                            onValueChange = { publicNote = it },
+                            label = { Text("পাবলিক বিজ্ঞাপনের বিবরণ (To-Let-এ দেখাবে)") },
+                            placeholder = { Text("যেমন: দক্ষিণমুখী, পর্যাপ্ত আলো-বাতাস, ফ্যামিলি ফ্ল্যাট") },
+                            minLines = 2,
+                            modifier = Modifier.fillMaxWidth().testTag("unit_public_note_input"),
+                        )
+                    }
+                }
+            }
+
             if (error != null) {
                 Text(
                     text = error.orEmpty(),
@@ -777,6 +845,9 @@ fun UnitFormSheet(
                                 leaseEnd = leaseEnd.trim(),
                                 emergencyContact = emergencyContact.trim(),
                                 notes = notes.trim(),
+                                toLetEnabled = toLetEnabled,
+                                availableFrom = availableFrom.trim(),
+                                publicNote = publicNote.trim(),
                             )
                         )
                     },

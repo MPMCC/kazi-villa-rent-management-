@@ -1528,8 +1528,8 @@
       if (!wsId || !state.user) return;
       const prof = state.profile || {};
       const vacantSig = (state.units || [])
-        .filter(u => u.status !== "OCCUPIED")
-        .map(u => `${u.id}:${u.unitNumber}:${u.floor || ""}:${u.unitType || ""}:${u.monthlyRent || 0}:${u.serviceCharge || 0}:${u.securityDeposit || 0}:${u.notes || ""}`)
+        .filter(u => u.status !== "OCCUPIED" || Boolean(u.toLetEnabled))
+        .map(u => `${u.id}:${u.status}:${Boolean(u.toLetEnabled)}:${u.availableFrom || ""}:${u.unitNumber}:${u.floor || ""}:${u.unitType || ""}:${u.monthlyRent || 0}:${u.serviceCharge || 0}:${u.securityDeposit || 0}:${u.publicNote || ""}:${u.status !== "OCCUPIED" ? (u.notes || "") : ""}`)
         .join("|");
       const profSig = `${prof.propertyName || ""}:${prof.landlordName || ""}:${prof.landlordPhone || ""}:${prof.propertyAddress || ""}:${prof.currencySymbol || ""}`;
       const sig = `${wsId}#${profSig}#${vacantSig}`;
@@ -1572,13 +1572,18 @@
       const listingId = `${wsId}_${unitId}`;
       const ref = doc(db, "public_listings", listingId);
       const snap = await getDoc(ref).catch(() => null);
-      if (unitData.status === "OCCUPIED") {
+      const isVacant = unitData.status !== "OCCUPIED";
+      const isUpcoming = !isVacant && Boolean(unitData.toLetEnabled);
+      if (!isVacant && !isUpcoming) {
         if (snap && snap.exists()) await deleteDoc(ref);
         return;
       }
       const prof = state.profile || {};
       const propertyName = String(unitData.buildingName || prof.propertyName || "Kazi Villa").trim().slice(0, 100) || "Kazi Villa";
       const contactPhone = String(prof.landlordPhone || "").trim().slice(0, 40) || DEFAULT_PUBLIC_PHONE;
+      const pubDesc = isVacant
+        ? String(unitData.publicNote || unitData.notes || "").trim().slice(0, 600)
+        : String(unitData.publicNote || "").trim().slice(0, 600);
       const fields = {
         propertyName,
         propertyAddress: String(prof.propertyAddress || "").trim().slice(0, 250),
@@ -1589,8 +1594,9 @@
         monthlyRent: Math.max(0, Number(unitData.monthlyRent) || 0),
         serviceCharge: Math.max(0, Number(unitData.serviceCharge) || 0),
         securityDeposit: Math.max(0, Number(unitData.securityDeposit) || 0),
-        description: String(unitData.notes || "").trim().slice(0, 600),
-        status: "VACANT",
+        description: pubDesc,
+        status: isVacant ? "VACANT" : "UPCOMING",
+        availableFrom: String(unitData.availableFrom || "").trim().slice(0, 20),
         updatedAt: serverTimestamp()
       };
       if (!fields.unitNumber) return;
@@ -1612,16 +1618,16 @@
       if (!wsId || !state.user) return;
       await syncPublicProfileWeb(wsId).catch(() => {});
       const existingSnap = await getDocs(query(collection(db, "public_listings"), where("ownerId", "==", wsId))).catch(() => null);
-      const vacantUnits = (state.units || []).filter(u => u.id && u.status !== "OCCUPIED");
-      const vacantIds = new Set(vacantUnits.map(u => `${wsId}_${u.id}`));
+      const toLetUnits = (state.units || []).filter(u => u.id && (u.status !== "OCCUPIED" || Boolean(u.toLetEnabled)));
+      const toLetIds = new Set(toLetUnits.map(u => `${wsId}_${u.id}`));
       if (existingSnap) {
         for (const d of existingSnap.docs) {
-          if (!vacantIds.has(d.id)) {
+          if (!toLetIds.has(d.id)) {
             await deleteDoc(d.ref).catch(() => {});
           }
         }
       }
-      for (const u of vacantUnits) {
+      for (const u of toLetUnits) {
         await syncPublicListingWeb(wsId, u.id, u).catch(() => {});
       }
     }
@@ -2110,7 +2116,10 @@
         leaseStart: existing.leaseStart || "",
         leaseEnd: existing.leaseEnd || "",
         emergencyContact: existing.emergencyContact || "",
-        notes: existing.notes || ""
+        notes: existing.notes || "",
+        toLetEnabled: Boolean(existing.toLetEnabled),
+        availableFrom: existing.availableFrom || "",
+        publicNote: existing.publicNote || ""
       } : {
         id: "",
         unitNumber: "",
@@ -2128,7 +2137,10 @@
         leaseStart: "",
         leaseEnd: "",
         emergencyContact: "",
-        notes: ""
+        notes: "",
+        toLetEnabled: false,
+        availableFrom: "",
+        publicNote: ""
       };
       render();
     }
@@ -2156,6 +2168,9 @@
         leaseEnd: String(d.leaseEnd || "").trim().slice(0, 20),
         emergencyContact: String(d.emergencyContact || "").trim().slice(0, 120),
         notes: String(d.notes || "").trim().slice(0, 600),
+        toLetEnabled: Boolean(d.toLetEnabled),
+        availableFrom: String(d.availableFrom || "").trim().slice(0, 20),
+        publicNote: String(d.publicNote || "").trim().slice(0, 600),
         updatedAt: serverTimestamp()
       };
       state.formBusy = true; state.formError = ""; render();
@@ -2241,6 +2256,31 @@
             genFieldInput(d, t("leaseEndLbl"), "leaseEnd", "date"),
             genFieldInput(d, t("emergencyLbl"), "emergencyContact", "text", true),
             genFieldTextarea(d, t("notesLbl"), "notes", true)
+          ),
+          el("div", { style: { background: "#FFF7ED", border: "1px solid #FED7AA", borderRadius: "12px", padding: "12px 14px", marginBottom: "12px" } },
+            el("label", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", cursor: d.status === "OCCUPIED" ? "pointer" : "default", fontWeight: 700, fontSize: "13.5px", color: "#9A3412" } },
+              el("span", {}, state.lang === "bn" ? "📢 To-Let ওয়েবসাইটে আগাম বিজ্ঞাপন দেখান" : "📢 Publish Advance To-Let Ad"),
+              el("input", {
+                type: "checkbox",
+                checked: d.status !== "OCCUPIED" || Boolean(d.toLetEnabled),
+                disabled: d.status !== "OCCUPIED",
+                style: { width: "18px", height: "18px" },
+                onChange: e => { d.toLetEnabled = Boolean(e.target.checked); render(); }
+              })
+            ),
+            el("div", { class: "kpi-sub", style: { marginTop: "4px", marginBottom: (d.status !== "OCCUPIED" || d.toLetEnabled) ? "10px" : "0" } },
+              d.status === "OCCUPIED"
+                ? (state.lang === "bn"
+                    ? "চালু রাখলে বর্তমান ভাড়াটিয়া ও মাসিক বিল চালু রেখেই পরের মাসের জন্য বিজ্ঞাপন চলে যাবে।"
+                    : "Keeps current tenant & monthly billing active while advertising this flat for next month.")
+                : (state.lang === "bn"
+                    ? "খালি ফ্ল্যাট স্বয়ংক্রিয়ভাবে To-Let ওয়েবসাইটে প্রকাশিত থাকে।"
+                    : "Vacant flats are automatically listed on the To-Let website.")
+            ),
+            (d.status !== "OCCUPIED" || d.toLetEnabled) ? el("div", { class: "form-grid", style: { marginBottom: 0 } },
+              genFieldInput(d, state.lang === "bn" ? "কবে থেকে খালি হবে (ঐচ্ছিক)" : "Available From (Optional)", "availableFrom", "date"),
+              genFieldTextarea(d, state.lang === "bn" ? "পাবলিক বিজ্ঞাপনের বিবরণ (To-Let-এ দেখাবে)" : "Public Ad Description (Shown on To-Let)", "publicNote", true)
+            ) : null
           ),
           state.formError ? el("div", { class: "auth-error", style: { marginBottom: "10px" } }, state.formError) : null,
           el("div", { style: { display: "flex", justifyContent: "flex-end", gap: "10px" } },
@@ -3473,6 +3513,7 @@
     function renderUnits() {
       const wsId = state.activeWorkspaceId || state.user?.uid;
       const vacantCount = state.units.filter(u => u.status !== "OCCUPIED").length;
+      const upcomingCount = state.units.filter(u => u.status === "OCCUPIED" && Boolean(u.toLetEnabled)).length;
       const portalUrl = toLetPortalUrl(wsId);
       const contactPhone = String(state.profile.landlordPhone || "").trim() || DEFAULT_PUBLIC_PHONE;
       const q = state.unitSearch.trim().toLowerCase();
@@ -3489,13 +3530,13 @@
                 state.lang === "bn" ? "🏠 কাজী ভিলা বাসা ভাড়া ওয়েবসাইট (To-Let)" : "🏠 Kazi Villa Public Rental Website (To-Let)"
               ),
               el("div", { class: "kpi-sub", style: { marginTop: "2px" } },
-                vacantCount > 0
+                (vacantCount > 0 || upcomingCount > 0)
                   ? (state.lang === "bn"
-                      ? `${vacantCount}টি খালি ফ্ল্যাটের বিজ্ঞাপন অটোমেটিক লাইভ আছে • যোগাযোগ: ${contactPhone}`
-                      : `${vacantCount} vacant unit listing(s) live online • Contact: ${contactPhone}`)
+                      ? `${vacantCount}টি খালি ও ${upcomingCount}টি আগাম ফ্ল্যাটের বিজ্ঞাপন লাইভ আছে • যোগাযোগ: ${contactPhone}`
+                      : `${vacantCount} vacant & ${upcomingCount} upcoming ad(s) live online • Contact: ${contactPhone}`)
                   : (state.lang === "bn"
-                      ? `সব ফ্ল্যাট ভাড়া আছে • খালি করলেই অটো বিজ্ঞাপন চলে যাবে (${contactPhone})`
-                      : `All units occupied • Marking a unit VACANT auto-publishes its ad (${contactPhone})`)
+                      ? `সব ফ্ল্যাট ভাড়া আছে • আগাম To-Let দিতে ফ্ল্যাট এডিট করে অপশনটি চালু করুন (${contactPhone})`
+                      : `All units occupied • Edit any flat to turn on Advance To-Let (${contactPhone})`)
               )
             ),
             el("div", { class: "action-group" },
@@ -3545,16 +3586,7 @@
               el("strong", {}, `${fmtMoney(u.monthlyRent)} / mo`),
               el("span", { class: "kpi-sub" }, `Due day ${effectiveDueDay(u.dueDay)} (next mo)`)
             ),
-            u.status !== "OCCUPIED" ? el("div", { style: { marginTop: "12px", paddingTop: "10px", borderTop: "1px solid var(--border)" }, class: "row-between" },
-              el("span", { class: "badge badge-paid" }, state.lang === "bn" ? "📢 To-Let লাইভ" : "📢 To-Let Live"),
-              el("a", {
-                class: "btn btn-primary btn-sm",
-                href: unitPortalUrl,
-                target: "_blank",
-                rel: "noopener",
-                onClick: e => e.stopPropagation()
-              }, state.lang === "bn" ? "বিজ্ঞাপন ও শেয়ার ↗" : "View & Share ↗")
-            ) : (u.tenantName ? el("div", { style: { marginTop: "12px", paddingTop: "10px", borderTop: "1px solid var(--border)" }, class: "row-between" },
+            u.status === "OCCUPIED" && u.tenantName ? el("div", { style: { marginTop: "12px", paddingTop: "10px", borderTop: "1px solid var(--border)" }, class: "row-between" },
               el("div", {},
                 el("div", { style: { fontWeight: 600, fontSize: "13px" } }, u.tenantName),
                 el("div", { class: "kpi-sub" }, u.tenantPhone || "No phone")
@@ -3566,7 +3598,23 @@
                 rel: "noopener",
                 onClick: e => e.stopPropagation()
               }, "WhatsApp")
-            ) : null),
+            ) : null,
+            (u.status !== "OCCUPIED" || Boolean(u.toLetEnabled)) ? el("div", { style: { marginTop: "10px", paddingTop: "10px", borderTop: "1px solid var(--border)" }, class: "row-between" },
+              el("span", { class: u.status !== "OCCUPIED" ? "badge badge-paid" : "badge badge-pending" },
+                u.status !== "OCCUPIED"
+                  ? (state.lang === "bn" ? "📢 To-Let লাইভ" : "📢 To-Let Live")
+                  : (state.lang === "bn"
+                      ? `📢 আগাম To-Let${u.availableFrom ? ` • ${u.availableFrom}` : ""}`
+                      : `📢 Upcoming${u.availableFrom ? ` • ${u.availableFrom}` : ""}`)
+              ),
+              el("a", {
+                class: "btn btn-primary btn-sm",
+                href: unitPortalUrl,
+                target: "_blank",
+                rel: "noopener",
+                onClick: e => e.stopPropagation()
+              }, state.lang === "bn" ? "বিজ্ঞাপন ও শেয়ার ↗" : "View & Share ↗")
+            ) : null,
             el("div", { style: { display: "flex", gap: "6px", marginTop: "12px", paddingTop: "10px", borderTop: "1px solid var(--border)", justifyContent: "flex-end" } },
               el("button", { class: "btn btn-outline btn-sm", onClick: e => { e.stopPropagation(); openUnitForm(u); } }, t("editBtn")),
               el("button", { class: "btn btn-danger btn-sm", onClick: e => { e.stopPropagation(); deleteUnitWeb(u); } }, t("deleteBtn"))

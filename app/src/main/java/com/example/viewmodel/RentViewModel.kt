@@ -201,9 +201,9 @@ class RentViewModel(
                 val profile = (pState as? UiState.Success)?.data ?: return@combine null
                 val units = (uState as? UiState.Success)?.data ?: return@combine null
                 val vacantSig = units
-                    .filter { !it.occupied }
+                    .filter { it.isToLetLive }
                     .joinToString("|") {
-                        "${it.id}:${it.unitNumber}:${it.floor}:${it.unitType}:${it.monthlyRent}:${it.serviceCharge}:${it.securityDeposit}:${it.notes}"
+                        "${it.id}:${it.status}:${it.toLetEnabled}:${it.availableFrom}:${it.unitNumber}:${it.floor}:${it.unitType}:${it.monthlyRent}:${it.serviceCharge}:${it.securityDeposit}:${it.publicNote}:${if (!it.occupied) it.notes else ""}"
                     }
                 val profSig = "${profile.propertyName}:${profile.landlordName}:${profile.landlordPhone}:${profile.propertyAddress}:${profile.currencySymbol}"
                 Triple(wsId, "$wsId#$profSig#$vacantSig", Pair(profile, units))

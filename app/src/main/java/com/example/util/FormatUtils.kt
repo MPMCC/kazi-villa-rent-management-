@@ -191,6 +191,8 @@ object FormatUtils {
         currencySymbol: String = "৳",
         description: String = "",
         listingId: String = "",
+        availableFrom: String = "",
+        isUpcoming: Boolean = false,
     ): String {
         val safeProp = propertyName.ifBlank { "Kazi Villa (কাজী ভিলা)" }
         val safePhone = contactPhone.ifBlank { DEFAULT_PUBLIC_CONTACT_PHONE }
@@ -202,12 +204,20 @@ object FormatUtils {
             PUBLIC_TOLET_URL
         }
         return buildString {
-            appendLine("🏠 বাসা ভাড়া দেওয়া হবে (TO-LET) — $safeProp")
+            appendLine(
+                if (isUpcoming) "🏠 আগাম বাসা ভাড়া দেওয়া হবে (UPCOMING TO-LET) — $safeProp"
+                else "🏠 বাসা ভাড়া দেওয়া হবে (TO-LET) — $safeProp"
+            )
             appendLine("📌 ফ্ল্যাট: $unitNumber" +
                 listOfNotNull(
                     floor.takeIf { it.isNotBlank() }?.let { "তলা: $it" },
                     unitType.takeIf { it.isNotBlank() },
                 ).joinToString(" • ").let { if (it.isNotBlank()) " ($it)" else "" })
+            if (availableFrom.isNotBlank()) {
+                appendLine("📅 খালি হবে: $availableFrom")
+            } else if (isUpcoming) {
+                appendLine("📅 সামনে খালি হবে (আগাম বুকিং চলছে)")
+            }
             appendLine("💰 মাসিক ভাড়া: ${currency(monthlyRent, currencySymbol)}")
             if (serviceCharge > 0) {
                 appendLine("⚡ সার্ভিস চার্জ: ${currency(serviceCharge, currencySymbol)}")

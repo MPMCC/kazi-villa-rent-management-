@@ -48,6 +48,9 @@
         "leaseEnd": { "type": "string" },
         "emergencyContact": { "type": "string" },
         "notes": { "type": "string" },
+        "toLetEnabled": { "type": "boolean" },
+        "availableFrom": { "type": "string" },
+        "publicNote": { "type": "string" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -265,7 +268,8 @@
         "serviceCharge": { "type": "number" },
         "securityDeposit": { "type": "number" },
         "description": { "type": "string" },
-        "status": { "type": "string", "enum": ["VACANT"] },
+        "status": { "type": "string", "enum": ["VACANT", "UPCOMING"] },
+        "availableFrom": { "type": "string" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },

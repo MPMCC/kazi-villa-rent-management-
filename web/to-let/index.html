@@ -289,6 +289,23 @@
       padding: 4px 10px;
       border-radius: 999px;
     }
+    .unit-badge.upcoming {
+      background: var(--amber-soft);
+      color: #9A3412;
+      border: 1px solid rgba(194, 109, 45, 0.35);
+    }
+    .avail-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #FFF7ED;
+      color: #9A3412;
+      border: 1px solid #FED7AA;
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 12.5px;
+      font-weight: 700;
+    }
     .unit-title { font-size: 20px; font-weight: 800; color: var(--ink); }
     .unit-meta { font-size: 13px; color: var(--ink-secondary); }
     .rent-box {
@@ -421,8 +438,12 @@
     const I18N = {
       bn: {
         brandSub: "বাসা ভাড়া ও বাড়ির প্রোফাইল (To-Let)",
-        mgmtPortal: "ম্যানেজমেন্ট ড্যাশবোর্ড ↗",
-        liveVacant: (n) => n > 0 ? `এখন ${n}টি ফ্ল্যাট খালি আছে` : "সব ফ্ল্যাট বর্তমানে ভাড়া রয়েছে",
+        liveVacant: (vac, upc) => {
+          if (vac > 0 && upc > 0) return `এখন ${vac}টি খালি • ${upc}টি সামনে খালি হবে`;
+          if (vac > 0) return `এখন ${vac}টি ফ্ল্যাট খালি আছে`;
+          if (upc > 0) return `সামনে ${upc}টি ফ্ল্যাট খালি হতে যাচ্ছে`;
+          return "সব ফ্ল্যাট বর্তমানে ভাড়া রয়েছে";
+        },
         heroTitle: "কাজী ভিলা — পরিবারবান্ধব নিরাপদ আবাসন",
         heroFallbackDesc: "২৪ ঘণ্টা নিরাপত্তা ও সিসিটিভি, গ্যাস-বিদ্যুৎ-পানি সুবিধা এবং পর্যাপ্ত আলো-বাতাসযুক্ত মনোরম ফ্ল্যাট।",
         contactPrompt: "বিস্তারিত জানতে নিচের নাম্বারে যোগাযোগ করুন :",
@@ -430,13 +451,15 @@
         waChatBtn: "💬 WhatsApp",
         copyNumBtn: "📋 নম্বর কপি",
         shareHouseBtn: "📢 বাড়ির প্রোফাইল শেয়ার",
-        availableTitle: "খালি ফ্ল্যাটের তালিকা (অটো আপডেট)",
-        availableSub: "KAZI VILLA RENT MANAGEMENT থেকে কোনো ফ্ল্যাট খালি করলেই এখানে চলে আসে",
+        availableTitle: "ভাড়ার জন্য খালি ও আসন্ন ফ্ল্যাট",
+        availableSub: "সরাসরি বাড়ির মালিকের কাছ থেকে ভাড়া নিন — কোনো ব্রোকার বা অতিরিক্ত ফি নেই",
         searchPlaceholder: "ফ্ল্যাট নং, ফ্লোর বা ধরন খুঁজুন...",
         sortDefault: "সাজান: ফ্ল্যাট অনুযায়ী",
         sortRentLow: "ভাড়া: কম থেকে বেশি",
         sortRentHigh: "ভাড়া: বেশি থেকে কম",
         toLetBadge: "To-Let • খালি আছে",
+        upcomingBadge: "আগাম To-Let • সামনে খালি হবে",
+        availableFromLbl: (d) => `খালি হবে: ${d}`,
         monthlyRent: "মাসিক ভাড়া",
         serviceCharge: "সার্ভিস চার্জ",
         deposit: "অগ্রিম / জামানত",
@@ -449,7 +472,7 @@
         copyAd: "বিবরণ কপি",
         detailsBtn: "বিস্তারিত",
         emptyTitle: "বর্তমানে সব ফ্ল্যাট ভাড়া দেওয়া রয়েছে",
-        emptyDesc: "এই মুহূর্তে কোনো খালি ফ্ল্যাট নেই। সামনে কোনো ফ্ল্যাট খালি হলেই এই ওয়েবসাইটে স্বয়ংক্রিয়ভাবে বিজ্ঞাপন দেখা যাবে। অগ্রিম খোঁজ নিতে যোগাযোগ করুন।",
+        emptyDesc: "এই মুহূর্তে কোনো খালি ফ্ল্যাট নেই। সামনে কোনো ফ্ল্যাট খালি হলেই এই ওয়েবসাইটে বিজ্ঞাপন দেখা যাবে। অগ্রিম খোঁজ নিতে যোগাযোগ করুন।",
         fac1: "পরিবারবান্ধব পরিবেশ",
         fac2: "সিসিটিভি ও নিরাপত্তা",
         fac3: "পর্যাপ্ত আলো-বাতাস",
@@ -463,8 +486,12 @@
       },
       en: {
         brandSub: "House Profile & Vacant Rentals (To-Let)",
-        mgmtPortal: "Management Portal ↗",
-        liveVacant: (n) => n > 0 ? `${n} Flat(s) Available Now` : "All Flats Currently Occupied",
+        liveVacant: (vac, upc) => {
+          if (vac > 0 && upc > 0) return `${vac} Vacant Now • ${upc} Upcoming`;
+          if (vac > 0) return `${vac} Flat(s) Available Now`;
+          if (upc > 0) return `${upc} Flat(s) Available Soon`;
+          return "All Flats Currently Occupied";
+        },
         heroTitle: "Kazi Villa — Safe Family Residence",
         heroFallbackDesc: "Bright, well-ventilated family apartments with 24/7 security, reliable utilities, and calm residential surroundings.",
         contactPrompt: "Contact this number for details:",
@@ -472,13 +499,15 @@
         waChatBtn: "💬 WhatsApp",
         copyNumBtn: "📋 Copy Number",
         shareHouseBtn: "📢 Share House Profile",
-        availableTitle: "Available Flats for Rent (Live Sync)",
-        availableSub: "Automatically synced whenever a flat is marked Vacant in KAZI VILLA RENT MANAGEMENT",
+        availableTitle: "Available & Upcoming Flats for Rent",
+        availableSub: "Rent directly from the owner — clean, family-friendly living with no middleman",
         searchPlaceholder: "Search flat, floor, or type...",
         sortDefault: "Sort: By Flat",
         sortRentLow: "Rent: Low to High",
         sortRentHigh: "Rent: High to Low",
         toLetBadge: "To-Let • Vacant",
+        upcomingBadge: "Upcoming To-Let",
+        availableFromLbl: (d) => `Available from: ${d}`,
         monthlyRent: "Monthly Rent",
         serviceCharge: "Service Charge",
         deposit: "Security Deposit",
@@ -578,6 +607,18 @@
       return u.toString();
     }
 
+    function formatAvailDate(iso) {
+      const s = String(iso || "").trim();
+      if (!s) return "";
+      const parts = s.split("-");
+      if (parts.length !== 3) return s;
+      const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+      if (Number.isNaN(d.getTime())) return s;
+      return d.toLocaleDateString(state.lang === "bn" ? "bn-BD" : "en-US", {
+        day: "numeric", month: "long", year: "numeric"
+      });
+    }
+
     function buildAdText(item, profile) {
       const sym = profile?.currencySymbol || "৳";
       const propName = item.propertyName || profile?.propertyName || "কাজী ভিলা (Kazi Villa)";
@@ -585,10 +626,14 @@
       const addr = item.propertyAddress || profile?.propertyAddress || "";
       const url = unitShareUrl(item);
       const total = (Number(item.monthlyRent) || 0) + (Number(item.serviceCharge) || 0);
+      const isUpcoming = item.status === "UPCOMING";
       const meta = [item.floor ? `তলা: ${item.floor}` : "", item.unitType || ""].filter(Boolean).join(" • ");
       return [
-        `🏠 বাসা ভাড়া দেওয়া হবে (TO-LET) — ${propName}`,
+        isUpcoming
+          ? `🏠 আগাম বাসা ভাড়া দেওয়া হবে (UPCOMING TO-LET) — ${propName}`
+          : `🏠 বাসা ভাড়া দেওয়া হবে (TO-LET) — ${propName}`,
         `📌 ফ্ল্যাট: ${item.unitNumber}${meta ? ` (${meta})` : ""}`,
+        item.availableFrom ? `📅 খালি হবে: ${formatAvailDate(item.availableFrom)}` : (isUpcoming ? `📅 সামনে খালি হবে (আগাম বুকিং চলছে)` : ""),
         `💰 মাসিক ভাড়া: ${fmtMoney(item.monthlyRent, sym)}`,
         Number(item.serviceCharge) > 0 ? `⚡ সার্ভিস চার্জ: ${fmtMoney(item.serviceCharge, sym)}` : "",
         `🧾 মোট মাসিক: ${fmtMoney(total, sym)}`,
@@ -663,7 +708,7 @@
     onSnapshot(listQ, snap => {
       state.listings = snap.docs
         .map(d => ({ id: d.id, ...d.data() }))
-        .filter(item => item.status === "VACANT");
+        .filter(item => item.status === "VACANT" || item.status === "UPCOMING");
       state.loaded = true;
       render();
     }, err => {
@@ -706,9 +751,12 @@
         el("div", { class: "modal" },
           el("div", { class: "card-top", style: { marginBottom: "12px" } },
             el("div", {},
-              el("span", { class: "unit-badge" }, t("toLetBadge")),
+              el("span", { class: `unit-badge ${item.status === "UPCOMING" ? "upcoming" : ""}` },
+                item.status === "UPCOMING" ? t("upcomingBadge") : t("toLetBadge")
+              ),
               el("h2", { style: { fontSize: "24px", marginTop: "6px" } }, `${item.unitNumber} — ${item.propertyName || "Kazi Villa"}`),
-              el("div", { class: "unit-meta" }, [item.floor ? `Floor: ${item.floor}` : "", item.unitType || "", item.propertyAddress || ""].filter(Boolean).join(" • "))
+              el("div", { class: "unit-meta" }, [item.floor ? `Floor: ${item.floor}` : "", item.unitType || "", item.propertyAddress || ""].filter(Boolean).join(" • ")),
+              item.availableFrom ? el("div", { class: "avail-chip", style: { marginTop: "8px" } }, `📅 ${t("availableFromLbl")(formatAvailDate(item.availableFrom))}`) : null
             ),
             el("button", { class: "btn btn-outline btn-sm", onClick: () => { state.modalListingId = ""; render(); } }, t("close"))
           ),
@@ -748,7 +796,8 @@
       const profile = getActiveProfile();
       const sym = profile.currencySymbol || "৳";
       const contactPhone = profile.contactPhone || DEFAULT_PHONE;
-      const mgmtUrl = "../";
+      const vacantNowCount = state.listings.filter(x => x.status === "VACANT").length;
+      const upcomingCount = state.listings.filter(x => x.status === "UPCOMING").length;
 
       const q = state.search.trim().toLowerCase();
       let filtered = state.listings.filter(item =>
@@ -790,8 +839,7 @@
                   class: `lang-btn ${state.lang === "en" ? "active" : ""}`,
                   onClick: () => { state.lang = "en"; localStorage.setItem("kv_tolet_lang", "en"); render(); }
                 }, "EN")
-              ),
-              el("a", { class: "btn btn-ghost-light btn-sm", href: mgmtUrl }, t("mgmtPortal"))
+              )
             )
           )
         )
@@ -803,7 +851,7 @@
             el("div", {},
               el("div", { class: "hero-tag" },
                 el("span", { class: "live-dot" }),
-                t("liveVacant")(state.listings.length)
+                t("liveVacant")(vacantNowCount, upcomingCount)
               ),
               el("h1", {}, state.lang === "bn" ? `${profile.propertyName || "কাজী ভিলা"} — বাসা ভাড়া ও প্রোফাইল` : t("heroTitle")),
               el("p", { class: "hero-desc" }, profile.description || t("heroFallbackDesc")),
@@ -890,12 +938,15 @@
             return el("article", { class: `card ${isHighlighted ? "highlight" : ""}` },
               el("div", { class: "card-top" },
                 el("div", {},
-                  el("span", { class: "unit-badge" }, t("toLetBadge")),
+                  el("span", { class: `unit-badge ${item.status === "UPCOMING" ? "upcoming" : ""}` },
+                    item.status === "UPCOMING" ? t("upcomingBadge") : t("toLetBadge")
+                  ),
                   el("h3", { class: "unit-title", style: { marginTop: "6px" } }, item.unitNumber),
                   el("div", { class: "unit-meta" }, [item.floor ? `তলা: ${item.floor}` : "", item.unitType || ""].filter(Boolean).join(" • ") || (item.propertyName || "Kazi Villa"))
                 ),
                 el("button", { class: "btn btn-outline btn-sm", onClick: () => { state.modalListingId = item.id; render(); } }, t("detailsBtn"))
               ),
+              item.availableFrom ? el("div", { class: "avail-chip" }, `📅 ${t("availableFromLbl")(formatAvailDate(item.availableFrom))}`) : null,
               el("div", { class: "rent-box" },
                 el("div", { class: "rent-item" }, el("label", {}, t("monthlyRent")), el("strong", {}, fmtMoney(item.monthlyRent, sym))),
                 el("div", { class: "rent-item" }, el("label", {}, t("serviceCharge")), el("strong", {}, fmtMoney(item.serviceCharge, sym))),
@@ -931,8 +982,8 @@
               el("p", {}, `বিস্তারিত জানতে নিচের নাম্বারে যোগাযোগ করুন: ${contactPhone}`)
             ),
             el("div", { class: "info-card" },
-              el("h3", {}, "🔄 লাইভ অটো-সিঙ্ক"),
-              el("p", {}, "এই ওয়েবসাইটটি KAZI VILLA RENT MANAGEMENT অ্যাপ ও ওয়েব ড্যাশবোর্ডের সাথে সরাসরি সংযুক্ত।")
+              el("h3", {}, "📅 ভিজিট ও আগাম বুকিং"),
+              el("p", {}, "ফ্ল্যাট সরাসরি দেখতে বা সামনে খালি হওয়া ফ্ল্যাট আগাম বুক করতে কল অথবা WhatsApp করুন।")
             )
           )
         )
@@ -940,8 +991,7 @@
 
       root.appendChild(
         el("footer", {},
-          `© ${new Date().getFullYear()} ${profile.propertyName || "KAZI VILLA"} • `,
-          el("a", { href: mgmtUrl }, "KAZI VILLA RENT MANAGEMENT")
+          `© ${new Date().getFullYear()} ${profile.propertyName || "KAZI VILLA"}`
         )
       );
 

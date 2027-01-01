@@ -703,6 +703,43 @@ test("Public To-Let listings and house profile: public read, owner/manager write
       updatedAt: pastDate(1000),
     })
   );
+
+  // Owner Alice can publish an UPCOMING To-Let listing for an occupied unit leaving next month
+  await assertSucceeds(
+    aliceDb.collection("public_listings").doc(`${ALICE_UID}_unit_upcoming`).set({
+      ownerId: ALICE_UID,
+      unitId: "unit_upcoming",
+      propertyName: "Kazi Villa",
+      contactPhone: "+8801820642875",
+      unitNumber: "4-A",
+      monthlyRent: 18000,
+      serviceCharge: 1000,
+      securityDeposit: 36000,
+      description: "Family flat available from next month.",
+      status: "UPCOMING",
+      availableFrom: "2027-02-01",
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("units").doc("unit_upcoming").set({
+      userId: ALICE_UID,
+      unitNumber: "4-A",
+      monthlyRent: 18000,
+      serviceCharge: 1000,
+      securityDeposit: 36000,
+      dueDay: 10,
+      status: "OCCUPIED",
+      tenantName: "Current Tenant",
+      toLetEnabled: true,
+      availableFrom: "2027-02-01",
+      publicNote: "Family flat available from next month.",
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
   await assertSucceeds(aliceDb.collection("public_listings").doc(listingId).delete());
 });
 

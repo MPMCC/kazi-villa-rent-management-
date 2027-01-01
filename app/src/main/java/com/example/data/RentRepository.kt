@@ -462,6 +462,9 @@ class RentRepository(
                 "leaseEnd" to unit.leaseEnd.trim().take(20),
                 "emergencyContact" to unit.emergencyContact.trim().take(120),
                 "notes" to unit.notes.trim().take(600),
+                "toLetEnabled" to unit.toLetEnabled,
+                "availableFrom" to unit.availableFrom.trim().take(20),
+                "publicNote" to unit.publicNote.trim().take(600),
                 "updatedAt" to FieldValue.serverTimestamp(),
             )
             val docRef = if (unit.id.isBlank()) {
@@ -596,7 +599,8 @@ class RentRepository(
         val listingId = "${workspaceId}_$unitId"
         val docRef = publicListingsCol().document(listingId)
         val snap = runCatching { docRef.get().await() }.getOrNull()
-        if (UnitOccupancyStatus.safeParse(unit.status) != UnitOccupancyStatus.VACANT) {
+        val isVacant = UnitOccupancyStatus.safeParse(unit.status) == UnitOccupancyStatus.VACANT
+        if (!isVacant && !unit.toLetEnabled) {
             if (snap != null && snap.exists()) {
                 docRef.delete().await()
             }
@@ -609,6 +613,12 @@ class RentRepository(
         val contactPhone = profile?.landlordPhone?.trim()?.takeIf { it.isNotEmpty() }?.take(40)
             ?: com.example.util.FormatUtils.DEFAULT_PUBLIC_CONTACT_PHONE
         val propertyAddress = profile?.propertyAddress?.trim()?.take(250).orEmpty()
+        // Never leak internal occupied-tenant notes into upcoming public To-Let ads.
+        val publicDescription = if (isVacant) {
+            unit.publicNote.trim().ifBlank { unit.notes.trim() }.take(600)
+        } else {
+            unit.publicNote.trim().take(600)
+        }
         val mutable = hashMapOf<String, Any>(
             "propertyName" to propertyName,
             "propertyAddress" to propertyAddress,
@@ -619,8 +629,9 @@ class RentRepository(
             "monthlyRent" to unit.monthlyRent.coerceIn(0.0, 100_000_000.0),
             "serviceCharge" to unit.serviceCharge.coerceIn(0.0, 100_000_000.0),
             "securityDeposit" to unit.securityDeposit.coerceIn(0.0, 100_000_000.0),
-            "description" to unit.notes.trim().take(600),
-            "status" to UnitOccupancyStatus.VACANT.name,
+            "description" to publicDescription,
+            "status" to if (isVacant) UnitOccupancyStatus.VACANT.name else "UPCOMING",
+            "availableFrom" to unit.availableFrom.trim().take(20),
             "updatedAt" to FieldValue.serverTimestamp(),
         )
         if (snap != null && snap.exists()) {
@@ -656,14 +667,16 @@ class RentRepository(
         val existingPublic = runCatching {
             publicListingsCol().whereEqualTo("ownerId", workspaceId).get().await().documents
         }.getOrDefault(emptyList())
-        val vacantUnits = units.filter { it.id.isNotBlank() && UnitOccupancyStatus.safeParse(it.status) == UnitOccupancyStatus.VACANT }
-        val vacantIds = vacantUnits.map { "${workspaceId}_${it.id}" }.toSet()
+        val toLetUnits = units.filter {
+            it.id.isNotBlank() && (UnitOccupancyStatus.safeParse(it.status) == UnitOccupancyStatus.VACANT || it.toLetEnabled)
+        }
+        val toLetIds = toLetUnits.map { "${workspaceId}_${it.id}" }.toSet()
         for (doc in existingPublic) {
-            if (doc.id !in vacantIds) {
+            if (doc.id !in toLetIds) {
                 runCatching { doc.reference.delete().await() }
             }
         }
-        for (unit in vacantUnits) {
+        for (unit in toLetUnits) {
             runCatching { syncPublicListingForUnit(workspaceId, unit, unit.id, profile) }
         }
     }

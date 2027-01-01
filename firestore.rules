@@ -106,6 +106,9 @@ service cloud.firestore {
         && isOptString(data, 'leaseEnd', 20)
         && isOptString(data, 'emergencyContact', 120)
         && isOptString(data, 'notes', 600)
+        && (!('toLetEnabled' in data) || data.toLetEnabled is bool)
+        && isOptString(data, 'availableFrom', 20)
+        && isOptString(data, 'publicNote', 600)
         && isValidTimestamp(data.createdAt)
         && isValidTimestamp(data.updatedAt);
     }
@@ -272,7 +275,8 @@ service cloud.firestore {
         && isNonNegNumber(data.monthlyRent)
         && isNonNegNumber(data.serviceCharge)
         && isNonNegNumber(data.securityDeposit)
-        && data.status == 'VACANT'
+        && data.status in ['VACANT', 'UPCOMING']
+        && isOptString(data, 'availableFrom', 20)
         && isOptString(data, 'propertyAddress', 250)
         && isOptString(data, 'floor', 30)
         && isOptString(data, 'unitType', 60)
@@ -361,7 +365,8 @@ service cloud.firestore {
             'userId', 'unitNumber', 'buildingName', 'floor', 'unitType',
             'monthlyRent', 'serviceCharge', 'securityDeposit', 'dueDay', 'status',
             'tenantName', 'tenantPhone', 'tenantEmail', 'leaseStart', 'leaseEnd',
-            'emergencyContact', 'notes', 'createdAt', 'updatedAt'
+            'emergencyContact', 'notes', 'toLetEnabled', 'availableFrom', 'publicNote',
+            'createdAt', 'updatedAt'
           ])
           && isValidRentalUnit(incoming(), userId);
 
@@ -374,7 +379,8 @@ service cloud.firestore {
             'unitNumber', 'buildingName', 'floor', 'unitType',
             'monthlyRent', 'serviceCharge', 'securityDeposit', 'dueDay', 'status',
             'tenantName', 'tenantPhone', 'tenantEmail', 'leaseStart', 'leaseEnd',
-            'emergencyContact', 'notes', 'updatedAt'
+            'emergencyContact', 'notes', 'toLetEnabled', 'availableFrom', 'publicNote',
+            'updatedAt'
           ]);
 
         allow delete: if canAccessWorkspace(userId) && isValidId(unitId);
@@ -615,7 +621,7 @@ service cloud.firestore {
         && incoming().keys().hasOnly([
           'ownerId', 'unitId', 'propertyName', 'propertyAddress', 'contactPhone',
           'unitNumber', 'floor', 'unitType', 'monthlyRent', 'serviceCharge',
-          'securityDeposit', 'description', 'status', 'createdAt', 'updatedAt'
+          'securityDeposit', 'description', 'status', 'availableFrom', 'createdAt', 'updatedAt'
         ]);
 
       allow update: if isValidId(listingId)
@@ -627,7 +633,7 @@ service cloud.firestore {
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'propertyName', 'propertyAddress', 'contactPhone',
           'unitNumber', 'floor', 'unitType', 'monthlyRent', 'serviceCharge',
-          'securityDeposit', 'description', 'status', 'updatedAt'
+          'securityDeposit', 'description', 'status', 'availableFrom', 'updatedAt'
         ]);
 
       allow delete: if isValidId(listingId)

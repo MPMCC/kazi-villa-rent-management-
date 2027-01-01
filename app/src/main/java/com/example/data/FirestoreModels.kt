@@ -206,11 +206,15 @@ data class RentalUnit(
     val leaseEnd: String = "",
     val emergencyContact: String = "",
     val notes: String = "",
+    val toLetEnabled: Boolean = false,
+    val availableFrom: String = "",
+    val publicNote: String = "",
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null,
 ) {
     val statusEnum: UnitOccupancyStatus get() = UnitOccupancyStatus.safeParse(status)
     val occupied: Boolean get() = statusEnum == UnitOccupancyStatus.OCCUPIED
+    val isToLetLive: Boolean get() = !occupied || toLetEnabled
 }
 
 @Keep
