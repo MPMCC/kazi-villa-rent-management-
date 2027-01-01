@@ -221,6 +221,10 @@ interface AppStrings {
     val invoiceNotesField: String
     val computedTotalLabel: (String) -> String
     val createBillBtn: String
+    val editBillTitle: String
+    val saveBillBtn: String
+    val autoArrearsHint: (String) -> String
+    val arrearsShortTag: (String) -> String
     val recordPaymentTitle: (String) -> String
     val balanceDueText: (String) -> String
     val amountReceivedLabel: String
@@ -531,6 +535,10 @@ object EnglishStrings : AppStrings {
     override val invoiceNotesField = "Invoice Notes"
     override val computedTotalLabel: (String) -> String = { t -> "Total Bill: $t" }
     override val createBillBtn = "Create Bill"
+    override val editBillTitle = "Edit Rent Bill"
+    override val saveBillBtn = "Save Changes"
+    override val autoArrearsHint: (String) -> String = { amt -> "Auto-carried from unpaid prior bills: $amt" }
+    override val arrearsShortTag: (String) -> String = { amt -> "Incl. arrears $amt" }
     override val recordPaymentTitle: (String) -> String = { u -> "Record Payment • $u" }
     override val balanceDueText: (String) -> String = { b -> "Balance due: $b" }
     override val amountReceivedLabel = "Amount Received (৳)"
@@ -837,6 +845,10 @@ object BanglaStrings : AppStrings {
     override val invoiceNotesField = "বিলের নোট"
     override val computedTotalLabel: (String) -> String = { t -> "সর্বমোট বিল: $t" }
     override val createBillBtn = "বিল তৈরি করুন"
+    override val editBillTitle = "বিল এডিট করুন"
+    override val saveBillBtn = "পরিবর্তন সেভ করুন"
+    override val autoArrearsHint: (String) -> String = { amt -> "আগের মাসের বকেয়া স্বয়ংক্রিয়ভাবে যুক্ত: $amt" }
+    override val arrearsShortTag: (String) -> String = { amt -> "পূর্বের বকেয়া: $amt" }
     override val recordPaymentTitle: (String) -> String = { u -> "পেমেন্ট গ্রহণ • $u" }
     override val balanceDueText: (String) -> String = { b -> "বকেয়া আছে: $b" }
     override val amountReceivedLabel = "প্রাপ্ত টাকা (৳)"

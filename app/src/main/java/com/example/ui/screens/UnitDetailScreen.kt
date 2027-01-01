@@ -126,6 +126,7 @@ fun UnitDetailScreen(
     var showEditUnit by remember { mutableStateOf(false) }
     var showDeleteUnit by remember { mutableStateOf(false) }
     var showCreateBill by remember { mutableStateOf(false) }
+    var editTargetBill by remember { mutableStateOf<RentBill?>(null) }
     var payTargetBill by remember { mutableStateOf<RentBill?>(null) }
     var editTicket by remember { mutableStateOf<MaintenanceRecord?>(null) }
 
@@ -373,6 +374,7 @@ fun UnitDetailScreen(
                                         }
                                     },
                                     onMarkPaid = { payTargetBill = bill },
+                                    onEdit = { editTargetBill = bill },
                                 )
                             }
                         }
@@ -482,8 +484,23 @@ fun UnitDetailScreen(
             units = listOf(unit),
             preselectedUnit = unit,
             monthKey = selectedMonth,
+            existingBills = bills,
+            currencySymbol = currency,
             onDismiss = { showCreateBill = false },
             onSave = { bill -> onSaveBill(bill) { showCreateBill = false } },
+        )
+    }
+
+    editTargetBill?.let { target ->
+        BillFormSheet(
+            units = listOf(unit),
+            preselectedUnit = unit,
+            monthKey = target.billingMonth.ifBlank { selectedMonth },
+            initialBill = target,
+            existingBills = bills,
+            currencySymbol = currency,
+            onDismiss = { editTargetBill = null },
+            onSave = { updated -> onSaveBill(updated) { editTargetBill = null } },
         )
     }
 
@@ -544,6 +561,7 @@ private fun UnitBillCard(
     onGeneratePdf: () -> Unit,
     onShareWhatsApp: () -> Unit,
     onMarkPaid: () -> Unit,
+    onEdit: () -> Unit,
 ) {
     val s = appStrings()
     val isPaid = bill.statusEnum == BillStatus.PAID
@@ -559,7 +577,7 @@ private fun UnitBillCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(FormatUtils.monthLabel(bill.billingMonth), style = MaterialTheme.typography.titleMedium)
                     Text(
                         text = "${bill.invoiceNumber} • ${s.dueLabel(bill.dueDate)}",
@@ -573,15 +591,31 @@ private fun UnitBillCard(
                     BillStatus.PARTIAL -> s.statusPartial
                     BillStatus.PENDING -> s.statusPending
                 }
-                StatusBadge(
-                    text = badgeLabel,
-                    tone = when (bill.statusEnum) {
-                        BillStatus.PAID -> Tone.PAID
-                        BillStatus.OVERDUE -> Tone.OVERDUE
-                        BillStatus.PARTIAL -> Tone.PENDING
-                        BillStatus.PENDING -> Tone.PENDING
-                    },
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    StatusBadge(
+                        text = badgeLabel,
+                        tone = when (bill.statusEnum) {
+                            BillStatus.PAID -> Tone.PAID
+                            BillStatus.OVERDUE -> Tone.OVERDUE
+                            BillStatus.PARTIAL -> Tone.PENDING
+                            BillStatus.PENDING -> Tone.PENDING
+                        },
+                    )
+                    IconButton(
+                        onClick = onEdit,
+                        modifier = Modifier.testTag("unit_bill_edit_${bill.invoiceNumber}"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Edit,
+                            contentDescription = s.edit,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
             }
             Spacer(Modifier.height(10.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -591,6 +625,14 @@ private fun UnitBillCard(
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     color = if (isPaid) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary,
+                )
+            }
+            if (bill.previousArrears > 0.0) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = s.arrearsShortTag(FormatUtils.currency(bill.previousArrears, currency)),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.secondary,
                 )
             }
             Spacer(Modifier.height(10.dp))

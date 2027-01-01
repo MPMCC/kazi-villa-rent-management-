@@ -94,7 +94,7 @@ class RentViewModel(
         .map { it == signedInUserId }
         .stateIn(viewModelScope, SharingStarted.Eagerly, _activeWorkspaceId.value == signedInUserId)
 
-    private val _selectedMonth = MutableStateFlow(FormatUtils.currentMonthKey())
+    private val _selectedMonth = MutableStateFlow(FormatUtils.defaultBillingMonthKey())
     val selectedMonth: StateFlow<String> = _selectedMonth.asStateFlow()
 
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
@@ -272,7 +272,7 @@ class RentViewModel(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000L),
         initialValue = DashboardSummary(
-            monthKey = FormatUtils.currentMonthKey(),
+            monthKey = FormatUtils.defaultBillingMonthKey(),
             totalUnits = 0,
             occupiedUnits = 0,
             vacantUnits = 0,
@@ -412,8 +412,11 @@ class RentViewModel(
         viewModelScope.launch {
             _isBusy.value = true
             var created = 0
+            var withArrears = 0
             for (unit in toBill) {
-                val total = unit.monthlyRent + unit.serviceCharge
+                val prevArrears = FormatUtils.calculatePreviousArrears(existingBills, unit.id, monthKey)
+                if (prevArrears > 0.0) withArrears++
+                val total = unit.monthlyRent + unit.serviceCharge + prevArrears
                 val dueDayNext = if (unit.dueDay in 1L..28L && unit.dueDay != 5L) {
                     unit.dueDay.toInt()
                 } else {
@@ -431,7 +434,7 @@ class RentViewModel(
                     utilityCharge = 0.0,
                     serviceCharge = unit.serviceCharge,
                     otherCharges = 0.0,
-                    previousArrears = 0.0,
+                    previousArrears = prevArrears,
                     discount = 0.0,
                     totalAmount = total,
                     paidAmount = 0.0,
@@ -444,8 +447,9 @@ class RentViewModel(
             }
             _isBusy.value = false
             val sampleDue = FormatUtils.nextMonthDueDate(monthKey, FormatUtils.DEFAULT_DUE_DAY_NEXT_MONTH)
+            val arrearsNote = if (withArrears > 0) " • $withArrears with previous arrears" else ""
             _messages.tryEmit(
-                "Generated $created bill${if (created == 1) "" else "s"} for ${FormatUtils.monthLabel(monthKey)} (Due: $sampleDue)."
+                "Generated $created bill${if (created == 1) "" else "s"} for ${FormatUtils.monthLabel(monthKey)} (Due: $sampleDue$arrearsNote)."
             )
         }
     }

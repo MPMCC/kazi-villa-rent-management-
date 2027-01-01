@@ -11,6 +11,25 @@ object FormatUtils {
         return String.format(Locale.US, "%04d-%02d", cal.get(Calendar.YEAR), cal.get(Calendar.MONTH) + 1)
     }
 
+    /**
+     * Post-paid rent is collected after the month ends (e.g., December rent is collected in January).
+     * Opens on the previous month for days 1..25, and switches to the current calendar month from the 26th onward
+     * when auto-billing unlocks.
+     */
+    fun defaultBillingMonthKey(cal: Calendar = Calendar.getInstance()): String {
+        val current = String.format(
+            Locale.US,
+            "%04d-%02d",
+            cal.get(Calendar.YEAR),
+            cal.get(Calendar.MONTH) + 1,
+        )
+        return if (cal.get(Calendar.DAY_OF_MONTH) >= AUTO_BILL_MIN_DAY_OF_MONTH) {
+            current
+        } else {
+            shiftMonth(current, -1)
+        }
+    }
+
     fun todayIso(): String {
         val cal = Calendar.getInstance()
         return String.format(
@@ -139,4 +158,36 @@ object FormatUtils {
 
     fun normalizePhoneDigits(phone: String): String =
         phone.replace(Regex("[^0-9]"), "")
+
+    fun formatEditableAmount(amount: Double): String {
+        if (amount <= 0.0) return ""
+        return if (amount % 1.0 == 0.0) amount.toLong().toString() else amount.toString()
+    }
+
+    /**
+     * Computes unpaid arrears from bills prior to [targetMonthKey] for [unitId].
+     * Walks backwards chronologically and stops once a prior bill with `previousArrears > 0`
+     * is encountered, because that bill already rolled older unpaid balances into its total.
+     */
+    fun calculatePreviousArrears(
+        bills: List<com.example.data.RentBill>,
+        unitId: String,
+        targetMonthKey: String,
+    ): Double {
+        if (unitId.isBlank() || targetMonthKey.isBlank()) return 0.0
+        val priorBills = bills
+            .filter { it.unitId == unitId && it.billingMonth < targetMonthKey }
+            .sortedWith(
+                compareByDescending<com.example.data.RentBill> { it.billingMonth }
+                    .thenByDescending { it.createdAt?.seconds ?: 0L }
+            )
+        var totalArrears = 0.0
+        for (bill in priorBills) {
+            totalArrears += bill.balanceDue
+            if (bill.previousArrears > 0.0) {
+                break
+            }
+        }
+        return totalArrears.coerceAtLeast(0.0)
+    }
 }

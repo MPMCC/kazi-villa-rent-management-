@@ -41,4 +41,63 @@ class ExampleUnitTest {
         assertEquals("8801712345678", com.example.notifications.MessagingDispatcher.normalizeWhatsAppPhone("+8801712345678"))
         assertEquals("8801712345678", com.example.notifications.MessagingDispatcher.normalizeWhatsAppPhone("008801712345678"))
     }
+
+    @Test
+    fun calculatePreviousArrears_carriesUnpaidWithoutDoubleCounting() {
+        val novBill = com.example.data.RentBill(
+            id = "b1",
+            unitId = "u1",
+            billingMonth = "2026-11",
+            baseRent = 5000.0,
+            previousArrears = 0.0,
+            totalAmount = 5000.0,
+            paidAmount = 2000.0,
+        )
+        // Dec carried 3000 from Nov, so Dec total is 8000 (none paid yet)
+        val decBill = com.example.data.RentBill(
+            id = "b2",
+            unitId = "u1",
+            billingMonth = "2026-12",
+            baseRent = 5000.0,
+            previousArrears = 3000.0,
+            totalAmount = 8000.0,
+            paidAmount = 0.0,
+        )
+        // Different unit should be ignored
+        val otherUnitBill = com.example.data.RentBill(
+            id = "b3",
+            unitId = "u2",
+            billingMonth = "2026-12",
+            totalAmount = 9000.0,
+            paidAmount = 0.0,
+        )
+        val decTarget = com.example.util.FormatUtils.calculatePreviousArrears(listOf(novBill, otherUnitBill), "u1", "2026-12")
+        assertEquals(3000.0, decTarget, 0.01)
+
+        // Jan should carry 8000 from Dec, NOT 8000 + 3000 = 11000
+        val janTarget = com.example.util.FormatUtils.calculatePreviousArrears(listOf(novBill, decBill, otherUnitBill), "u1", "2027-01")
+        assertEquals(8000.0, janTarget, 0.01)
+
+        // If Dec was paid in full (8000), Jan arrears should be 0 even if Nov still had balanceDue recorded
+        val decPaid = decBill.copy(paidAmount = 8000.0)
+        val janPaidTarget = com.example.util.FormatUtils.calculatePreviousArrears(listOf(novBill, decPaid), "u1", "2027-01")
+        assertEquals(0.0, janPaidTarget, 0.01)
+
+        // Two prior bills where neither carried arrears yet -> sum both
+        val decWithoutRollover = decBill.copy(previousArrears = 0.0, totalAmount = 5000.0, paidAmount = 1000.0)
+        val janSummed = com.example.util.FormatUtils.calculatePreviousArrears(listOf(novBill, decWithoutRollover), "u1", "2027-01")
+        assertEquals(7000.0, janSummed, 0.01)
+    }
+
+    @Test
+    fun defaultBillingMonthKey_usesPreviousMonthBeforeDay26() {
+        fun calOf(year: Int, month1Based: Int, day: Int) = java.util.Calendar.getInstance().apply {
+            set(year, month1Based - 1, day, 12, 0, 0)
+        }
+        assertEquals("2026-12", com.example.util.FormatUtils.defaultBillingMonthKey(calOf(2027, 1, 1)))
+        assertEquals("2026-12", com.example.util.FormatUtils.defaultBillingMonthKey(calOf(2027, 1, 25)))
+        assertEquals("2027-01", com.example.util.FormatUtils.defaultBillingMonthKey(calOf(2027, 1, 26)))
+        assertEquals("2026-12", com.example.util.FormatUtils.defaultBillingMonthKey(calOf(2026, 12, 26)))
+        assertEquals("2026-11", com.example.util.FormatUtils.defaultBillingMonthKey(calOf(2026, 12, 10)))
+    }
 }

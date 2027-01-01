@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Chat
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Send
@@ -109,6 +110,7 @@ fun BillsScreen(
     val currency = profile.currencySymbol.ifBlank { "৳" }
     var filter by remember { mutableStateOf("ALL") }
     var showCreateBill by remember { mutableStateOf(false) }
+    var editTarget by remember { mutableStateOf<RentBill?>(null) }
     var payTarget by remember { mutableStateOf<RentBill?>(null) }
     var deleteTarget by remember { mutableStateOf<RentBill?>(null) }
 
@@ -283,15 +285,34 @@ fun BillsScreen(
                                 color = MaterialTheme.colorScheme.background,
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
-                                Row(
+                                Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(horizontal = 12.dp, vertical = 10.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
                                 ) {
-                                    BillMiniStat(s.rentCol, FormatUtils.currency(bill.baseRent, currency))
-                                    BillMiniStat(s.chargesCol, FormatUtils.currency(bill.serviceCharge + bill.utilityCharge + bill.otherCharges, currency))
-                                    BillMiniStat(s.balanceCol, FormatUtils.currency(bill.balanceDue, currency), highlight = !isPaid)
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                    ) {
+                                        BillMiniStat(s.rentCol, FormatUtils.currency(bill.baseRent, currency))
+                                        BillMiniStat(
+                                            s.chargesCol,
+                                            FormatUtils.currency(
+                                                bill.serviceCharge + bill.utilityCharge + bill.otherCharges + bill.previousArrears,
+                                                currency,
+                                            ),
+                                        )
+                                        BillMiniStat(s.balanceCol, FormatUtils.currency(bill.balanceDue, currency), highlight = !isPaid)
+                                    }
+                                    if (bill.previousArrears > 0.0) {
+                                        Text(
+                                            text = s.arrearsShortTag(FormatUtils.currency(bill.previousArrears, currency)),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.secondary,
+                                            fontWeight = FontWeight.Medium,
+                                        )
+                                    }
                                 }
                             }
 
@@ -439,16 +460,29 @@ fun BillsScreen(
                                             )
                                         }
                                     }
-                                    IconButton(
-                                        onClick = { deleteTarget = bill },
-                                        modifier = Modifier.testTag("bill_delete_${bill.invoiceNumber}"),
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Delete,
-                                            contentDescription = "Delete bill",
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(20.dp),
-                                        )
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        IconButton(
+                                            onClick = { editTarget = bill },
+                                            modifier = Modifier.testTag("bill_edit_${bill.invoiceNumber}"),
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Edit,
+                                                contentDescription = s.edit,
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(20.dp),
+                                            )
+                                        }
+                                        IconButton(
+                                            onClick = { deleteTarget = bill },
+                                            modifier = Modifier.testTag("bill_delete_${bill.invoiceNumber}"),
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Delete,
+                                                contentDescription = "Delete bill",
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(20.dp),
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -468,10 +502,25 @@ fun BillsScreen(
                 units = units,
                 preselectedUnit = units.firstOrNull { it.occupied } ?: units.first(),
                 monthKey = monthKey,
+                existingBills = bills,
+                currencySymbol = currency,
                 onDismiss = { showCreateBill = false },
                 onSave = { bill -> onSaveBill(bill) { showCreateBill = false } },
             )
         }
+    }
+
+    editTarget?.let { target ->
+        BillFormSheet(
+            units = units,
+            preselectedUnit = unitsMap[target.unitId],
+            monthKey = target.billingMonth.ifBlank { monthKey },
+            initialBill = target,
+            existingBills = bills,
+            currencySymbol = currency,
+            onDismiss = { editTarget = null },
+            onSave = { updated -> onSaveBill(updated) { editTarget = null } },
+        )
     }
 
     payTarget?.let { bill ->
@@ -517,24 +566,78 @@ fun BillFormSheet(
     units: List<RentalUnit>,
     preselectedUnit: RentalUnit?,
     monthKey: String,
+    initialBill: RentBill? = null,
+    existingBills: List<RentBill> = emptyList(),
+    currencySymbol: String = "৳",
     onDismiss: () -> Unit,
     onSave: (RentBill) -> Unit,
 ) {
     val s = appStrings()
+    val isEdit = initialBill != null && initialBill.id.isNotBlank()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var selectedUnit by remember { mutableStateOf(preselectedUnit ?: units.first()) }
+    val initialUnit = remember(initialBill, preselectedUnit, units) {
+        if (initialBill != null) {
+            units.firstOrNull { it.id == initialBill.unitId }
+                ?: preselectedUnit
+                ?: RentalUnit(
+                    id = initialBill.unitId,
+                    unitNumber = initialBill.unitNumber,
+                    tenantName = initialBill.tenantName,
+                    tenantPhone = initialBill.tenantPhone,
+                    monthlyRent = initialBill.baseRent,
+                    serviceCharge = initialBill.serviceCharge,
+                )
+        } else {
+            preselectedUnit ?: units.first()
+        }
+    }
+
+    var selectedUnit by remember(initialBill?.id) { mutableStateOf(initialUnit) }
     var unitMenuExpanded by remember { mutableStateOf(false) }
-    var baseRent by remember { mutableStateOf(selectedUnit.monthlyRent.takeIf { it > 0 }?.toString().orEmpty()) }
-    var serviceCharge by remember { mutableStateOf(selectedUnit.serviceCharge.takeIf { it > 0 }?.toString().orEmpty()) }
-    var utilityCharge by remember { mutableStateOf("") }
-    var otherCharges by remember { mutableStateOf("") }
-    var previousArrears by remember { mutableStateOf("") }
-    var discount by remember { mutableStateOf("") }
+
+    val initialAutoArrears = remember(initialBill?.id, selectedUnit.id, monthKey, existingBills) {
+        if (isEdit) {
+            initialBill?.previousArrears ?: 0.0
+        } else {
+            FormatUtils.calculatePreviousArrears(existingBills, selectedUnit.id, monthKey)
+        }
+    }
+
+    var baseRent by remember(initialBill?.id) {
+        mutableStateOf(
+            if (initialBill != null) FormatUtils.formatEditableAmount(initialBill.baseRent)
+            else FormatUtils.formatEditableAmount(selectedUnit.monthlyRent)
+        )
+    }
+    var serviceCharge by remember(initialBill?.id) {
+        mutableStateOf(
+            if (initialBill != null) FormatUtils.formatEditableAmount(initialBill.serviceCharge)
+            else FormatUtils.formatEditableAmount(selectedUnit.serviceCharge)
+        )
+    }
+    var utilityCharge by remember(initialBill?.id) {
+        mutableStateOf(initialBill?.let { FormatUtils.formatEditableAmount(it.utilityCharge) }.orEmpty())
+    }
+    var otherCharges by remember(initialBill?.id) {
+        mutableStateOf(initialBill?.let { FormatUtils.formatEditableAmount(it.otherCharges) }.orEmpty())
+    }
+    var previousArrears by remember(initialBill?.id) {
+        mutableStateOf(FormatUtils.formatEditableAmount(initialAutoArrears))
+    }
+    var autoDetectedArrears by remember(initialBill?.id) { mutableStateOf(if (isEdit) 0.0 else initialAutoArrears) }
+    var discount by remember(initialBill?.id) {
+        mutableStateOf(initialBill?.let { FormatUtils.formatEditableAmount(it.discount) }.orEmpty())
+    }
     val defaultNextDueDay = remember(selectedUnit.dueDay) {
         if (selectedUnit.dueDay in 1L..28L && selectedUnit.dueDay != 5L) selectedUnit.dueDay.toInt() else FormatUtils.DEFAULT_DUE_DAY_NEXT_MONTH
     }
-    var dueDate by remember { mutableStateOf(FormatUtils.nextMonthDueDate(monthKey, defaultNextDueDay)) }
-    var notes by remember { mutableStateOf("") }
+    var dueDate by remember(initialBill?.id) {
+        mutableStateOf(
+            initialBill?.dueDate?.ifBlank { FormatUtils.nextMonthDueDate(monthKey, defaultNextDueDay) }
+                ?: FormatUtils.nextMonthDueDate(monthKey, defaultNextDueDay)
+        )
+    }
+    var notes by remember(initialBill?.id) { mutableStateOf(initialBill?.notes.orEmpty()) }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(
@@ -545,36 +648,47 @@ fun BillFormSheet(
                 .padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(s.createBillTitle, style = MaterialTheme.typography.headlineMedium)
+            Text(
+                text = if (isEdit) s.editBillTitle else s.createBillTitle,
+                style = MaterialTheme.typography.headlineMedium,
+            )
 
             ExposedDropdownMenuBox(
-                expanded = unitMenuExpanded,
-                onExpandedChange = { unitMenuExpanded = it },
+                expanded = !isEdit && unitMenuExpanded,
+                onExpandedChange = { if (!isEdit) unitMenuExpanded = it },
             ) {
                 OutlinedTextField(
                     value = "${selectedUnit.unitNumber} • ${selectedUnit.tenantName.ifBlank { s.statusVacant }}",
                     onValueChange = {},
                     readOnly = true,
+                    enabled = !isEdit,
                     label = { Text(s.rentalUnitField) },
-                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(unitMenuExpanded) },
+                    trailingIcon = {
+                        if (!isEdit) ExposedDropdownMenuDefaults.TrailingIcon(unitMenuExpanded)
+                    },
                     modifier = Modifier.fillMaxWidth().menuAnchor(),
                 )
-                ExposedDropdownMenu(
-                    expanded = unitMenuExpanded,
-                    onDismissRequest = { unitMenuExpanded = false },
-                ) {
-                    units.forEach { u ->
-                        DropdownMenuItem(
-                            text = { Text("${u.unitNumber} • ${u.tenantName.ifBlank { s.statusVacant }}") },
-                            onClick = {
-                                selectedUnit = u
-                                baseRent = u.monthlyRent.takeIf { it > 0 }?.toString().orEmpty()
-                                serviceCharge = u.serviceCharge.takeIf { it > 0 }?.toString().orEmpty()
-                                val nextDay = if (u.dueDay in 1L..28L && u.dueDay != 5L) u.dueDay.toInt() else FormatUtils.DEFAULT_DUE_DAY_NEXT_MONTH
-                                dueDate = FormatUtils.nextMonthDueDate(monthKey, nextDay)
-                                unitMenuExpanded = false
-                            },
-                        )
+                if (!isEdit) {
+                    ExposedDropdownMenu(
+                        expanded = unitMenuExpanded,
+                        onDismissRequest = { unitMenuExpanded = false },
+                    ) {
+                        units.forEach { u ->
+                            DropdownMenuItem(
+                                text = { Text("${u.unitNumber} • ${u.tenantName.ifBlank { s.statusVacant }}") },
+                                onClick = {
+                                    selectedUnit = u
+                                    baseRent = FormatUtils.formatEditableAmount(u.monthlyRent)
+                                    serviceCharge = FormatUtils.formatEditableAmount(u.serviceCharge)
+                                    val carried = FormatUtils.calculatePreviousArrears(existingBills, u.id, monthKey)
+                                    autoDetectedArrears = carried
+                                    previousArrears = FormatUtils.formatEditableAmount(carried)
+                                    val nextDay = if (u.dueDay in 1L..28L && u.dueDay != 5L) u.dueDay.toInt() else FormatUtils.DEFAULT_DUE_DAY_NEXT_MONTH
+                                    dueDate = FormatUtils.nextMonthDueDate(monthKey, nextDay)
+                                    unitMenuExpanded = false
+                                },
+                            )
+                        }
                     }
                 }
             }
@@ -586,7 +700,7 @@ fun BillFormSheet(
                     label = { Text(s.baseRentField) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).testTag("bill_base_rent_input"),
                 )
                 OutlinedTextField(
                     value = serviceCharge,
@@ -594,7 +708,7 @@ fun BillFormSheet(
                     label = { Text(s.serviceFeeLabel) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).testTag("bill_service_input"),
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -604,7 +718,7 @@ fun BillFormSheet(
                     label = { Text(s.utilitiesField) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).testTag("bill_utility_input"),
                 )
                 OutlinedTextField(
                     value = otherCharges,
@@ -612,7 +726,7 @@ fun BillFormSheet(
                     label = { Text(s.otherChargesField) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).testTag("bill_other_input"),
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -620,9 +734,12 @@ fun BillFormSheet(
                     value = previousArrears,
                     onValueChange = { previousArrears = it },
                     label = { Text(s.arrearsField) },
+                    supportingText = if (!isEdit && autoDetectedArrears > 0.0) {
+                        { Text(s.autoArrearsHint(FormatUtils.currency(autoDetectedArrears, currencySymbol))) }
+                    } else null,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).testTag("bill_arrears_input"),
                 )
                 OutlinedTextField(
                     value = discount,
@@ -630,7 +747,7 @@ fun BillFormSheet(
                     label = { Text(s.discountField) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).testTag("bill_discount_input"),
                 )
             }
             OutlinedTextField(
@@ -658,43 +775,71 @@ fun BillFormSheet(
             val arr = (previousArrears.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)
             val disc = (discount.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)
             val total = (rent + svc + util + oth + arr - disc).coerceAtLeast(0.0)
+            val existingPaid = initialBill?.paidAmount ?: 0.0
+            val newDue = (total - existingPaid).coerceAtLeast(0.0)
 
-            Text(
-                text = s.computedTotalLabel(FormatUtils.currencyExact(total, "৳")),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.Bold,
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = s.computedTotalLabel(FormatUtils.currencyExact(total, currencySymbol)),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold,
+                )
+                if (isEdit && existingPaid > 0.0) {
+                    Text(
+                        text = "${FormatUtils.currency(existingPaid, currencySymbol)} paid • ${s.balanceDueText(FormatUtils.currency(newDue, currencySymbol))}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = onDismiss) { Text(s.cancel) }
                 Spacer(Modifier.width(8.dp))
                 Button(
                     onClick = {
-                        onSave(
-                            RentBill(
-                                unitId = selectedUnit.id,
-                                unitNumber = selectedUnit.unitNumber,
-                                tenantName = selectedUnit.tenantName.ifBlank { "Tenant" },
-                                tenantPhone = selectedUnit.tenantPhone,
-                                billingMonth = monthKey,
-                                invoiceNumber = FormatUtils.invoiceNumber(monthKey, selectedUnit.unitNumber),
-                                baseRent = rent,
-                                utilityCharge = util,
-                                serviceCharge = svc,
-                                otherCharges = oth,
-                                previousArrears = arr,
-                                discount = disc,
-                                totalAmount = total,
-                                paidAmount = 0.0,
-                                dueDate = dueDate.ifBlank { FormatUtils.nextMonthDueDate(monthKey, defaultNextDueDay) },
-                                status = BillStatus.PENDING.name,
-                                notes = notes.trim(),
+                        val effectiveDueDate = dueDate.trim().ifBlank { FormatUtils.nextMonthDueDate(monthKey, defaultNextDueDay) }
+                        if (isEdit && initialBill != null) {
+                            onSave(
+                                initialBill.copy(
+                                    baseRent = rent,
+                                    utilityCharge = util,
+                                    serviceCharge = svc,
+                                    otherCharges = oth,
+                                    previousArrears = arr,
+                                    discount = disc,
+                                    totalAmount = total,
+                                    dueDate = effectiveDueDate,
+                                    notes = notes.trim(),
+                                )
                             )
-                        )
+                        } else {
+                            onSave(
+                                RentBill(
+                                    unitId = selectedUnit.id,
+                                    unitNumber = selectedUnit.unitNumber,
+                                    tenantName = selectedUnit.tenantName.ifBlank { "Tenant" },
+                                    tenantPhone = selectedUnit.tenantPhone,
+                                    billingMonth = monthKey,
+                                    invoiceNumber = FormatUtils.invoiceNumber(monthKey, selectedUnit.unitNumber),
+                                    baseRent = rent,
+                                    utilityCharge = util,
+                                    serviceCharge = svc,
+                                    otherCharges = oth,
+                                    previousArrears = arr,
+                                    discount = disc,
+                                    totalAmount = total,
+                                    paidAmount = 0.0,
+                                    dueDate = effectiveDueDate,
+                                    status = BillStatus.PENDING.name,
+                                    notes = notes.trim(),
+                                )
+                            )
+                        }
                     },
                     modifier = Modifier.testTag("save_bill_button"),
-                ) { Text(s.createBillBtn) }
+                ) { Text(if (isEdit) s.saveBillBtn else s.createBillBtn) }
             }
         }
     }

@@ -563,7 +563,8 @@ class RentRepository(
             val computedStatus = when {
                 total > 0 && paid >= total -> BillStatus.PAID.name
                 paid > 0 -> BillStatus.PARTIAL.name
-                else -> BillStatus.safeParse(bill.status).name
+                bill.status == BillStatus.OVERDUE.name -> BillStatus.OVERDUE.name
+                else -> BillStatus.PENDING.name
             }
 
             val mutableFields = mutableMapOf<String, Any>(
