@@ -1,5 +1,7 @@
 package com.example.notifications
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -25,9 +27,9 @@ object MessagingDispatcher {
             return
         }
 
-        val digits = FormatUtils.normalizePhoneDigits(phone)
+        val digits = normalizeWhatsAppPhone(phone)
         val encoded = try {
-            URLEncoder.encode(message, "UTF-8")
+            URLEncoder.encode(message, "UTF-8").replace("+", "%20")
         } catch (_: Exception) {
             message
         }
@@ -78,6 +80,23 @@ object MessagingDispatcher {
         shareGenericText(context, message, "Send Rent Reminder")
     }
 
+    fun copyMessageToClipboard(context: Context, message: String, showToast: Boolean = true) {
+        if (message.isBlank()) return
+        try {
+            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            clipboard?.setPrimaryClip(ClipData.newPlainText("Rent Reminder", message))
+            if (showToast) {
+                Toast.makeText(
+                    context,
+                    "মেসেজ কপি করা হয়েছে / Message copied",
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }
+        } catch (_: Exception) {
+            // Ignore clipboard errors on restricted OS builds
+        }
+    }
+
     fun dialPhone(context: Context, phone: String) {
         if (phone.isBlank()) {
             Toast.makeText(context, "No phone number saved for this tenant.", Toast.LENGTH_SHORT).show()
@@ -87,6 +106,18 @@ object MessagingDispatcher {
         if (!tryStart(context, intent)) {
             Toast.makeText(context, "Unable to open dialer.", Toast.LENGTH_SHORT).show()
         }
+    }
+
+    internal fun normalizeWhatsAppPhone(phone: String): String {
+        var digits = FormatUtils.normalizePhoneDigits(phone)
+        if (digits.startsWith("00")) {
+            digits = digits.removePrefix("00")
+        }
+        // Standard Bangladesh mobile format: 01XXXXXXXXX (11 digits) -> 8801XXXXXXXXX
+        if (digits.length == 11 && digits.startsWith("01")) {
+            digits = "88$digits"
+        }
+        return digits
     }
 
     private fun shareGenericText(context: Context, message: String, chooserTitle: String) {

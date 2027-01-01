@@ -378,6 +378,19 @@ object RentBillPdfGenerator {
             ).show()
             return
         }
+        if (!message.isNullOrBlank()) {
+            try {
+                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                clipboard?.setPrimaryClip(ClipData.newPlainText("Rent Reminder", message))
+                Toast.makeText(
+                    context,
+                    "মেসেজ কপি করা হয়েছে — PDF পাঠিয়ে পেস্ট করুন",
+                    Toast.LENGTH_LONG,
+                ).show()
+            } catch (_: Exception) {
+                // Continue sharing PDF even if clipboard is unavailable
+            }
+        }
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "application/pdf"
             putExtra(Intent.EXTRA_STREAM, uri)

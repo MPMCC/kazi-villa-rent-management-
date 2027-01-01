@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -25,15 +26,18 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Chat
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -64,6 +68,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.BillStatus
+import com.example.data.DEFAULT_OVERDUE_TEMPLATE
+import com.example.data.DEFAULT_RECEIPT_TEMPLATE
+import com.example.data.DEFAULT_RENT_TEMPLATE
 import com.example.data.LandlordProfile
 import com.example.data.LogChannel
 import com.example.data.ReminderChannel
@@ -308,7 +315,12 @@ fun RemindersScreen(
         } else {
             items(pendingQueue, key = { "q_${it.unitId}_${it.bill?.id ?: "u"}" }) { item ->
                 val unit = unitsMap[item.unitId]
-                val template = if (item.isOverdue) profile.overdueTemplate else profile.rentReminderTemplate
+                val isBangla = LocalAppLanguage.current == AppLanguage.BANGLA
+                val template = if (item.isOverdue) {
+                    profile.overdueTemplate.ifBlank { DEFAULT_OVERDUE_TEMPLATE }
+                } else {
+                    profile.rentReminderTemplate.ifBlank { DEFAULT_RENT_TEMPLATE }
+                }
                 val message = FormatUtils.renderTemplate(
                     template = template,
                     tenantName = item.tenantName,
@@ -343,51 +355,149 @@ fun RemindersScreen(
                                 tone = if (item.isOverdue) Tone.OVERDUE else Tone.PENDING,
                             )
                         }
+
+                        Spacer(Modifier.height(8.dp))
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.background,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(
+                                text = message,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 3,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            )
+                        }
+
                         Spacer(Modifier.height(10.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        // Row 1: Direct template text message (WhatsApp & Imo deliver text reliably without PDF attachment)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
                             Button(
                                 onClick = {
-                                    scope.launch {
-                                        val pdf = item.bill?.let {
-                                            RentBillPdfGenerator.generatePdf(context, it, unit, profile).getOrNull()
-                                        }
-                                        MessagingDispatcher.sendViaWhatsApp(context, item.tenantPhone, message, pdf)
-                                        onLogReminder(
-                                            item.unitId, item.unitNumber, item.tenantName, item.tenantPhone,
-                                            monthKey, LogChannel.WHATSAPP,
-                                            if (item.isOverdue) ReminderType.OVERDUE else ReminderType.MONTHLY_DUE,
-                                            message,
-                                        )
-                                    }
+                                    MessagingDispatcher.sendViaWhatsApp(context, item.tenantPhone, message, pdfFile = null)
+                                    onLogReminder(
+                                        item.unitId, item.unitNumber, item.tenantName, item.tenantPhone,
+                                        monthKey, LogChannel.WHATSAPP,
+                                        if (item.isOverdue) ReminderType.OVERDUE else ReminderType.MONTHLY_DUE,
+                                        message,
+                                    )
                                 },
                                 shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.weight(1f),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .testTag("reminder_wa_msg_${item.unitNumber}"),
                             ) {
                                 Icon(Icons.Rounded.Chat, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text(s.whatsAppBtn)
+                                Text(
+                                    text = s.whatsAppBtn,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
                             }
                             OutlinedButton(
                                 onClick = {
-                                    scope.launch {
-                                        val pdf = item.bill?.let {
-                                            RentBillPdfGenerator.generatePdf(context, it, unit, profile).getOrNull()
-                                        }
-                                        MessagingDispatcher.sendViaImo(context, message, pdf)
-                                        onLogReminder(
-                                            item.unitId, item.unitNumber, item.tenantName, item.tenantPhone,
-                                            monthKey, LogChannel.IMO,
-                                            if (item.isOverdue) ReminderType.OVERDUE else ReminderType.MONTHLY_DUE,
-                                            message,
-                                        )
-                                    }
+                                    MessagingDispatcher.sendViaImo(context, message, pdfFile = null)
+                                    onLogReminder(
+                                        item.unitId, item.unitNumber, item.tenantName, item.tenantPhone,
+                                        monthKey, LogChannel.IMO,
+                                        if (item.isOverdue) ReminderType.OVERDUE else ReminderType.MONTHLY_DUE,
+                                        message,
+                                    )
                                 },
                                 shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.weight(1f),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .testTag("reminder_imo_msg_${item.unitNumber}"),
                             ) {
                                 Icon(Icons.Rounded.Send, contentDescription = null, tint = ImoBlue, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text(s.imoBtn)
+                                Text(
+                                    text = s.imoBtn,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+
+                        // Row 2: Copy message + optional PDF share (auto-copies template message to clipboard)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            TextButton(
+                                onClick = { MessagingDispatcher.copyMessageToClipboard(context, message) },
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("reminder_copy_${item.unitNumber}"),
+                            ) {
+                                Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    text = if (isBangla) "মেসেজ কপি" else "Copy",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    maxLines = 1,
+                                )
+                            }
+                            if (item.bill != null) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    TextButton(
+                                        onClick = {
+                                            scope.launch {
+                                                val pdf = RentBillPdfGenerator.generatePdf(context, item.bill, unit, profile).getOrNull()
+                                                MessagingDispatcher.sendViaWhatsApp(context, item.tenantPhone, message, pdf)
+                                            }
+                                        },
+                                        colors = ButtonDefaults.textButtonColors(contentColor = WhatsAppGreen),
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .testTag("reminder_wa_pdf_${item.unitNumber}"),
+                                    ) {
+                                        Icon(Icons.Rounded.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text(
+                                            text = "PDF WA",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            maxLines = 1,
+                                        )
+                                    }
+                                    TextButton(
+                                        onClick = {
+                                            scope.launch {
+                                                val pdf = RentBillPdfGenerator.generatePdf(context, item.bill, unit, profile).getOrNull()
+                                                MessagingDispatcher.sendViaImo(context, message, pdf)
+                                            }
+                                        },
+                                        colors = ButtonDefaults.textButtonColors(contentColor = ImoBlue),
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .testTag("reminder_imo_pdf_${item.unitNumber}"),
+                                    ) {
+                                        Icon(Icons.Rounded.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text(
+                                            text = "PDF Imo",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            maxLines = 1,
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -482,10 +592,17 @@ private fun TemplateEditorSheet(
     onSave: (LandlordProfile) -> Unit,
 ) {
     val s = appStrings()
+    val isBangla = LocalAppLanguage.current == AppLanguage.BANGLA
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var dueTpl by remember { mutableStateOf(profile.rentReminderTemplate) }
-    var overdueTpl by remember { mutableStateOf(profile.overdueTemplate) }
-    var receiptTpl by remember { mutableStateOf(profile.receiptTemplate) }
+    var dueTpl by remember(profile.rentReminderTemplate) {
+        mutableStateOf(profile.rentReminderTemplate.ifBlank { DEFAULT_RENT_TEMPLATE })
+    }
+    var overdueTpl by remember(profile.overdueTemplate) {
+        mutableStateOf(profile.overdueTemplate.ifBlank { DEFAULT_OVERDUE_TEMPLATE })
+    }
+    var receiptTpl by remember(profile.receiptTemplate) {
+        mutableStateOf(profile.receiptTemplate.ifBlank { DEFAULT_RECEIPT_TEMPLATE })
+    }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(
@@ -523,20 +640,36 @@ private fun TemplateEditorSheet(
                 minLines = 2,
                 modifier = Modifier.fillMaxWidth(),
             )
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = onDismiss) { Text(s.cancel) }
-                Spacer(Modifier.width(8.dp))
-                Button(
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TextButton(
                     onClick = {
-                        onSave(
-                            profile.copy(
-                                rentReminderTemplate = dueTpl.trim(),
-                                overdueTemplate = overdueTpl.trim(),
-                                receiptTemplate = receiptTpl.trim(),
-                            )
-                        )
+                        dueTpl = DEFAULT_RENT_TEMPLATE
+                        overdueTpl = DEFAULT_OVERDUE_TEMPLATE
+                        receiptTpl = DEFAULT_RECEIPT_TEMPLATE
                     },
-                ) { Text(s.saveTemplatesBtn) }
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
+                    Text(if (isBangla) "ডিফল্ট ফিরান" else "Reset")
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = onDismiss) { Text(s.cancel) }
+                    Spacer(Modifier.width(8.dp))
+                    Button(
+                        onClick = {
+                            onSave(
+                                profile.copy(
+                                    rentReminderTemplate = dueTpl.trim().ifBlank { DEFAULT_RENT_TEMPLATE },
+                                    overdueTemplate = overdueTpl.trim().ifBlank { DEFAULT_OVERDUE_TEMPLATE },
+                                    receiptTemplate = receiptTpl.trim().ifBlank { DEFAULT_RECEIPT_TEMPLATE },
+                                )
+                            )
+                        },
+                    ) { Text(s.saveTemplatesBtn) }
+                }
             }
         }
     }

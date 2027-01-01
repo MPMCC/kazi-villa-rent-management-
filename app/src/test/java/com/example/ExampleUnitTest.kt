@@ -34,4 +34,11 @@ class ExampleUnitTest {
         assertEquals("1.0.12", AppUpdateChecker.normalizeVersionLabel("v1.0.12"))
         assertEquals("2.0", AppUpdateChecker.normalizeVersionLabel(" V2.0 "))
     }
+
+    @Test
+    fun normalizeWhatsAppPhone_handlesBangladeshNumbers() {
+        assertEquals("8801712345678", com.example.notifications.MessagingDispatcher.normalizeWhatsAppPhone("01712-345678"))
+        assertEquals("8801712345678", com.example.notifications.MessagingDispatcher.normalizeWhatsAppPhone("+8801712345678"))
+        assertEquals("8801712345678", com.example.notifications.MessagingDispatcher.normalizeWhatsAppPhone("008801712345678"))
+    }
 }
