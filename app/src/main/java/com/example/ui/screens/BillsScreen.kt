@@ -99,6 +99,7 @@ fun BillsScreen(
     onPreviousMonth: () -> Unit,
     onNextMonth: () -> Unit,
     onGenerateMonthlyBills: () -> Unit,
+    onSyncPreviousArrears: () -> Unit = {},
     onSaveBill: (RentBill, () -> Unit) -> Unit,
     onMarkBillPaid: (RentBill, Double, String, PaymentMethod, Boolean, () -> Unit) -> Unit,
     onDeleteBill: (String) -> Unit,
@@ -198,6 +199,61 @@ fun BillsScreen(
                         color = if (canAutoBill) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSecondaryContainer,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                     )
+                }
+            }
+
+            item {
+                val missingArrearsSummary = remember(bills, monthKey) {
+                    val monthAll = bills.filter { it.billingMonth == monthKey }
+                    val seen = mutableSetOf<String>()
+                    var count = 0
+                    var sumDelta = 0.0
+                    for (bill in monthAll) {
+                        if (bill.unitId.isBlank() || !seen.add(bill.unitId)) continue
+                        val expected = FormatUtils.calculatePreviousArrears(bills, bill.unitId, monthKey)
+                        if (expected > bill.previousArrears + 0.009) {
+                            count++
+                            sumDelta += (expected - bill.previousArrears)
+                        }
+                    }
+                    Pair(count, sumDelta)
+                }
+                if (missingArrearsSummary.first > 0) {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary),
+                        modifier = Modifier.fillMaxWidth().testTag("missing_arrears_banner"),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = s.missingArrearsBanner(
+                                    missingArrearsSummary.first,
+                                    FormatUtils.currency(missingArrearsSummary.second, currency),
+                                ),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Button(
+                                onClick = onSyncPreviousArrears,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.secondary,
+                                    contentColor = MaterialTheme.colorScheme.onSecondary,
+                                ),
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("sync_previous_arrears_button"),
+                            ) {
+                                Text(s.syncArrearsBtn)
+                            }
+                        }
+                    }
                 }
             }
 
@@ -750,6 +806,22 @@ fun BillFormSheet(
                     modifier = Modifier.weight(1f).testTag("bill_discount_input"),
                 )
             }
+            val detectedPriorForCurrent = remember(selectedUnit.id, monthKey, existingBills) {
+                FormatUtils.calculatePreviousArrears(existingBills, selectedUnit.id, monthKey)
+            }
+            val typedArrearsVal = (previousArrears.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)
+            if (detectedPriorForCurrent > typedArrearsVal + 0.009) {
+                OutlinedButton(
+                    onClick = { previousArrears = FormatUtils.formatEditableAmount(detectedPriorForCurrent) },
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("apply_prior_arrears_button"),
+                ) {
+                    Text(s.applyPriorArrearsBtn(FormatUtils.currency(detectedPriorForCurrent, currencySymbol)))
+                }
+            }
             OutlinedTextField(
                 value = dueDate,
                 onValueChange = { dueDate = it },
@@ -801,6 +873,12 @@ fun BillFormSheet(
                     onClick = {
                         val effectiveDueDate = dueDate.trim().ifBlank { FormatUtils.nextMonthDueDate(monthKey, defaultNextDueDay) }
                         if (isEdit && initialBill != null) {
+                            val updatedStatus = when {
+                                total > 0.0 && existingPaid >= total -> BillStatus.PAID.name
+                                existingPaid > 0.0 -> BillStatus.PARTIAL.name
+                                initialBill.statusEnum == BillStatus.OVERDUE -> BillStatus.OVERDUE.name
+                                else -> BillStatus.PENDING.name
+                            }
                             onSave(
                                 initialBill.copy(
                                     baseRent = rent,
@@ -810,6 +888,7 @@ fun BillFormSheet(
                                     previousArrears = arr,
                                     discount = disc,
                                     totalAmount = total,
+                                    status = updatedStatus,
                                     dueDate = effectiveDueDate,
                                     notes = notes.trim(),
                                 )

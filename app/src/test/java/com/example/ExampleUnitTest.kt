@@ -100,4 +100,25 @@ class ExampleUnitTest {
         assertEquals("2026-12", com.example.util.FormatUtils.defaultBillingMonthKey(calOf(2026, 12, 26)))
         assertEquals("2026-11", com.example.util.FormatUtils.defaultBillingMonthKey(calOf(2026, 12, 10)))
     }
+
+    @Test
+    fun vacantUnitShareUrl_producesShortReadableLink() {
+        val url = com.example.util.FormatUtils.vacantUnitShareUrl("2-A")
+        assertEquals("https://mahadi1993.github.io/kazi-villa-rent-management/to-let/?f=2-A", url)
+
+        val ad = com.example.util.FormatUtils.buildVacantUnitAdText(
+            propertyName = "Kazi Villa",
+            propertyAddress = "Dhaka",
+            contactPhone = "+8801820642875",
+            unitNumber = "3-B",
+            floor = "3rd",
+            unitType = "2 Bed",
+            monthlyRent = 8000.0,
+            serviceCharge = 500.0,
+            securityDeposit = 16000.0,
+            listingId = "veryLongOwnerUid1234567890_unitDocId987654321",
+        )
+        assertTrue(ad.contains("?f=3-B"))
+        assertFalse(ad.contains("veryLongOwnerUid1234567890"))
+    }
 }

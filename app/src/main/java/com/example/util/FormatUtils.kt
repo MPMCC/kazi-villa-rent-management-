@@ -167,6 +167,17 @@ object FormatUtils {
     const val DEFAULT_PUBLIC_CONTACT_PHONE = "+8801820642875"
     const val PUBLIC_TOLET_URL = "https://mahadi1993.github.io/kazi-villa-rent-management/to-let/"
 
+    /**
+     * Builds a short, human-readable share URL for a vacant flat (e.g. .../to-let/?f=2-A).
+     * Falls back to the main To-Let house profile URL when [unitNumber] is blank.
+     */
+    fun vacantUnitShareUrl(unitNumber: String): String {
+        val clean = unitNumber.trim().replace(Regex("\\s+"), "-")
+        if (clean.isBlank()) return PUBLIC_TOLET_URL
+        val encoded = java.net.URLEncoder.encode(clean, "UTF-8").replace("+", "%20")
+        return "$PUBLIC_TOLET_URL?f=$encoded"
+    }
+
     fun buildVacantUnitAdText(
         propertyName: String,
         propertyAddress: String,
@@ -183,7 +194,13 @@ object FormatUtils {
     ): String {
         val safeProp = propertyName.ifBlank { "Kazi Villa (কাজী ভিলা)" }
         val safePhone = contactPhone.ifBlank { DEFAULT_PUBLIC_CONTACT_PHONE }
-        val url = if (listingId.isNotBlank()) "${PUBLIC_TOLET_URL}?unit=$listingId" else PUBLIC_TOLET_URL
+        val url = if (unitNumber.isNotBlank()) {
+            vacantUnitShareUrl(unitNumber)
+        } else if (listingId.isNotBlank()) {
+            "$PUBLIC_TOLET_URL?unit=$listingId"
+        } else {
+            PUBLIC_TOLET_URL
+        }
         return buildString {
             appendLine("🏠 বাসা ভাড়া দেওয়া হবে (TO-LET) — $safeProp")
             appendLine("📌 ফ্ল্যাট: $unitNumber" +

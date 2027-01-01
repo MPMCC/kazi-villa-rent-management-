@@ -525,6 +525,9 @@ private fun AuthenticatedShell(
                                     onGenerateMonthlyBills = {
                                         viewModel.generateMonthlyBills(selectedMonth, units, bills)
                                     },
+                                    onSyncPreviousArrears = {
+                                        viewModel.syncPreviousArrearsForMonth(selectedMonth, bills)
+                                    },
                                     onSaveBill = { bill, done -> viewModel.saveBill(bill) { done() } },
                                     onMarkBillPaid = { bill, amt, date, method, ledger, done ->
                                         viewModel.markBillPaid(bill, amt, date, method, ledger, done)

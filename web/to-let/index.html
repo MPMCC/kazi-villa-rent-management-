@@ -415,6 +415,7 @@
     const DEFAULT_PHONE = "+8801820642875";
     const params = new URLSearchParams(window.location.search);
     const wsFilter = (params.get("ws") || "").trim();
+    const initialFlatCode = (params.get("f") || "").trim();
     const initialUnitId = (params.get("unit") || "").trim();
 
     const I18N = {
@@ -512,7 +513,7 @@
       error: "",
       search: "",
       sort: "UNIT",
-      modalListingId: initialUnitId || "",
+      modalListingId: initialFlatCode || initialUnitId || "",
       toast: ""
     };
 
@@ -556,10 +557,24 @@
       return digits;
     }
 
-    function unitShareUrl(listingId) {
+    function normalizeFlatCode(val) {
+      return String(val || "").trim().toLowerCase().replace(/\s+/g, "").replace(/[^a-z0-9\u0980-\u09ff]/g, "");
+    }
+
+    function matchesUnitRef(item, ref) {
+      if (!item || !ref) return false;
+      if (item.id === ref || item.unitId === ref) return true;
+      const target = normalizeFlatCode(ref);
+      return Boolean(target) && normalizeFlatCode(item.unitNumber) === target;
+    }
+
+    function unitShareUrl(itemOrCode) {
       const u = new URL(window.location.href);
-      if (listingId) u.searchParams.set("unit", listingId);
-      else u.searchParams.delete("unit");
+      u.search = "";
+      u.hash = "";
+      const raw = typeof itemOrCode === "string" ? itemOrCode : (itemOrCode?.unitNumber || "");
+      const clean = String(raw || "").trim().replace(/\s+/g, "-");
+      if (clean) u.searchParams.set("f", clean);
       return u.toString();
     }
 
@@ -568,7 +583,7 @@
       const propName = item.propertyName || profile?.propertyName || "কাজী ভিলা (Kazi Villa)";
       const phone = item.contactPhone || profile?.contactPhone || DEFAULT_PHONE;
       const addr = item.propertyAddress || profile?.propertyAddress || "";
-      const url = unitShareUrl(item.id);
+      const url = unitShareUrl(item);
       const total = (Number(item.monthlyRent) || 0) + (Number(item.serviceCharge) || 0);
       const meta = [item.floor ? `তলা: ${item.floor}` : "", item.unitType || ""].filter(Boolean).join(" • ");
       return [
@@ -670,7 +685,7 @@
 
     function renderShareRow(item, profile) {
       const adText = buildAdText(item, profile);
-      const url = unitShareUrl(item.id);
+      const url = unitShareUrl(item);
       return el("div", { class: "btn-row" },
         el("button", { class: "btn btn-wa btn-sm", onClick: () => shareWhatsApp(adText) }, `💬 ${t("shareWa")}`),
         el("button", { class: "btn btn-fb btn-sm", onClick: () => shareFacebook(url, adText) }, `📘 ${t("shareFb")}`),
@@ -750,7 +765,7 @@
       });
 
       const modalItem = state.modalListingId
-        ? state.listings.find(x => x.id === state.modalListingId || x.unitId === state.modalListingId)
+        ? state.listings.find(x => matchesUnitRef(x, state.modalListingId))
         : null;
 
       const houseShareText = buildHouseAdText(profile, state.listings.length);
@@ -869,7 +884,7 @@
           ) :
           el("div", { class: "grid" }, filtered.map(item => {
             const total = (Number(item.monthlyRent) || 0) + (Number(item.serviceCharge) || 0);
-            const isHighlighted = state.modalListingId && (state.modalListingId === item.id || state.modalListingId === item.unitId);
+            const isHighlighted = Boolean(state.modalListingId && matchesUnitRef(item, state.modalListingId));
             const itemPhone = item.contactPhone || contactPhone;
             const inquiryMsg = `আসসালামু আলাইকুম, ${item.propertyName || "Kazi Villa"}-র ${item.unitNumber} ফ্ল্যাটটি ভাড়া নেওয়ার ব্যাপারে জানতে চাই।`;
             return el("article", { class: `card ${isHighlighted ? "highlight" : ""}` },

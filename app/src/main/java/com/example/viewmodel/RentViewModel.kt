@@ -67,6 +67,7 @@ data class DashboardSummary(
     val expectedRent: Double,
     val collectedRent: Double,
     val pendingRent: Double,
+    val previousArrearsPending: Double = 0.0,
     val overdueCount: Int,
     val openMaintenanceCount: Int,
     val monthIncome: Double,
@@ -238,6 +239,12 @@ class RentViewModel(
         }
         val collectedRent = monthBills.sumOf { it.paidAmount }
         val pendingRent = monthBills.sumOf { it.balanceDue }
+        val allUnitIds = (units.map { it.id } + bills.map { it.unitId }).filter { it.isNotBlank() }.toSet()
+        val previousArrearsPending = allUnitIds.sumOf { uid ->
+            val expectedPrior = FormatUtils.calculatePreviousArrears(bills, uid, month)
+            val alreadyCarried = monthBills.filter { it.unitId == uid }.sumOf { it.previousArrears }
+            (expectedPrior - alreadyCarried).coerceAtLeast(0.0)
+        }
         val overdueCount = monthBills.count {
             it.statusEnum == BillStatus.OVERDUE || (it.balanceDue > 0 && it.dueDate < FormatUtils.todayIso())
         }
@@ -281,6 +288,7 @@ class RentViewModel(
             expectedRent = expectedRent,
             collectedRent = collectedRent,
             pendingRent = pendingRent,
+            previousArrearsPending = previousArrearsPending,
             overdueCount = overdueCount,
             openMaintenanceCount = openMnt,
             monthIncome = monthIncome,
@@ -473,6 +481,51 @@ class RentViewModel(
             _messages.tryEmit(
                 "Generated $created bill${if (created == 1) "" else "s"} for ${FormatUtils.monthLabel(monthKey)} (Due: $sampleDue$arrearsNote)."
             )
+        }
+    }
+
+    fun syncPreviousArrearsForMonth(monthKey: String, bills: List<RentBill>) {
+        val monthBills = bills.filter { it.billingMonth == monthKey }
+        val seenUnits = mutableSetOf<String>()
+        val targets = mutableListOf<Pair<RentBill, Double>>()
+        for (bill in monthBills) {
+            if (bill.unitId.isBlank() || !seenUnits.add(bill.unitId)) continue
+            val expected = FormatUtils.calculatePreviousArrears(bills, bill.unitId, monthKey)
+            if (expected > bill.previousArrears + 0.009) {
+                targets.add(bill to expected)
+            }
+        }
+        if (targets.isEmpty()) {
+            _messages.tryEmit("সব বিলে আগের বকেয়া আগে থেকেই যুক্ত আছে। / All bills already include previous arrears.")
+            return
+        }
+        viewModelScope.launch {
+            _isBusy.value = true
+            var updated = 0
+            var totalAdded = 0.0
+            for ((bill, expected) in targets) {
+                val delta = (expected - bill.previousArrears).coerceAtLeast(0.0)
+                val newTotal = (bill.baseRent + bill.serviceCharge + bill.utilityCharge + bill.otherCharges + expected - bill.discount)
+                    .coerceAtLeast(0.0)
+                val newStatus = when {
+                    newTotal > 0.0 && bill.paidAmount >= newTotal -> BillStatus.PAID.name
+                    bill.paidAmount > 0.0 -> BillStatus.PARTIAL.name
+                    bill.statusEnum == BillStatus.OVERDUE -> BillStatus.OVERDUE.name
+                    else -> BillStatus.PENDING.name
+                }
+                val updatedBill = bill.copy(
+                    previousArrears = expected,
+                    totalAmount = newTotal,
+                    status = newStatus,
+                )
+                if (repository.saveBill(_activeWorkspaceId.value, updatedBill).isSuccess) {
+                    updated++
+                    totalAdded += delta
+                }
+            }
+            _isBusy.value = false
+            val formattedAdded = FormatUtils.currency(totalAdded)
+            _messages.tryEmit("$updated টি বিলে আগের বকেয়া ($formattedAdded) যোগ হয়েছে।")
         }
     }
 

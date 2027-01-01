@@ -259,9 +259,6 @@ fun UnitsScreen(
             } else {
                 items(filteredUnits, key = { it.id }) { unit ->
                     val buildVacantAd = {
-                        val listingId = if (profile.userId.isNotBlank() && unit.id.isNotBlank()) {
-                            "${profile.userId}_${unit.id}"
-                        } else ""
                         FormatUtils.buildVacantUnitAdText(
                             propertyName = unit.buildingName.ifBlank { profile.propertyName },
                             propertyAddress = profile.propertyAddress,
@@ -274,7 +271,6 @@ fun UnitsScreen(
                             securityDeposit = unit.securityDeposit,
                             currencySymbol = currency,
                             description = unit.notes,
-                            listingId = listingId,
                         )
                     }
                     UnitProfileCard(

@@ -386,8 +386,15 @@ fun OverviewScreen(
                     )
                     KpiCard(
                         label = s.pendingDue,
-                        value = FormatUtils.currency(summary.pendingRent, currency),
-                        subtitle = s.overdueCountText(summary.overdueCount),
+                        value = FormatUtils.currency(summary.pendingRent + summary.previousArrearsPending, currency),
+                        subtitle = if (summary.previousArrearsPending > 0.0) {
+                            s.priorArrearsShortSubtitle(
+                                FormatUtils.currency(summary.previousArrearsPending, currency),
+                                summary.overdueCount,
+                            )
+                        } else {
+                            s.overdueCountText(summary.overdueCount)
+                        },
                         icon = Icons.Rounded.PendingActions,
                         tint = MaterialTheme.colorScheme.secondary,
                         containerTint = MaterialTheme.colorScheme.secondaryContainer,

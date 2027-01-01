@@ -225,6 +225,10 @@ interface AppStrings {
     val saveBillBtn: String
     val autoArrearsHint: (String) -> String
     val arrearsShortTag: (String) -> String
+    val missingArrearsBanner: (Int, String) -> String
+    val syncArrearsBtn: String
+    val applyPriorArrearsBtn: (String) -> String
+    val priorArrearsShortSubtitle: (String, Int) -> String
     val recordPaymentTitle: (String) -> String
     val balanceDueText: (String) -> String
     val amountReceivedLabel: String
@@ -539,6 +543,14 @@ object EnglishStrings : AppStrings {
     override val saveBillBtn = "Save Changes"
     override val autoArrearsHint: (String) -> String = { amt -> "Auto-carried from unpaid prior bills: $amt" }
     override val arrearsShortTag: (String) -> String = { amt -> "Incl. arrears $amt" }
+    override val missingArrearsBanner: (Int, String) -> String = { n, amt ->
+        "$n flat(s) have previous unpaid/overdue balance ($amt) not yet added to this month."
+    }
+    override val syncArrearsBtn = "Add Arrears"
+    override val applyPriorArrearsBtn: (String) -> String = { amt -> "Apply prior arrears ($amt)" }
+    override val priorArrearsShortSubtitle: (String, Int) -> String = { amt, n ->
+        "Prior arrears: $amt • $n overdue"
+    }
     override val recordPaymentTitle: (String) -> String = { u -> "Record Payment • $u" }
     override val balanceDueText: (String) -> String = { b -> "Balance due: $b" }
     override val amountReceivedLabel = "Amount Received (৳)"
@@ -849,6 +861,14 @@ object BanglaStrings : AppStrings {
     override val saveBillBtn = "পরিবর্তন সেভ করুন"
     override val autoArrearsHint: (String) -> String = { amt -> "আগের মাসের বকেয়া স্বয়ংক্রিয়ভাবে যুক্ত: $amt" }
     override val arrearsShortTag: (String) -> String = { amt -> "পূর্বের বকেয়া: $amt" }
+    override val missingArrearsBanner: (Int, String) -> String = { n, amt ->
+        "${n}টি ফ্ল্যাটের আগের মাসের বকেয়া/মেয়াদোত্তীর্ণ ($amt) এখনও এই মাসের বিলে যোগ হয়নি।"
+    }
+    override val syncArrearsBtn = "বকেয়া যোগ করুন"
+    override val applyPriorArrearsBtn: (String) -> String = { amt -> "আগের বকেয়া বসিয়ে দিন ($amt)" }
+    override val priorArrearsShortSubtitle: (String, Int) -> String = { amt, n ->
+        "আগের বকেয়া: $amt • $n টি মেয়াদোত্তীর্ণ"
+    }
     override val recordPaymentTitle: (String) -> String = { u -> "পেমেন্ট গ্রহণ • $u" }
     override val balanceDueText: (String) -> String = { b -> "বকেয়া আছে: $b" }
     override val amountReceivedLabel = "প্রাপ্ত টাকা (৳)"

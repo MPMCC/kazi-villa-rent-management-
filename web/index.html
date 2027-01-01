@@ -1509,10 +1509,16 @@
     }
 
     const DEFAULT_PUBLIC_PHONE = "+8801820642875";
-    function toLetPortalUrl(wsId, unitId = "") {
+    function toLetPortalUrl(wsId, unitId = "", unitNumber = "") {
       const base = new URL("./to-let/", window.location.href);
-      if (wsId) base.searchParams.set("ws", wsId);
-      if (unitId && wsId) base.searchParams.set("unit", `${wsId}_${unitId}`);
+      base.search = "";
+      base.hash = "";
+      const cleanUnit = String(unitNumber || "").trim().replace(/\s+/g, "-");
+      if (cleanUnit) {
+        base.searchParams.set("f", cleanUnit);
+      } else if (unitId && wsId) {
+        base.searchParams.set("unit", `${wsId}_${unitId}`);
+      }
       return base.toString();
     }
 
@@ -1864,6 +1870,19 @@
         : state.units.filter(u => u.status === "OCCUPIED").reduce((s, u) => s + (Number(u.monthlyRent) || 0) + (Number(u.serviceCharge) || 0), 0);
       const collected = monthBills.reduce((s, b) => s + (Number(b.paidAmount) || 0), 0);
       const pending = monthBills.reduce((s, b) => s + Math.max(0, (Number(b.totalAmount) || 0) - (Number(b.paidAmount) || 0)), 0);
+      const unitIdsForArrears = new Set([
+        ...state.units.map(u => u.id),
+        ...state.bills.map(b => b.unitId)
+      ].filter(Boolean));
+      let priorArrearsPending = 0;
+      unitIdsForArrears.forEach(uid => {
+        const expectedPrior = calculatePreviousArrearsWeb(uid, m);
+        const alreadyCarried = monthBills
+          .filter(b => b.unitId === uid)
+          .reduce((s, b) => s + (Number(b.previousArrears) || 0), 0);
+        if (expectedPrior > alreadyCarried) priorArrearsPending += (expectedPrior - alreadyCarried);
+      });
+      const totalPending = pending + priorArrearsPending;
       const overdueCount = monthBills.filter(b => b.status === "OVERDUE" || ((Number(b.totalAmount) || 0) > (Number(b.paidAmount) || 0) && (b.dueDate || "") < today)).length;
       const openMnt = state.maintenance.filter(t => t.status !== "RESOLVED").length;
 
@@ -1890,7 +1909,7 @@
       });
       const breakdown = Object.entries(catMap).sort((a, b) => b[1] - a[1]);
 
-      return { occupied, totalUnits: state.units.length, expected, collected, pending, overdueCount, openMnt, income, expense, noi: income - expense, rate, chart, breakdown, monthBills, monthTxs };
+      return { occupied, totalUnits: state.units.length, expected, collected, pending, priorArrearsPending, totalPending, overdueCount, openMnt, income, expense, noi: income - expense, rate, chart, breakdown, monthBills, monthTxs };
     }
 
     function monthSelector() {
@@ -2233,6 +2252,16 @@
     }
 
     // --- BILLS CRUD ---
+    function tsToMs(ts) {
+      if (!ts) return 0;
+      if (typeof ts === "number") return ts;
+      if (typeof ts.toMillis === "function") return ts.toMillis();
+      if (typeof ts.seconds === "number") return ts.seconds * 1000 + Math.floor((ts.nanoseconds || 0) / 1e6);
+      if (ts instanceof Date) return ts.getTime();
+      const parsed = Date.parse(String(ts));
+      return Number.isNaN(parsed) ? 0 : parsed;
+    }
+
     function calculatePreviousArrearsWeb(unitId, targetMonthKey) {
       if (!unitId || !targetMonthKey) return 0;
       const priorBills = state.bills
@@ -2249,6 +2278,73 @@
         if ((Number(b.previousArrears) || 0) > 0) break;
       }
       return Math.max(0, sum);
+    }
+
+    function getMissingArrearsBillsWeb(monthKey) {
+      const monthBills = state.bills.filter(b => b.billingMonth === monthKey);
+      const seenUnits = new Set();
+      const updates = [];
+      for (const b of monthBills) {
+        if (!b.unitId || seenUnits.has(b.unitId)) continue;
+        seenUnits.add(b.unitId);
+        const expected = calculatePreviousArrearsWeb(b.unitId, monthKey);
+        const current = Number(b.previousArrears) || 0;
+        if (expected > current + 0.009) {
+          updates.push({ bill: b, expected, current, delta: expected - current });
+        }
+      }
+      return updates;
+    }
+
+    async function syncArrearsToMonthBillsWeb() {
+      const wsId = state.activeWorkspaceId || state.user?.uid;
+      if (!wsId) return;
+      const updates = getMissingArrearsBillsWeb(state.month);
+      if (updates.length === 0) {
+        showToast(state.lang === "bn" ? "সব বিলে আগের বকেয়া আগে থেকেই যুক্ত আছে।" : "All bills already include previous arrears.");
+        return;
+      }
+      let updatedCount = 0;
+      let addedTotal = 0;
+      for (const { bill: b, expected, current, delta } of updates) {
+        const baseRent = Math.max(0, Number(b.baseRent) || 0);
+        const utilityCharge = Math.max(0, Number(b.utilityCharge) || 0);
+        const serviceCharge = Math.max(0, Number(b.serviceCharge) || 0);
+        const otherCharges = Math.max(0, Number(b.otherCharges) || 0);
+        const discount = Math.max(0, Number(b.discount) || 0);
+        const totalAmount = Math.max(0, baseRent + utilityCharge + serviceCharge + otherCharges + expected - discount);
+        const paidAmount = Math.min(totalAmount, Math.max(0, Number(b.paidAmount) || 0));
+        let status = b.status || "PENDING";
+        if (totalAmount > 0 && paidAmount >= totalAmount) status = "PAID";
+        else if (paidAmount > 0) status = "PARTIAL";
+        else if (b.status === "OVERDUE") status = "OVERDUE";
+        else status = "PENDING";
+        try {
+          await updateDoc(doc(db, "users", wsId, "bills", b.id), {
+            previousArrears: expected,
+            totalAmount,
+            status,
+            updatedAt: serverTimestamp()
+          });
+          updatedCount++;
+          addedTotal += delta;
+          logActivityWeb({
+            action: "UPDATE",
+            entityType: "BILL",
+            entityId: b.id,
+            entityLabel: `${b.invoiceNumber || b.unitNumber} (${b.unitNumber})`,
+            summary: `Synced previous arrears into ${b.billingMonth}`,
+            changes: `Arrears: ${current} → ${expected} | Total: ${b.totalAmount} → ${totalAmount}`
+          });
+        } catch (err) {
+          state.syncError = err?.message || "Failed to sync arrears.";
+        }
+      }
+      showToast(
+        state.lang === "bn"
+          ? `${updatedCount}টি বিলে আগের বকেয়া (${fmtMoney(addedTotal)}) যোগ হয়েছে।`
+          : `Added ${fmtMoney(addedTotal)} previous arrears to ${updatedCount} bill(s).`
+      );
     }
 
     function openBillForm(existing = null, defaultUnitId = "") {
@@ -2547,6 +2643,9 @@
       );
       const livePaid = Math.min(liveTotal, Math.max(0, Number(d.paidAmount) || 0));
       const liveBalance = Math.max(0, liveTotal - livePaid);
+      const detectedPriorArrears = d.unitId ? calculatePreviousArrearsWeb(d.unitId, d.billingMonth || state.month) : 0;
+      const currentArrearsVal = Number(d.previousArrears) || 0;
+      const arrearsDiff = detectedPriorArrears - currentArrearsVal;
       return el("div", { class: "modal-backdrop", style: { zIndex: 60 }, onClick: e => { if (e.target === e.currentTarget) { state.modalBillForm = null; render(); } } },
         el("div", { class: "modal", style: { maxWidth: "680px" } },
           el("div", { class: "row-between", style: { marginBottom: "14px" } },
@@ -2583,6 +2682,17 @@
             genFieldInput(d, t("paidAmtLbl"), "paidAmount", "number", false, { min: 0 }),
             genFieldTextarea(d, t("notesLbl"), "notes", true)
           ),
+          arrearsDiff > 0.009 ? el("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px", padding: "9px 12px", borderRadius: "10px", background: "#FFF4E5", border: "1px solid #F59E0B", marginBottom: "10px", fontSize: "12.5px", color: "#9A3412" } },
+            el("span", {}, state.lang === "bn"
+              ? `আগের মাসের বকেয়া/মেয়াদোত্তীর্ণ পাওয়া গেছে: ${fmtMoney(detectedPriorArrears)}`
+              : `Previous unpaid/overdue balance detected: ${fmtMoney(detectedPriorArrears)}`),
+            el("button", {
+              type: "button",
+              class: "btn btn-sm",
+              style: { background: "#D97706", color: "#fff" },
+              onClick: () => { d.previousArrears = String(detectedPriorArrears); render(); }
+            }, state.lang === "bn" ? "বকেয়া বসিয়ে দিন" : "Apply Arrears")
+          ) : null,
           el("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px", padding: "10px 14px", borderRadius: "10px", background: "var(--paid-bg)", marginBottom: "12px", fontWeight: 700, color: "var(--emerald-deep)" } },
             el("span", {}, `Total: ${fmtMoney(liveTotal)}`),
             el("span", {}, `${t("balanceCol") || "Balance"}: ${fmtMoney(liveBalance)}`)
@@ -3274,7 +3384,15 @@
       return el("div", {},
         el("div", { class: "kpi-grid" },
           kpi(t("collected"), fmtMoney(s.collected), `${s.occupied}/${s.totalUnits} ${t("occupied")}`),
-          kpi(t("pendingDue"), fmtMoney(s.pending), `${s.overdueCount} ${t("overdue")}`),
+          kpi(
+            t("pendingDue"),
+            fmtMoney(s.totalPending),
+            s.priorArrearsPending > 0
+              ? (state.lang === "bn"
+                  ? `আগের বকেয়া: ${fmtMoney(s.priorArrearsPending)} • ${s.overdueCount} ${t("overdue")}`
+                  : `Prior arrears: ${fmtMoney(s.priorArrearsPending)} • ${s.overdueCount} ${t("overdue")}`)
+              : `${s.overdueCount} ${t("overdue")}`
+          ),
           kpi(t("netCash"), fmtMoney(s.noi), `${t("expenses")}: ${fmtMoney(s.expense)}`),
           kpi(t("activeRepairs"), String(s.openMnt), t("openTickets"))
         ),
@@ -3416,7 +3534,7 @@
         list.length === 0 ? el("div", { class: "card empty" }, t("noUnitsHint")) :
         el("div", { class: "unit-grid" }, list.map(u => {
           const msg = renderTpl(state.profile.rentReminderTemplate, u.tenantName, u.unitNumber, state.month, fmtMoney((Number(u.monthlyRent) || 0) + (Number(u.serviceCharge) || 0)), nextMonthDueDate(state.month, u.dueDay));
-          const unitPortalUrl = toLetPortalUrl(wsId, u.id);
+          const unitPortalUrl = toLetPortalUrl(wsId, u.id, u.unitNumber);
           return el("div", { class: "card unit-card", style: { marginBottom: 0 }, onClick: () => { state.modalUnitId = u.id; render(); } },
             el("div", { class: "row-between", style: { marginBottom: "8px" } },
               el("h3", {}, u.unitNumber),
@@ -3472,10 +3590,26 @@
         monthLabel(state.month),
         nextMonthDueDate(state.month, 10)
       );
+      const missingArrearsUpdates = getMissingArrearsBillsWeb(state.month);
+      const missingArrearsSum = missingArrearsUpdates.reduce((sum, u) => sum + u.delta, 0);
       return el("div", {},
         el("div", { class: "card", style: { background: "var(--paid-bg)", borderColor: "var(--emerald-deep)", padding: "12px 16px", fontSize: "13px", color: "var(--emerald-deep)", fontWeight: 600 } },
           cycleBannerText
         ),
+        missingArrearsUpdates.length > 0 ? el("div", { class: "card", style: { background: "#FFF4E5", borderColor: "#F59E0B", padding: "12px 16px", marginBottom: "12px" } },
+          el("div", { class: "row-between", style: { flexWrap: "wrap", gap: "10px" } },
+            el("div", { style: { fontSize: "13px", color: "#9A3412", fontWeight: 600 } },
+              state.lang === "bn"
+                ? `⚠️ ${missingArrearsUpdates.length}টি ফ্ল্যাটের আগের মাসের বকেয়া/মেয়াদোত্তীর্ণ (${fmtMoney(missingArrearsSum)}) এখনও এই মাসের বিলে যোগ হয়নি।`
+                : `⚠️ ${missingArrearsUpdates.length} flat(s) have previous unpaid/overdue arrears (${fmtMoney(missingArrearsSum)}) not yet added to this month.`
+            ),
+            el("button", {
+              class: "btn btn-sm",
+              style: { background: "#D97706", color: "#fff" },
+              onClick: () => syncArrearsToMonthBillsWeb()
+            }, state.lang === "bn" ? `আগের বকেয়া যোগ করুন (${fmtMoney(missingArrearsSum)})` : `Add Previous Arrears (${fmtMoney(missingArrearsSum)})`)
+          )
+        ) : null,
         el("div", { class: "row-between", style: { flexWrap: "wrap", gap: "10px", marginBottom: "14px" } },
           el("div", { class: "filter-row", style: { marginBottom: 0 } },
             ...["ALL", "PENDING", "PAID", "OVERDUE"].map(k =>
@@ -3501,7 +3635,13 @@
                 return el("tr", {},
                   el("td", {}, el("strong", {}, b.invoiceNumber)),
                   el("td", {}, `${b.unitNumber} • ${b.tenantName}`),
-                  el("td", {}, fmtMoney(b.totalAmount)),
+                  el("td", {},
+                    el("div", {}, fmtMoney(b.totalAmount)),
+                    (Number(b.previousArrears) || 0) > 0
+                      ? el("div", { style: { fontSize: "11px", color: "#B45309", fontWeight: 600 } },
+                          state.lang === "bn" ? `বকেয়াসহ: ${fmtMoney(b.previousArrears)}` : `Incl. arrears ${fmtMoney(b.previousArrears)}`)
+                      : null
+                  ),
                   el("td", {}, el("strong", {}, fmtMoney(bal))),
                   el("td", {}, badge(over ? t("overdue") : isPaid ? t("paid") : t("pending"), isPaid ? "paid" : over ? "overdue" : "pending")),
                   el("td", {}, el("div", { class: "action-group" },
